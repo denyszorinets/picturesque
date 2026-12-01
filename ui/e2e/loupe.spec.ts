@@ -57,10 +57,10 @@ test("culls in the loupe with buttons, keys and auto-advance", async ({
   request,
 }) => {
   await importFiles(request, {
-    // The newest photos of the library.
-    "cull/a.JPG": { bytes: jpeg(9101), time: new Date("2037-04-04T10:00:00") },
-    "cull/b.JPG": { bytes: jpeg(9102), time: new Date("2037-04-04T10:10:00") },
-    "cull/c.JPG": { bytes: jpeg(9103), time: new Date("2037-04-04T10:20:00") },
+    // The newest photos of the library (other specs go up to 2099).
+    "cull/a.JPG": { bytes: jpeg(9101), time: new Date("2200-04-04T10:00:00") },
+    "cull/b.JPG": { bytes: jpeg(9102), time: new Date("2200-04-04T10:10:00") },
+    "cull/c.JPG": { bytes: jpeg(9103), time: new Date("2200-04-04T10:20:00") },
   });
   // Series have their own advance order, so keep these three single:
   // advancing is then the plain next photo.
@@ -70,9 +70,9 @@ test("culls in the loupe with buttons, keys and auto-advance", async ({
     { limit: 3 },
   );
   expect(newest.photos.map((p) => p.captured_at?.slice(0, 10))).toEqual([
-    "2037-04-04",
-    "2037-04-04",
-    "2037-04-04",
+    "2200-04-04",
+    "2200-04-04",
+    "2200-04-04",
   ]);
   const ids = newest.photos.map((p) => p.id);
   for (const photo_id of ids) {
