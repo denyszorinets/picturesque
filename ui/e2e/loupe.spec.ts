@@ -51,9 +51,11 @@ test("culls in the loupe with buttons, keys and auto-advance", async ({
   request,
 }) => {
   await importFiles(request, {
-    "cull/a.JPG": { bytes: jpeg(9101), time: new Date("2003-04-04T10:00:00") },
-    "cull/b.JPG": { bytes: jpeg(9102), time: new Date("2003-04-04T10:00:01") },
-    "cull/c.JPG": { bytes: jpeg(9103), time: new Date("2003-04-04T10:00:02") },
+    // The newest photos of the library, minutes apart: single photos, so
+    // advancing is the plain next photo (series have their own order).
+    "cull/a.JPG": { bytes: jpeg(9101), time: new Date("2037-04-04T10:00:00") },
+    "cull/b.JPG": { bytes: jpeg(9102), time: new Date("2037-04-04T10:10:00") },
+    "cull/c.JPG": { bytes: jpeg(9103), time: new Date("2037-04-04T10:20:00") },
   });
   await page.goto("/");
   await page.locator("[data-photo-id]").first().dblclick();
