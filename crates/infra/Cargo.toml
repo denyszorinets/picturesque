@@ -35,7 +35,11 @@ notify.workspace = true
 [target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
 ort = { workspace = true, features = ["webgpu", "load-dynamic"] }
 
-[target.'cfg(windows)'.dependencies]
+# On Windows x86-64 the same holds with onnxruntime.dll (ADR-0015, #207).
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+ort = { workspace = true, features = ["directml", "load-dynamic"] }
+
+[target.'cfg(all(windows, not(target_arch = "x86_64")))'.dependencies]
 ort = { workspace = true, features = ["directml"] }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]

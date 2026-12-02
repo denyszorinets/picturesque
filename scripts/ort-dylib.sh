@@ -1,21 +1,37 @@
 #!/usr/bin/env bash
 # Makes target/<profile>/libonnxruntime.so, the ONNX Runtime the app loads
 # at first use on Linux x86-64 (ADR-0015, #154), and copies Dawn
-# (libwebgpu_dawn.so, its WebGPU provider) beside it:
+# (libwebgpu_dawn.so, its WebGPU provider) beside it. On Windows x86-64
+# (Git Bash, #207) it makes target/<profile>/onnxruntime.dll instead:
 #
 #   scripts/ort-dylib.sh [debug|release]
 #
 # pyke only ships ONNX Runtime as a static library, so this links it into a
 # shared one that exports OrtGetApiBase, the entry point `ort` loads, and
-# nothing else. Does nothing on other systems, where the runtime is linked
-# into the executable.
+# nothing else (on Windows, `picturesque-ort-dylib` is a cdylib that does
+# this; DirectML.dll comes from the system). Does nothing on other systems,
+# where the runtime is linked into the executable.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 profile=${1:-debug}
-[ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || exit 0
+case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64) ;;
+  MINGW*-x86_64 | MSYS*-x86_64) windows=1 ;;
+  *) exit 0 ;;
+esac
 
 out=target/$profile
 mkdir -p "$out"
+if [ -n "${windows:-}" ]; then
+  flags=()
+  [ "$profile" = debug ] || flags=(--profile "$profile")
+  PICTURESQUE_ORT_DYLIB_EXPORT=1 cargo build -q -p picturesque-ort-dylib ${flags[@]+"${flags[@]}"}
+  dll=target/$profile/picturesque_ort_dylib.dll
+  [ -f "$dll" ] || { echo "ort-dylib: no $dll" >&2; exit 1; }
+  cp -p "$dll" "$out/onnxruntime.dll"
+  echo "ort-dylib: $out/onnxruntime.dll"
+  exit 0
+fi
 # The folder of pyke's build, from ort-sys's build script.
 dir=$(cargo build -q -p picturesque-ort-dylib --message-format=json |
   python3 -c '

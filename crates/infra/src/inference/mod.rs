@@ -1,6 +1,6 @@
 //! Model inference with ONNX Runtime through `ort` (ADR-0006).
 //!
-//! The prebuilt runtime is linked statically, except on Linux x86-64, where
+//! The prebuilt runtime is linked statically, except on Linux and Windows x86-64, where
 //! it is a shared library loaded at first use (`runtime`, #154); which
 //! execution providers it has depends on the target (see `Cargo.toml`).
 //! Sessions are created per model with the user's provider choice and fall

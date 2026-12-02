@@ -35,9 +35,10 @@ What you need
   them) and, on first use, an internet connection to download them. Every
   other feature works offline from the start.
 - A 64-bit CPU. The AI features need one with AVX2: Intel Haswell, AMD
-  Excavator or newer (2013 and later; every Apple Silicon Mac). On Linux,
-  an older processor runs everything else and Settings says why AI is
-  unavailable; on Windows, older processors have not been checked yet.
+  Excavator or newer (2013 and later; every Apple Silicon Mac). On Linux
+  and Windows, an older processor runs everything else and Settings says why
+  AI is unavailable (the Windows build has not been run on such a processor
+  yet, :issue:`266`).
   AI analysis of a 10,000-photo
   library takes about an hour on a laptop CPU in the background; a
   supported GPU is faster (:doc:`/features/ai`).
