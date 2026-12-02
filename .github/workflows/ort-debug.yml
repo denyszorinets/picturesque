@@ -16,3 +16,6 @@ jobs:
           ls -la target/debug/*.dll
           llvm-readobj --coff-exports target/debug/onnxruntime.dll | head -40
           llvm-readobj --coff-imports target/debug/onnxruntime.dll | grep -i "Name:" | head -40
+      - run: |
+          touch crates/ort-dylib/src/lib.rs
+          PICTURESQUE_ORT_DYLIB_EXPORT=1 cargo build -p picturesque-ort-dylib -vv 2>&1 | grep -i -E "ORT_DYLIB_EXPORT|cdylib-link|INCLUDE|EXPORT|Running.*crate-type|link.exe|LINK" | cut -c1-1500
