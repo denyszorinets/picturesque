@@ -179,7 +179,7 @@ Follow-up
   Other providers retain their optimizations, and reported initialization
   errors still fall back to CPU. A regression test requires Core ML without
   fallback and compares file- and memory-loaded image models with CPU.
-- On Linux x86-64, the runtime is loaded at first use after a processor
+- On Linux and Windows x86-64, the runtime is loaded at first use after a processor
   check, so the app starts on processors without AVX2
   (:doc:`ADR-0015 <0015-onnx-runtime-loaded-at-first-use>`, :issue:`154`).
 - Benchmark WebGPU against CPU on an integrated AMD GPU (:issue:`42`).

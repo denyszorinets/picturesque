@@ -15,7 +15,7 @@ help:
 	@echo "  doc           Build Rust API docs with warnings as errors"
 	@echo "  check         format-check + lint + test + build + ui-check"
 	@echo "  ui-deps       Install front-end dependencies and the Playwright browser"
-	@echo "  ort-dylib     Make ONNX Runtime's shared library (Linux x86-64; ORT_PROFILE=release)"
+	@echo "  ort-dylib     Make ONNX Runtime's shared library (Linux and Windows x86-64; ORT_PROFILE=release)"
 	@echo "  critic-libs   Build the critic helper with llama.cpp into target/<profile>/critic"
 	@echo "  ui-check      Front-end type check, lint, format check and tests"
 	@echo "  e2e           Browser end-to-end tests against the dev server (Playwright)"
@@ -43,8 +43,8 @@ format:
 format-check:
 	cargo fmt --all --check
 
-# ONNX Runtime as a shared library, loaded at first use on Linux x86-64
-# (ADR-0015); a no-op elsewhere. ORT_PROFILE is debug or release.
+# ONNX Runtime as a shared library, loaded at first use on Linux and Windows
+# x86-64 (ADR-0015); a no-op elsewhere. ORT_PROFILE is debug or release.
 ORT_PROFILE ?= debug
 ort-dylib:
 	scripts/ort-dylib.sh $(ORT_PROFILE)
@@ -182,6 +182,7 @@ dist-macos:
 
 dist-windows:
 	$(call require-os,Windows)
+	scripts/ort-dylib.sh release
 	scripts/critic-libs.sh release
 	npx tauri build --bundles msi,nsis --config src-tauri/tauri.critic.windows.conf.json
 
