@@ -126,6 +126,25 @@ fn decodes_heic_and_reports_its_displayed_size() {
 }
 
 #[test]
+fn heif_grid_with_many_items_decodes() {
+    // 20 tiles: more than the 16 items libvips 8.18.3 allows by default (#255).
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("t.jpg");
+
+    let r = VipsDecoder
+        .render(
+            &fixture("grid_items.avif"),
+            MediaFormat::Heif,
+            Orientation::Normal,
+            128,
+            &out,
+        )
+        .unwrap();
+
+    assert_eq!((r.width, r.height), (128, 102));
+}
+
+#[test]
 fn unreadable_files_are_errors() {
     let dir = tempfile::tempdir().unwrap();
     let bad = dir.path().join("bad.jpg");
