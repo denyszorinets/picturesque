@@ -17,5 +17,6 @@ jobs:
           llvm-readobj --coff-exports target/debug/onnxruntime.dll | head -40
           llvm-readobj --coff-imports target/debug/onnxruntime.dll | grep -i "Name:" | head -40
       - run: |
+          cat target/debug/build/picturesque-ort-dylib-*/output || true
           touch crates/ort-dylib/src/lib.rs
-          PICTURESQUE_ORT_DYLIB_EXPORT=1 cargo build -p picturesque-ort-dylib -vv 2>&1 | grep -i -E "ORT_DYLIB_EXPORT|cdylib-link|INCLUDE|EXPORT|Running.*crate-type|link.exe|LINK" | cut -c1-1500
+          PICTURESQUE_ORT_DYLIB_EXPORT=1 cargo rustc -p picturesque-ort-dylib --lib --crate-type cdylib -- --print link-args 2>&1 | tr ' ' '\n' | grep -i -E "include|export|onnx|ort_sys|\.rlib" | head -30
