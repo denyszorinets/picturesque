@@ -86,7 +86,11 @@ The bar at the top of the loupe shows the photo's decision and does the
 same with the mouse: **Pick**, **Reject**, **Unflag** and the stars
 (click the current rating again to clear it). With **Auto-advance** ticked,
 every decision (button or key) moves on to the next photo, so you can go
-through a shoot with P and X alone; the choice is remembered.
+through a shoot with P and X alone; the choice is remembered. The order
+is series by series: inside a series you get its undecided photos best
+first, and only when all of them are decided does the loupe move on to
+the next series (again at its best undecided photo). Plain arrow keys
+still move strictly through the timeline.
 
 The information panel shows when and where the photo was taken (with the
 UTC offset when known), camera, lens, exposure (aperture, shutter speed,

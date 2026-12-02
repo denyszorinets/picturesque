@@ -2,6 +2,12 @@ import { expect, test } from "@playwright/test";
 import { jpeg } from "./fixtures";
 import { call, importFiles } from "./helpers";
 
+interface PhotoSummary {
+  id: number;
+  captured_at: string | null;
+  series_id: number | null;
+}
+
 test("opens photos in the loupe and works from the keyboard", async ({
   page,
   request,
@@ -51,10 +57,34 @@ test("culls in the loupe with buttons, keys and auto-advance", async ({
   request,
 }) => {
   await importFiles(request, {
-    "cull/a.JPG": { bytes: jpeg(9101), time: new Date("2003-04-04T10:00:00") },
-    "cull/b.JPG": { bytes: jpeg(9102), time: new Date("2003-04-04T10:00:01") },
-    "cull/c.JPG": { bytes: jpeg(9103), time: new Date("2003-04-04T10:00:02") },
+    // The newest photos of the library (other specs go up to 2099;
+    // seeds that no other spec imports, or the copy is skipped as a duplicate).
+    "cull/a.JPG": { bytes: jpeg(9111), time: new Date("2200-04-04T10:00:00") },
+    "cull/b.JPG": { bytes: jpeg(9112), time: new Date("2200-04-04T10:10:00") },
+    "cull/c.JPG": { bytes: jpeg(9113), time: new Date("2200-04-04T10:20:00") },
   });
+  // Series have their own advance order, so keep these three single:
+  // advancing is then the plain next photo.
+  const newest = await call<{ photos: PhotoSummary[] }>(
+    request,
+    "query_photos",
+    { limit: 3 },
+  );
+  expect(newest.photos.map((p) => p.captured_at?.slice(0, 10))).toEqual([
+    "2200-04-04",
+    "2200-04-04",
+    "2200-04-04",
+  ]);
+  const ids = newest.photos.map((p) => p.id);
+  for (const photo_id of ids) {
+    await call(request, "edit_series", { photo_id, edit: "split" });
+  }
+  const single = await call<{ photos: PhotoSummary[] }>(
+    request,
+    "query_photos",
+    { photo_ids: ids, limit: 3 },
+  );
+  expect(single.photos.map((p) => p.series_id)).toEqual([null, null, null]);
   await page.goto("/");
   await page.locator("[data-photo-id]").first().dblclick();
   const position = page.getByTestId("loupe-position");
@@ -109,6 +139,9 @@ test("culls in the loupe with buttons, keys and auto-advance", async ({
   await page.keyboard.press("0");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("u");
+  for (const photo_id of ids) {
+    await call(request, "edit_series", { photo_id, edit: null });
+  }
 });
 
 test("shows the JPEG of a RAW+JPEG pair and switches to the RAW", async ({

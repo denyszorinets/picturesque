@@ -18,6 +18,7 @@
   import FilterPanel from "./FilterPanel.svelte";
   import { Filters } from "./filters.svelte";
   import { neighbour, type Direction, type Layout } from "./layout";
+  import { nextToReview } from "./series-advance";
   import Loupe from "./Loupe.svelte";
   import { Selection } from "./selection.svelte";
   import { LibraryStore } from "./store.svelte";
@@ -184,11 +185,16 @@
   function advance() {
     const total = store.total;
     if (loupe !== null) {
-      if (loupe + 1 < total) {
-        loupe += 1;
-        selection.click(loupe);
-        void store.ensureLoaded(loupe);
-      }
+      const from = loupe;
+      // Series by series: a series' undecided photos best first, then on.
+      void nextToReview(store.photos, from, { photoSeries: api.photoSeries })
+        .catch(() => (from + 1 < total ? from + 1 : null))
+        .then((to) => {
+          if (to === null || loupe !== from) return;
+          loupe = to;
+          selection.click(to);
+          void store.ensureLoaded(to);
+        });
       return;
     }
     if (selection.size <= 1 && selection.focus !== null) {
