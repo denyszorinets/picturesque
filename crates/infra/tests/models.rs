@@ -52,7 +52,10 @@ fn serve(files: HashMap<&'static str, Vec<u8>>) -> String {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 fn model(version: u32, files: Vec<ModelFile>) -> ModelSpec {

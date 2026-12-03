@@ -7,7 +7,7 @@ Prerequisites
 The devcontainer in :repo:`.devcontainer/Containerfile` installs everything
 needed. Outside it you need:
 
-- Rust 1.99.0 with ``rustfmt`` and ``clippy``. :repo:`rust-toolchain.toml`
+- Rust 1.100.1 with ``rustfmt`` and ``clippy``. :repo:`rust-toolchain.toml`
   pins the version, so ``rustup`` installs it automatically.
 - Node.js 22 or newer with npm, for the front end and the Tauri CLI.
 - The `Tauri 2 system dependencies <https://v2.tauri.app/start/prerequisites/>`_

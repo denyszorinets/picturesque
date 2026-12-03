@@ -10,7 +10,7 @@ description: >
 
 # 1. Rust Version
 
-Use **Rust 1.99.0** (stable) and the **2024 edition** for this project.
+Use **Rust 1.100.1** (stable) and the **2024 edition** for this project.
 
 Verify the installed version when necessary:
 
@@ -23,7 +23,7 @@ Pin the toolchain in `rust-toolchain.toml` at the repository root:
 
 ```toml
 [toolchain]
-channel = "1.99.0"
+channel = "1.100.1"
 components = ["rustfmt", "clippy", "rust-analyzer"]
 ```
 

@@ -31,7 +31,8 @@ const NAME: &str = "picturesque-critic";
 /// `PICTURESQUE_CRITIC_HELPER`, or the helper in its `critic` folder
 /// (`scripts/critic-libs.sh`) beside the executable: next to it
 /// (development builds, Windows, macOS bundles), one folder up (tests and
-/// examples in `target/<profile>/deps` and `examples`), or in
+/// examples in `target/<profile>/deps` and `examples`), four up (tests in
+/// cargo's `target/<profile>/build/<crate>/<hash>/out` layout), or in
 /// `../lib/picturesque` (deb, rpm and AppImage).
 pub fn locate() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("PICTURESQUE_CRITIC_HELPER").filter(|p| !p.is_empty()) {
@@ -43,6 +44,7 @@ pub fn locate() -> Option<PathBuf> {
     [
         dir.join("critic"),
         dir.join("../critic"),
+        dir.join("../../../../critic"),
         dir.join("../lib/picturesque/critic"),
     ]
     .map(|folder| folder.join(&name))

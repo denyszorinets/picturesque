@@ -1,7 +1,7 @@
-FROM fedora:44
+FROM fedora:45
 
 ARG TARGETARCH
-ENV RUST_VERSION=1.99.0
+ENV RUST_VERSION=1.100.1
 
 RUN dnf update -y && \
     dnf install -y \
@@ -12,10 +12,10 @@ RUN dnf update -y && \
       file \
       neovim \
       gh \
-      nodejs22 \
-      nodejs22-bin \
-      nodejs22-npm \
-      nodejs22-npm-bin
+      nodejs26 \
+      nodejs26-bin \
+      nodejs26-npm \
+      nodejs26-npm-bin
 
 # C toolchain, pkg-config and libclang (used by bindgen in *-sys crates)
 RUN dnf install -y \
@@ -23,6 +23,21 @@ RUN dnf install -y \
       pkgconf-pkg-config \
       clang \
       clang-devel
+
+# llama.cpp (llama-cpp-sys-2, crates/critic) is built from source by cmake with
+# the Vulkan backend: needs cmake, a Vulkan loader/headers and the glslc shader
+# compiler; patchelf is used by scripts/critic-libs.sh. ccache speeds up rebuilds. vulkan-tools/mesa drivers: `vulkaninfo`.
+RUN dnf install -y \
+      cmake \
+      patchelf \
+      ninja-build \
+      ccache \
+      vulkan-headers \
+      vulkan-loader-devel \
+      spirv-headers-devel \
+      glslc \
+      vulkan-tools \
+      mesa-vulkan-drivers
 
 # Tauri 2 system dependencies (https://v2.tauri.app/start/prerequisites/#linux)
 RUN dnf install -y \
@@ -48,7 +63,7 @@ RUN dnf install -y \
 # Unlike libheif-freeworld, it is not pinned to an exact libheif version, so
 # Fedora libheif updates no longer break the build.
 RUN dnf install -y \
-      https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-44.noarch.rpm && \
+      https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-45.noarch.rpm && \
     dnf install -y libavcodec-freeworld && \
     dnf clean all
 
