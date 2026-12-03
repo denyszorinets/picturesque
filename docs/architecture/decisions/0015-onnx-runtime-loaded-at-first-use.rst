@@ -120,8 +120,7 @@ Consequences
   Make targets that need it do so), and packages carry
   ``libonnxruntime.so``.
 - Tests, examples and the dev server find the library next to their
-  executable, one folder up, or (tests under cargo 1.100's build-dir layout)
-  four folders up; ``PICTURESQUE_ORT_DYLIB`` overrides the path.
+  executable or one folder up; ``PICTURESQUE_ORT_DYLIB`` overrides the path.
 - ``analysis_status`` gains ``ai_unavailable``.
 - Processors without AVX2 have no AI features until a build for them
   exists.

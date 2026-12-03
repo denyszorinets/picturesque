@@ -75,8 +75,7 @@ const LIBRARY: &str = if cfg!(windows) {
 
 /// `PICTURESQUE_ORT_DYLIB`, or the library beside the executable: next to
 /// it (installed Windows app, development builds), one folder up (tests and
-/// examples in `target/<profile>/deps` and `examples`), four up (tests in
-/// cargo's `target/<profile>/build/<crate>/<hash>/out` layout), or in
+/// examples in `target/<profile>/deps` and `examples`), or in
 /// `../lib/picturesque` (deb, rpm and AppImage).
 #[cfg(all(any(target_os = "linux", windows), target_arch = "x86_64"))]
 fn locate() -> Option<std::path::PathBuf> {
@@ -91,7 +90,6 @@ fn locate() -> Option<std::path::PathBuf> {
     [
         dir.join(NAME),
         dir.join("..").join(NAME),
-        dir.join("../../../..").join(NAME),
         dir.join("../lib/picturesque").join(NAME),
     ]
     .into_iter()
