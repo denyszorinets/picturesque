@@ -122,7 +122,11 @@ impl ModelStore for HttpModelStore {
                     file.name, file.size
                 )));
             }
-            let digest = format!("{:x}", hasher.finalize());
+            let digest = hasher
+                .finalize()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>();
             if !digest.eq_ignore_ascii_case(&file.sha256) {
                 return Err(FetchError::Corrupt(format!(
                     "{} has checksum {digest}, expected {}",
