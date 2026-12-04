@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use picturesque_core::faces::{
     DETECTOR_SIZE, Detection, DetectorLevel, MESH_SIZE, decode_detections, detector_input,
-    eye_openness, mesh_input,
+    eye_openness, head_yaw, mesh_input,
 };
 use picturesque_core::pixels::RgbImage;
 use picturesque_core::quality::technical_scores;
@@ -48,6 +48,9 @@ pub struct FaceView {
     pub eyes_closed: Option<bool>,
     /// Mean eye aspect ratio (about 0.3 open, under 0.17 closed).
     pub eye_openness: Option<f32>,
+    /// Head turn in degrees: 0 facing the camera, positive toward the right
+    /// of the image; `null` when the face mesh could not judge it.
+    pub yaw: Option<f32>,
     /// Sharpness of the face, 0–1, like the photo's technical sharpness.
     pub sharpness: f32,
 }
@@ -89,7 +92,7 @@ pub struct FaceAnalyzer {
 impl FaceAnalyzer {
     pub const ID: AnalyzerId = AnalyzerId {
         name: "faces",
-        version: 1,
+        version: 2,
     };
 
     pub fn new(
@@ -136,9 +139,9 @@ impl FaceAnalyzer {
         Ok(decode_detections(&levels, scale))
     }
 
-    /// Mean eye aspect ratio, or `None` when the face mesh is not sure it
-    /// sees a face.
-    fn eyes(&self, image: &RgbImage, face: &Detection) -> Result<Option<f32>, String> {
+    /// Mean eye aspect ratio and head yaw, or `None` when the face mesh is
+    /// not sure it sees a face.
+    fn mesh(&self, image: &RgbImage, face: &Detection) -> Result<Option<MeshRead>, String> {
         let n = MESH_SIZE as usize;
         let outputs = self
             .mesh
@@ -156,11 +159,20 @@ impl FaceAnalyzer {
             .and_then(Tensor::as_f32)
             .and_then(|p| p.first())
             .is_some_and(|logit| *logit > 0.0);
-        Ok(landmarks
-            .filter(|_| present)
-            .and_then(eye_openness)
-            .map(|(right, left)| (right + left) / 2.0))
+        let Some(landmarks) = landmarks.filter(|_| present) else {
+            return Ok(None);
+        };
+        Ok(Some(MeshRead {
+            eye_openness: eye_openness(landmarks).map(|(right, left)| (right + left) / 2.0),
+            yaw: head_yaw(landmarks),
+        }))
     }
+}
+
+/// What the face mesh says about one face.
+struct MeshRead {
+    eye_openness: Option<f32>,
+    yaw: Option<f32>,
 }
 
 impl std::fmt::Debug for FaceAnalyzer {
@@ -194,11 +206,12 @@ impl Analyzer for FaceAnalyzer {
         detections.truncate(MAX_FACES);
         let mut faces = Vec::new();
         for face in detections {
-            let eye_openness = if face.width.min(face.height) >= MIN_EYE_FACE {
-                self.eyes(image, &face)?
+            let read = if face.width.min(face.height) >= MIN_EYE_FACE {
+                self.mesh(image, &face)?
             } else {
                 None
             };
+            let eye_openness = read.as_ref().and_then(|r| r.eye_openness);
             // The box clipped to the image.
             let (x, y) = (face.x.clamp(0.0, w), face.y.clamp(0.0, h));
             let width = (face.x + face.width).clamp(0.0, w) - x;
@@ -212,6 +225,7 @@ impl Analyzer for FaceAnalyzer {
                 score: face.score,
                 eyes_closed: eye_openness.map(|e| e < CLOSED_EYES),
                 eye_openness,
+                yaw: read.as_ref().and_then(|r| r.yaw),
                 sharpness: if crop.width() >= 8 && crop.height() >= 8 {
                     technical_scores(&crop).sharpness
                 } else {
@@ -387,6 +401,7 @@ mod tests {
             score: 0.9,
             eyes_closed,
             eye_openness: None,
+            yaw: None,
             sharpness,
         };
         assert_eq!(signal(&[]), None);

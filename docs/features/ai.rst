@@ -214,8 +214,11 @@ Series use two more analyses (:ref:`features-series-hierarchy`):
   stored as analyzer ``pose``. Poses are compared by joint angles, which do
   not change with zoom or framing; series use them as planned in
   :ref:`features-series-hierarchy`. It is switched by ``ai.pose``
-  (:ref:`reference-settings-ai`). Planned: face analysis also gains the
-  face's yaw, so faces are re-analyzed in the background once.
+  (:ref:`reference-settings-ai`). Face analysis (version 2) also stores each
+  face's head yaw, in degrees (0 facing the camera, positive toward the
+  right of the image), from where the nose tip sits between the cheeks of
+  the face mesh; faces are re-analyzed in the background once after the
+  update. Series order a person's views by this yaw.
 - **Subject.** A photo is a *person* photo when the pose model or the face
   detector finds a person, an *animal* photo when CLIP, comparing the
   stored image embedding with fixed text prompts (person, animal, dog, cat,
