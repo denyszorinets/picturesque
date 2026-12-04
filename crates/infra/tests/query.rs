@@ -1438,3 +1438,43 @@ fn the_timeline_orders_by_group_then_hierarchy_and_pages_stay_stable() {
         assert_eq!(paged, all, "{sort:?}");
     }
 }
+
+#[test]
+fn day_sections_count_photos_by_their_groups_start_day() {
+    let c = sample();
+    // Photo 1 (12 October 2026) belongs to a group that started with
+    // photo 5 on 1 January 2025.
+    let start = chrono::NaiveDate::from_ymd_opt(2025, 1, 1)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap();
+    let (p1, p5) = (PhotoId(1), PhotoId(5));
+    let mut group = leaf(p5, &[p5, p1], &[p5, p1], None, "");
+    group.group_start = Some(start);
+    c.replace_series(&[group]).unwrap();
+
+    let days: Vec<(String, usize)> = c
+        .facets(None)
+        .unwrap()
+        .days
+        .into_iter()
+        .map(|d| (d.value, d.count))
+        .collect();
+    assert_eq!(
+        days,
+        [
+            ("2026-10-12".to_owned(), 1),
+            ("2026-10-11".to_owned(), 1),
+            ("2025-01-01".to_owned(), 2),
+        ]
+    );
+    // The timeline lists the group's photos together, at its start day.
+    let order = ids(
+        &c,
+        PhotoQuery {
+            sort: Some(PhotoSort::CapturedDesc),
+            ..Default::default()
+        },
+    );
+    assert_eq!(order, [2, 3, 5, 1, 6, 4]);
+}

@@ -406,7 +406,8 @@ fn order_by(sort: PhotoSort) -> String {
     }
 }
 
-/// Where a photo's time group starts; the photo's own time without a series.
+/// Where a photo's time group starts (the photo's own time without a series);
+/// the timeline's day sections are counted by it too.
 const GROUP_START_SQL: &str = "coalesce(sm.group_start, p.captured_local)";
 
 /// Position of a photo inside its time group, as text that sorts like the
@@ -624,10 +625,10 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
         )
         .map_err(storage)?;
     let mut day_clauses = clauses.clone();
-    day_clauses.push("p.captured_local IS NOT NULL".into());
+    day_clauses.push(format!("{GROUP_START_SQL} IS NOT NULL"));
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT substr(p.captured_local, 1, 10) AS day, count(*) AS n {FROM} {} GROUP BY day ORDER BY day DESC",
+            "SELECT substr({GROUP_START_SQL}, 1, 10) AS day, count(*) AS n {PAGE_FROM} {} GROUP BY day ORDER BY day DESC",
             where_sql(&day_clauses)
         ))
         .map_err(storage)?;
