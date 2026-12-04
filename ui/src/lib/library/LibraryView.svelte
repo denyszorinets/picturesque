@@ -292,14 +292,23 @@
 
   /** `s` / `j`: splits the series before the target photo, or joins it to
    * the photo taken before it; again removes the correction. */
-  async function correctSeries(edit: api.SeriesEditView) {
+  async function correctSeries(
+    edit: api.SeriesEditView,
+    level: api.SeriesLevelView = "group",
+  ) {
     const [index] = targets();
     const photo = index === undefined ? undefined : store.photos[index];
     if (!photo) return;
     seriesError = null;
+    // Poses exist for people and animals only.
+    if (level === "pose" && (photo.series_id === null || photo.pose === null)) {
+      seriesError = "Poses are corrected on photos of people or animals.";
+      return;
+    }
     try {
       const current = await api.photoSeries(photo.id);
-      await api.editSeries(photo.id, current.edit === edit ? null : edit);
+      const set = level === "pose" ? current.pose_edit : current.edit;
+      await api.editSeries(photo.id, set === edit ? null : edit, level);
       await store.refresh();
       // A correction reorders the timeline: keep the focus on the photo.
       const at = store.photos.findIndex((p) => p?.id === photo.id);
@@ -357,11 +366,12 @@
     }
   }
 
-  const SERIES_KEYS: Record<string, () => Promise<void>> = {
+  /** Series keys; Shift moves the boundary of the pose, not the series. */
+  const SERIES_KEYS: Record<string, (shift: boolean) => Promise<void>> = {
     b: chooseBest,
     c: openCompare,
-    s: () => correctSeries("split"),
-    j: () => correctSeries("join"),
+    s: (shift) => correctSeries("split", shift ? "pose" : "group"),
+    j: (shift) => correctSeries("join", shift ? "pose" : "group"),
   };
 
   function closeCompare(activeId: number | undefined) {
@@ -411,7 +421,7 @@
     let used = cull(e);
     const seriesAction = SERIES_KEYS[e.key.toLowerCase()];
     if (!used && !e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
-      void seriesAction();
+      void seriesAction(e.shiftKey);
       used = true;
     }
     if (!used && loupe === null) {

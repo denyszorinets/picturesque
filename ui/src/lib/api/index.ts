@@ -40,6 +40,7 @@ import type { ReanalyzeResult } from "./generated/ReanalyzeResult";
 import type { PhotoPage } from "./generated/PhotoPage";
 import type { PhotoQuery } from "./generated/PhotoQuery";
 import type { SeriesEditView } from "./generated/SeriesEditView";
+import type { SeriesLevelView } from "./generated/SeriesLevelView";
 import type { SeriesView } from "./generated/SeriesView";
 import type { Settings } from "./generated/Settings";
 import type { SettingsUpdate } from "./generated/SettingsUpdate";
@@ -102,6 +103,8 @@ export type { PhotoSummary } from "./generated/PhotoSummary";
 export type { PhotoSort } from "./generated/PhotoSort";
 export type { CameraKey } from "./generated/CameraKey";
 export type { SeriesEditView } from "./generated/SeriesEditView";
+export type { SeriesLevelView } from "./generated/SeriesLevelView";
+export type { SubjectView } from "./generated/SubjectView";
 export type { SeriesView } from "./generated/SeriesView";
 export type { Settings } from "./generated/Settings";
 export type { RecentFolder } from "./generated/RecentFolder";
@@ -400,14 +403,19 @@ export function photoSeries(photoId: number): Promise<SeriesView> {
   return transport.call<SeriesView>("photo_series", { photo_id: photoId });
 }
 
-/** Splits or joins series before a photo (`null` removes the correction). */
+/**
+ * Splits or joins before a photo (`null` removes the correction): the
+ * series (default) or, with `level` "pose", the pose within it.
+ */
 export function editSeries(
   photoId: number,
   edit: SeriesEditView | null,
+  level: SeriesLevelView = "group",
 ): Promise<SeriesView> {
   return transport.call<SeriesView>("edit_series", {
     photo_id: photoId,
     edit,
+    level,
   });
 }
 

@@ -7,6 +7,7 @@ type SeriesView = {
   series_id: number | null;
   photo_ids: number[];
   edit: "split" | "join" | null;
+  pose_edit: "split" | "join" | null;
   best_photo_id: number | null;
   best_chosen: boolean;
   ranking: { photo_id: number; score: number | null }[];
@@ -118,6 +119,9 @@ test("series thresholds are adjustable in settings", async ({ page }) => {
     .click();
 
   await page.getByTestId("series-max-gap").fill("45");
+  await page.getByTestId("series-gps-jump").fill("300");
+  await page.getByTestId("series-pose-deg").fill("20");
+  await page.getByTestId("series-view-deg").fill("25");
   await page.getByTestId("save-settings").click();
   await expect(page.getByTestId("save-settings")).toBeDisabled();
   await page.reload();
@@ -126,9 +130,15 @@ test("series thresholds are adjustable in settings", async ({ page }) => {
     .getByRole("button", { name: "Settings" })
     .click();
   await expect(page.getByTestId("series-max-gap")).toHaveValue("45");
+  await expect(page.getByTestId("series-gps-jump")).toHaveValue("300");
+  await expect(page.getByTestId("series-pose-deg")).toHaveValue("20");
+  await expect(page.getByTestId("series-view-deg")).toHaveValue("25");
 
   // Restore the default for other tests.
   await page.getByTestId("series-max-gap").fill("30");
+  await page.getByTestId("series-gps-jump").fill("200");
+  await page.getByTestId("series-pose-deg").fill("25");
+  await page.getByTestId("series-view-deg").fill("30");
   await page.getByTestId("save-settings").click();
   await expect(page.getByTestId("save-settings")).toBeDisabled();
 });
@@ -167,6 +177,8 @@ test("frames series in the grid, marks the best photo and stacks series", async 
   await expect(tiles).toHaveCount(4);
   await expect(timeline.getByTestId("series-frame")).toHaveCount(1);
   await expect(timeline.getByTestId("best-mark")).toHaveCount(1);
+  // The series' leaf is labelled once, on its first photo.
+  await expect(timeline.getByTestId("series-head")).toHaveText("Scene");
   await page.screenshot({ path: test.info().outputPath("series-frames.png") });
 
   // `b` makes the focused photo the best of its series.
@@ -237,4 +249,9 @@ test("S and J correct series from the grid", async ({ page, request }) => {
   await expect.poll(async () => (await series(b)).edit).toBe("join");
   await page.keyboard.press("j");
   await expect.poll(async () => (await series(b)).edit).toBeNull();
+
+  // Shift+S works on poses, which scenes do not have.
+  await page.keyboard.press("Shift+S");
+  await expect(page.getByRole("alert")).toContainText("people or animals");
+  expect((await series(b)).pose_edit).toBeNull();
 });
