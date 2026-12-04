@@ -94,6 +94,10 @@ Available models:
    * - YuNet face detector (MIT) and MediaPipe face mesh (Apache-2.0)
      - 5 MB
      - Faces, closed eyes and face sharpness
+   * - RTMO-s body7 pose model (OpenMMLab; Apache-2.0)
+     - about 40 MB
+     - Body poses for series (:ref:`features-ai-pose`; planned in this
+       change set)
    * - Qwen3-VL 4B, built-in critic (Apache-2.0)
      - 2.9 GB
      - Critiques of photos (:ref:`features-ai-critique`)
@@ -194,6 +198,29 @@ backwards (0.21), it learned that just as well
 (:repo:`spikes/taste/results.md`).
 
 .. _features-ai-critique:
+
+.. _features-ai-pose:
+
+Pose and subject
+----------------
+
+Planned in this change set
+(:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`).
+
+Series use two more analyses (:ref:`features-series-hierarchy`):
+
+- **Pose.** The RTMO-s body7 model finds the people in a photo and their 17
+  body keypoints. Poses are compared by joint angles. It is switched by
+  ``ai.pose`` (:ref:`reference-settings-ai`); pose results are stored as
+  analyzer ``pose``. Face analysis also gains the face's yaw, so faces are
+  re-analyzed in the background once.
+- **Subject.** A photo is a *person* photo when the pose model or the face
+  detector finds a person, an *animal* photo when CLIP, comparing the
+  stored image embedding with fixed text prompts (person, animal, dog, cat,
+  bird, horse, car, street, landscape, building, food, object), favors the
+  animal prompts, and *other* otherwise. Photos not analyzed yet, or
+  without the CLIP text model, are *other*. The subject cannot be changed
+  by hand yet.
 
 Critiques
 ---------

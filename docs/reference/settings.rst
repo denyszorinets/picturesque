@@ -83,6 +83,21 @@ When photos form a series (:doc:`/features/series`).
 
 Changing it regroups series immediately.
 
+Planned in this change set (:ref:`features-series-hierarchy`,
+:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`): four
+more fields.
+
+:Type: ``group_gap_seconds``, ``gps_jump_m``, ``pose_max_deg``,
+   ``view_max_yaw_deg``
+:Default: ``600``, ``200``, ``25``, ``30``
+:Values: ``group_gap_seconds``: the longest pause inside a time group
+   (a longer gap starts a new group). ``gps_jump_m``: the distance in
+   metres between two photos that starts a new group, applied only when
+   both have GPS. ``pose_max_deg``: the largest mean joint-angle
+   difference, in degrees, for two people to share a pose.
+   ``view_max_yaw_deg``: the largest yaw gap, in degrees, inside one view
+   angle. ``max_gap_seconds`` stays in saved settings but is ignored.
+
 .. _reference-settings-ranking:
 
 ``ranking``
@@ -106,10 +121,12 @@ Changing it re-ranks series immediately.
 
 Where local AI models run (:doc:`/features/ai`).
 
-:Type: object with ``provider``
-:Default: ``{ "provider": "auto" }``
+:Type: object with ``provider`` and ``pose``
+:Default: ``{ "provider": "auto", "pose": true }``
 :Values: ``auto``, ``cpu``, ``directml``, ``coreml`` or ``webgpu``. A
    provider the build lacks, or that fails to start, falls back to the CPU.
+   ``pose`` (planned in this change set) turns pose analysis on or off
+   (:ref:`features-ai-pose`).
 
 .. _reference-settings-auto-pick:
 
