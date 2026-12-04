@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
   import type { PhotoSummary } from "../api";
+  import type { SeriesLabel } from "./series-label";
   import { isPair, pairSetting, photoUrl, viewLabel } from "./pair-view.svelte";
 
   interface Props {
@@ -19,6 +20,8 @@
     onstack?: () => void;
     /** Show the quality score on the tile (when sorting by it). */
     showQuality?: boolean;
+    /** Where the photo sits in its series (pose, camera settings). */
+    label?: SeriesLabel | null;
   }
 
   let {
@@ -33,6 +36,7 @@
     stack = null,
     onstack,
     showQuality = false,
+    label = null,
   }: Props = $props();
 
   const quality = $derived(
@@ -139,6 +143,12 @@
       <span class="best-mark" title="Best of the series" data-testid="best-mark"
         ><Icon name="star" /></span
       >
+    {/if}
+    {#if label && (label.head || label.tag)}
+      <span class="series-label" data-testid="series-label">
+        {#if label.head}<b data-testid="series-head">{label.head}</b>{/if}
+        {#if label.tag}<span data-testid="series-tag">{label.tag}</span>{/if}
+      </span>
     {/if}
     {#if photo.rating > 0}
       <span class="stars" role="img" aria-label={`${photo.rating} stars`}
@@ -378,6 +388,32 @@
   /* A dark pill like the other badges keeps the stars readable on any
      photo. No CSS filters on tiles: WebKitGTK repaints every filtered
      tile on any change, which froze the app with many photos (#192). */
+  .series-label {
+    position: absolute;
+    left: 6px;
+    right: 28px;
+    bottom: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    font-size: 0.65rem;
+    line-height: 1.3;
+    color: #fff;
+    text-align: left;
+    pointer-events: none;
+  }
+
+  .series-label > * {
+    max-width: 100%;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 0.62);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .stars {
     position: absolute;
     bottom: 6px;

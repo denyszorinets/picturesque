@@ -2,6 +2,7 @@
   import Icon from "../components/Icon.svelte";
   import Critique from "./Critique.svelte";
   import SeriesRibbon from "./SeriesRibbon.svelte";
+  import { seriesLabel } from "./series-label";
   import { SeriesStrip, stripPrefs } from "./series-strip.svelte";
   import {
     ApiError,
@@ -473,6 +474,13 @@
               ]
                 .filter(Boolean)
                 .join(" · ")}
+            </dd>
+          {/if}
+          {#if photo && seriesLabel(photo, true)}
+            {@const label = seriesLabel(photo, true)}
+            <dt>In series</dt>
+            <dd data-testid="loupe-series-position">
+              {[label?.head, label?.tag].filter(Boolean).join(" · ")}
             </dd>
           {/if}
           {#if detail.score !== null}

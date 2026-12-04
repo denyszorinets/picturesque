@@ -49,6 +49,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["B"], action: "Make this the best photo of its series" },
       { keys: ["S"], action: "Split the series before this photo" },
       { keys: ["J"], action: "Join this photo to the one before it" },
+      { keys: ["Shift", "S"], action: "Split the pose before this photo" },
+      { keys: ["Shift", "J"], action: "Join this photo to the pose before it" },
     ],
   },
   {

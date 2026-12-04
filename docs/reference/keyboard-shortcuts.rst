@@ -78,8 +78,8 @@ Timeline
      - Join the selected photo to the series of the photo taken before it;
        again to undo
    * - Shift+S, Shift+J
-     - Split or join at the pose level (planned in this change set,
-       :ref:`features-series-hierarchy`)
+     - Split or join at the pose level; ignored on photos without a pose
+       (:ref:`features-series-hierarchy`)
 
 Loupe
 -----

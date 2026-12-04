@@ -10,22 +10,21 @@ series automatically, so you can compare their photos and keep the best.
 How series are found
 --------------------
 
-Photos are taken in capture order. A photo joins the current series when
-both are true:
-
-- it was taken at most **30 seconds** after the previous photo, and
-- it **looks like** one of the series' last three photos: their
-  perceptual hashes differ by at most **16 bits**
-  (:doc:`/reference/similarity`), or, once the CLIP model has analyzed
-  them, their image embeddings are at least **0.87** similar
-  (:ref:`features-ai-embeddings`). Embeddings recognize zoomed-in and
-  reframed retakes that hashes miss
-  (:repo:`spikes/series/results.md`).
-
-Otherwise it starts a new series. A single odd frame (someone walking
-through the shot) stays in the series when the next photo looks like the
-series again. A series has at least two photos; photos without a capture
-date are never in a series.
+Photos are taken in capture order. A photo joins the current **series**
+(time group) while the pause since the previous photo is at most
+**10 minutes** and, when both have GPS, they are less than **200 m**
+apart. A series is then split into subject, pose, view angle and
+camera-settings **leaves** (:ref:`features-series-hierarchy`). Inside a
+pose, photos belong to one view angle when they **look alike**: their
+perceptual hashes differ by at most **16 bits**
+(:doc:`/reference/similarity`), or, once the CLIP model has analyzed them,
+their image embeddings are at least **0.87** similar
+(:ref:`features-ai-embeddings`). Embeddings recognize zoomed-in and
+reframed retakes that hashes miss
+(:repo:`spikes/series/results.md`). A single odd frame (someone walking
+through the shot) stays when the next photo looks like the series again.
+A series has at least two photos; photos without a capture date are never
+in a series.
 
 Until a photo has been analyzed, it is grouped by time alone. Series are
 updated in the background as analysis progresses and after each import
@@ -36,11 +35,8 @@ updated in the background as analysis progresses and after each import
 Groups, subjects and poses
 --------------------------
 
-Planned in this change set
-(:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`). The
-description above is the current behavior; this replaces it as follows.
-
-Series become a tree: **time group**, then **subject** (Person, Animal or
+Design: :doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`.
+A series is a tree: **time group**, then **subject** (Person, Animal or
 Other), then **pose** (Person and Animal only), then **view angle**, then
 **camera settings**. The best photo is ranked per leaf of the tree, and a
 photo you chose wins within its leaf.
@@ -63,9 +59,11 @@ photo you chose wins within its leaf.
 - **Camera settings.** Focal length (mm), f-number and shutter speed to
   1/3 stop, shown like ``45mm f/4 1/250``; ISO is ignored.
 
-In the grid, group frames collapse, branches get sub-headers ("People ·
-Pose 1", "Scene"), and tiles show a **Pose N** chip and the camera-settings
-tag. **Shift+S** and **Shift+J** split or join at the pose level (ignored
+In the grid a series is one frame; the first photo of each leaf carries a
+label naming its branch and pose ("People · Pose 1", "Scene"), and every
+photo shows its view angle (when the pose has several) and camera-settings
+tag. The loupe's information panel repeats it under *In series*.
+**Shift+S** and **Shift+J** split or join at the pose level (ignored
 on Other photos). **S** and **J** now act on the time-group frame:
 corrections saved before this change keep working as group corrections,
 but their meaning changes from a 30-second boundary to the wider group.
@@ -75,8 +73,9 @@ View and camera-settings levels take no corrections. Settings:
 Adjusting the thresholds
 ------------------------
 
-In **Settings → Series**, set the longest pause between shots and
-the similarity limit (:ref:`reference-settings-series`). Series are
+In **Settings → Series**, set the longest pause, the distance that
+starts a new series, the pose and view-angle tolerances and the
+similarity limit (:ref:`reference-settings-series`). Series are
 regrouped as soon as you save.
 
 The best photo

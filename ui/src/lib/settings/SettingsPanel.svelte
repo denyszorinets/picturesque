@@ -82,6 +82,9 @@
   let pairView = $state<PairView>("image");
   let maxGap = $state(600);
   let maxDistance = $state(16);
+  let gpsJump = $state(200);
+  let poseDeg = $state(25);
+  let viewDeg = $state(30);
   let rescanMinutes = $state(5);
   let autoPick = $state(true);
   /** Minimum quality for auto-pick, in percent. */
@@ -139,7 +142,10 @@
   const seriesChanged = $derived(
     saved !== null &&
       (maxGap !== saved.series.group_gap_seconds ||
-        maxDistance !== saved.series.max_distance),
+        maxDistance !== saved.series.max_distance ||
+        gpsJump !== saved.series.gps_jump_m ||
+        poseDeg !== saved.series.pose_max_deg ||
+        viewDeg !== saved.series.view_max_yaw_deg),
   );
   const rankingChanged = $derived(
     saved !== null &&
@@ -251,6 +257,9 @@
     pairView = settings.pair_view;
     maxGap = settings.series.group_gap_seconds;
     maxDistance = settings.series.max_distance;
+    gpsJump = settings.series.gps_jump_m;
+    poseDeg = settings.series.pose_max_deg;
+    viewDeg = settings.series.view_max_yaw_deg;
     rescanMinutes = settings.import.rescan_minutes;
     autoPick = settings.auto_pick.enabled;
     autoPickPercent = Math.round(settings.auto_pick.min_quality * 100);
@@ -293,6 +302,9 @@
           ...saved.series,
           group_gap_seconds: maxGap,
           max_distance: maxDistance,
+          gps_jump_m: gpsJump,
+          pose_max_deg: poseDeg,
+          view_max_yaw_deg: viewDeg,
         };
       if (rankingChanged) update.ranking = { ...weights };
       if (provider !== saved.ai.provider || detectPoses !== saved.ai.pose)
@@ -587,6 +599,39 @@
         data-testid="series-max-distance"
       />
       bits (lower is stricter)
+    </label>
+    <label class="inline">
+      Moving this far starts a new series
+      <input
+        type="number"
+        min="10"
+        max="100000"
+        bind:value={gpsJump}
+        data-testid="series-gps-jump"
+      />
+      metres
+    </label>
+    <label class="inline">
+      Same pose within
+      <input
+        type="number"
+        min="1"
+        max="90"
+        bind:value={poseDeg}
+        data-testid="series-pose-deg"
+      />
+      degrees of joint angle
+    </label>
+    <label class="inline">
+      Same view angle within
+      <input
+        type="number"
+        min="1"
+        max="90"
+        bind:value={viewDeg}
+        data-testid="series-view-deg"
+      />
+      degrees of head turn
     </label>
     <p class="hint muted">
       Photos taken at one spot within this pause form a series, split by pose,

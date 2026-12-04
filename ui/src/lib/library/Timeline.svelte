@@ -11,6 +11,7 @@
   import type { LibraryStore } from "./store.svelte";
   import type { PhotoSummary } from "../api";
   import Tile from "./Tile.svelte";
+  import { opensLeaf, seriesLabel } from "./series-label";
 
   interface Props {
     store: LibraryStore;
@@ -209,6 +210,7 @@
                 selecting={selection.size > 1}
                 stack={stackOf(photo)}
                 {showQuality}
+                label={seriesLabel(photo, opensLeaf(store.photos, index))}
                 onstack={() =>
                   photo.series_id !== null && onstack?.(photo.series_id)}
               />
