@@ -12,7 +12,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use picturesque_core::clip::Embedding;
@@ -22,7 +22,8 @@ use picturesque_core::ranking::{
     Candidate, FaceSignal, Standing, best, is_keeper, photo_quality, rank,
 };
 use picturesque_core::series::{
-    EditLevel, Edits, SeriesEdit, SeriesFacts, SeriesInput, Subject, build_tree,
+    EditLevel, Edits, SUBJECT_PROMPTS, SeriesEdit, SeriesFacts, SeriesInput, Subject, SubjectCues,
+    build_tree, classify_subject, zero_shot_cues,
 };
 use picturesque_core::taste::blend;
 use serde::{Deserialize, Serialize};
@@ -30,11 +31,13 @@ use ts_rs::TS;
 
 use crate::analysis::clip::{ClipAnalyzer, aesthetic_score};
 use crate::analysis::faces::{FaceAnalyzer, FaceView, faces as faces_of, signal as face_signal};
+use crate::analysis::pose::{PoseAnalyzer, main_of};
 use crate::analysis::similarity::SimilarityAnalyzer;
 use crate::analysis::technical::TechnicalAnalyzer;
 use crate::ports::catalog::{CatalogError, PhotoCatalog, PhotoScore, SeriesPhoto, StoredSeries};
 use crate::ports::events::{AppEvent, EventSink};
 use crate::ports::settings::SettingsStore;
+use crate::search::TextSearch;
 use crate::taste::TasteService;
 
 /// Quiet time before a requested recompute runs.
@@ -203,6 +206,17 @@ pub struct EditSeriesArgs {
     pub level: SeriesLevelView,
 }
 
+/// Pixels of the analysis image (longest edge) the faces were found in.
+const ANALYSIS_EDGE: f32 = 1024.0;
+
+/// Size in pixels of the largest face, as measured in the analysis image.
+fn face_px(faces: &[FaceView]) -> Option<u32> {
+    faces
+        .iter()
+        .map(|f| (f.width.max(f.height) * ANALYSIS_EDGE) as u32)
+        .max()
+}
+
 /// Series and every photo's combined score, as last stored.
 type Stored = (Vec<StoredSeries>, Vec<PhotoScore>);
 
@@ -217,6 +231,10 @@ pub struct SeriesService {
     /// For RAW photos whose rating was raised by their potential: the
     /// rating and the potential (`critique_lift`).
     critique_lifts: Mutex<HashMap<PhotoId, (f32, f32)>>,
+    /// Encodes the zero-shot subject prompts (set once at start-up).
+    text: OnceLock<Arc<TextSearch>>,
+    /// Embeddings of the subject prompts, once encoded.
+    prompts: Mutex<Option<Arc<Vec<Embedding>>>>,
     /// The last stored series and scores; also serializes recomputes.
     last: Mutex<Option<Stored>>,
     notify: Mutex<Option<Sender<()>>>,
@@ -241,9 +259,31 @@ impl SeriesService {
             catalog,
             settings,
             events,
+            text: OnceLock::new(),
+            prompts: Mutex::new(None),
             last: Mutex::new(None),
             notify: Mutex::new(None),
         }
+    }
+
+    /// Lets series find animals: CLIP's text encoder compares photos with
+    /// the subject prompts.
+    pub fn set_text_encoder(&self, text: Arc<TextSearch>) {
+        let _ = self.text.set(text);
+    }
+
+    /// The embeddings of the subject prompts, encoded once.
+    fn subject_prompts(&self) -> Option<Arc<Vec<Embedding>>> {
+        let mut cached = self.prompts.lock().expect("prompts lock");
+        if cached.is_none() {
+            let texts: Vec<&str> = SUBJECT_PROMPTS.iter().map(|(t, _)| *t).collect();
+            *cached = self
+                .text
+                .get()
+                .and_then(|t| t.encode_all(&texts))
+                .map(Arc::new);
+        }
+        cached.clone()
     }
 
     /// The series as last stored (empty before the first recompute).
@@ -343,6 +383,28 @@ impl SeriesService {
             .iter()
             .map(|(id, f)| (*id, f.len() as u32))
             .collect();
+        let people: HashMap<PhotoId, f32> = self
+            .catalog
+            .analysis_results(PoseAnalyzer::ID)?
+            .into_iter()
+            .filter_map(|(id, result)| Some((id, main_of(&result)?.area)))
+            .collect();
+        let prompts = if embeddings.is_empty() {
+            None
+        } else {
+            self.subject_prompts()
+        };
+        let subject_of = |id: PhotoId| {
+            let mut cues = SubjectCues {
+                person_area: people.get(&id).copied(),
+                face_px: found_faces.get(&id).and_then(|f| face_px(f)),
+                ..SubjectCues::default()
+            };
+            if let (Some(p), Some(e)) = (&prompts, embeddings.get(&id)) {
+                zero_shot_cues(e, p, &mut cues);
+            }
+            classify_subject(&cues)
+        };
         let photos = self.catalog.series_photos()?;
         let facts: Vec<SeriesFacts> = photos
             .iter()
@@ -355,7 +417,7 @@ impl SeriesService {
                 },
                 gps: p.gps,
                 exposure: p.exposure,
-                subject: Subject::Other,
+                subject: subject_of(p.id),
                 pose: None,
                 yaw: None,
             })

@@ -182,7 +182,7 @@ pub struct Api {
     activity: Arc<crate::critic::background::Activity>,
     models: Arc<ModelService>,
     embeddings: Arc<EmbeddingIndex>,
-    search: TextSearch,
+    search: Arc<TextSearch>,
     rejects: RejectsService,
     reject_delete: Arc<crate::reject_delete::RejectDeleteService>,
     export: Arc<ExportService>,
@@ -300,12 +300,13 @@ impl Api {
             Arc::clone(&ctx.sidecars),
             Arc::clone(&events) as Arc<dyn EventSink>,
         ));
-        let search = TextSearch::new(
+        let search = Arc::new(TextSearch::new(
             Arc::clone(&models),
             Arc::clone(&ctx.inference),
             Arc::clone(&ctx.settings_store),
             Arc::clone(&embeddings),
-        );
+        ));
+        series.set_text_encoder(Arc::clone(&search));
         let rejects = RejectsService::new(
             Arc::clone(&catalog),
             Arc::clone(&ctx.fs),
