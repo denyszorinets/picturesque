@@ -184,9 +184,47 @@ pub fn eye_openness(mesh: &[f32]) -> Option<(f32, f32)> {
     ))
 }
 
+/// Face mesh landmarks for the head turn: nose tip and the cheek
+/// outlines at the level of the ears (left in the image, right in the image).
+const NOSE_TIP: usize = 1;
+const CHEEK_LEFT: usize = 234;
+const CHEEK_RIGHT: usize = 454;
+
+/// Head yaw in degrees from the face mesh's flat output: 0 facing the
+/// camera, positive when the nose points toward the right of the image,
+/// negative toward the left. From how far the nose tip sits from the middle
+/// between the cheeks (`asin` of the asymmetry, so about ±90° in profile).
+pub fn head_yaw(mesh: &[f32]) -> Option<f32> {
+    let (landmarks, _) = mesh.as_chunks::<3>();
+    let x = |i: usize| landmarks.get(i).map(|l| l[0]);
+    let (nose, left, right) = (x(NOSE_TIP)?, x(CHEEK_LEFT)?, x(CHEEK_RIGHT)?);
+    let width = right - left;
+    (width > 1e-3).then(|| {
+        let asymmetry = ((nose - left) - (right - nose)) / width;
+        asymmetry.clamp(-1.0, 1.0).asin().to_degrees()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn head_yaw_follows_the_nose() {
+        let yaw = |nose: f32| {
+            let mut mesh = vec![0.0f32; 478 * 3];
+            mesh[NOSE_TIP * 3] = nose;
+            mesh[CHEEK_LEFT * 3] = 100.0;
+            mesh[CHEEK_RIGHT * 3] = 200.0;
+            head_yaw(&mesh).unwrap()
+        };
+        assert!(yaw(150.0).abs() < 1e-3);
+        assert!((yaw(175.0) - 30.0).abs() < 0.1);
+        assert!((yaw(125.0) + 30.0).abs() < 0.1);
+        assert!((yaw(200.0) - 90.0).abs() < 0.1);
+        assert_eq!(head_yaw(&[0.0; 30]), None);
+        assert_eq!(head_yaw(&vec![0.0; 478 * 3]), None);
+    }
 
     #[test]
     fn detector_input_letterboxes_bgr() {

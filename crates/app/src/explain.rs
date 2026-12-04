@@ -250,6 +250,7 @@ mod tests {
             score: 0.9,
             eyes_closed,
             eye_openness: None,
+            yaw: None,
             sharpness,
         }
     }
