@@ -168,7 +168,7 @@ fn group_leaves(
             let views = match subject {
                 Subject::Person => person_views(&in_pose, settings.view_max_yaw_deg),
                 Subject::Animal => vec![0; in_pose.len()],
-                Subject::Other => look_views(&in_pose, settings.max_distance),
+                Subject::Other => look_views(&in_pose, settings.max_distance, &edits.group),
             };
             for view in 0..=views.iter().copied().max().unwrap_or(0) {
                 let mut by_settings: BTreeMap<_, Vec<&SeriesFacts>> = BTreeMap::new();

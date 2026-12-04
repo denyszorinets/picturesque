@@ -1,7 +1,11 @@
 //! View angles within a pose: which photos look at the subject from the
 //! same side.
 
+use std::collections::HashMap;
+
+use super::SeriesEdit;
 use super::tree::SeriesFacts;
+use crate::photo::PhotoId;
 
 /// How many of a view's latest photos a new photo is compared with.
 const LOOKBACK: usize = 3;
@@ -47,8 +51,13 @@ fn carry_forward(view_of: &[Option<usize>]) -> Vec<usize> {
 /// look: a photo joins the first view with a recent photo that looks like
 /// it, else starts one. Unlike a series, views need not be contiguous, so
 /// returning to an earlier angle returns to its view. With nothing to
-/// compare, a photo stays with the photo before it.
-pub fn look_views(members: &[&SeriesFacts<'_>], max_distance: u32) -> Vec<usize> {
+/// compare, a photo stays with the photo before it, and so does a photo the
+/// user joined to the one before (a `Join` correction).
+pub fn look_views(
+    members: &[&SeriesFacts<'_>],
+    max_distance: u32,
+    joins: &HashMap<PhotoId, SeriesEdit>,
+) -> Vec<usize> {
     let mut assigned: Vec<usize> = Vec::with_capacity(members.len());
     let mut views: Vec<Vec<usize>> = Vec::new();
     for (i, photo) in members.iter().enumerate() {
@@ -66,7 +75,9 @@ pub fn look_views(members: &[&SeriesFacts<'_>], max_distance: u32) -> Vec<usize>
                 }
             }
         }
+        let joined = joins.get(&photo.input.id) == Some(&SeriesEdit::Join);
         let chosen = match (found, comparable, assigned.last()) {
+            (_, _, Some(&prev)) if joined => prev,
             (Some(v), _, _) => v,
             (None, false, Some(&prev)) => prev,
             _ => {
@@ -123,7 +134,19 @@ mod tests {
             with_look(facts_at(5, 4), 2, 1),
         ];
         let refs: Vec<&SeriesFacts> = photos.iter().collect();
-        assert_eq!(look_views(&refs, 16), [0, 0, 1, 0, 1]);
+        assert_eq!(look_views(&refs, 16, &HashMap::new()), [0, 0, 1, 0, 1]);
+    }
+
+    #[test]
+    fn a_joined_photo_stays_in_the_view_before_it() {
+        let photos = [
+            with_look(facts_at(1, 0), 1, 0),
+            with_look(facts_at(2, 1), 2, 0),
+            with_look(facts_at(3, 2), 3, 0),
+        ];
+        let refs: Vec<&SeriesFacts> = photos.iter().collect();
+        let joins = HashMap::from([(PhotoId(2), SeriesEdit::Join)]);
+        assert_eq!(look_views(&refs, 16, &joins), [0, 0, 1]);
     }
 
     #[test]
@@ -134,6 +157,6 @@ mod tests {
             facts_at(3, 2),
         ];
         let refs: Vec<&SeriesFacts> = photos.iter().collect();
-        assert_eq!(look_views(&refs, 16), [0, 0, 0]);
+        assert_eq!(look_views(&refs, 16, &HashMap::new()), [0, 0, 0]);
     }
 }
