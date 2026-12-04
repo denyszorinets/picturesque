@@ -6,9 +6,10 @@ use std::path::PathBuf;
 
 use picturesque_core::decision::Decision;
 use picturesque_core::hash::ContentHash;
+use picturesque_core::metadata::{Exposure, GeoPoint};
 use picturesque_core::photo::{NewPhoto, Photo, PhotoId};
 use picturesque_core::ranking::Ranked;
-use picturesque_core::series::SeriesEdit;
+use picturesque_core::series::{EditLevel, SeriesEdit, Subject};
 
 use crate::library::{PhotoFacets, PhotoPage, PhotoQuery};
 
@@ -71,16 +72,42 @@ pub struct PhotoScore {
     pub keeper: bool,
 }
 
-/// A series as stored: members in capture order, their ranking and the
-/// best photo.
+/// A leaf of a time group as stored: photos of one subject, pose, view and
+/// camera settings, in capture order, with their ranking and best photo
+/// (`docs/features/series.rst`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoredSeries {
+    /// The time group's id: its first photo.
+    pub group: PhotoId,
+    /// Local capture time of the group's first photo.
+    pub group_start: Option<chrono::NaiveDateTime>,
+    /// All photos of the group in hierarchy order (pose, view, settings,
+    /// capture time); the same for every leaf of the group.
+    pub group_members: Vec<PhotoId>,
+    pub subject: Subject,
+    /// 1-based; `None` for subjects without poses.
+    pub pose: Option<u32>,
+    /// 1-based within the pose.
+    pub view: u32,
+    /// Camera settings, for example `45mm f/4 1/250`.
+    pub tag: String,
+    /// The leaf's photos in capture order; the first one is the leaf's id.
     pub members: Vec<PhotoId>,
     /// Best first.
     pub ranking: Vec<Ranked>,
     pub best: PhotoId,
     /// Whether the user chose `best`.
     pub best_chosen: bool,
+}
+
+/// What series grouping needs to know about a photo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeriesPhoto {
+    pub id: PhotoId,
+    /// Local capture time.
+    pub captured: Option<chrono::NaiveDateTime>,
+    pub gps: Option<GeoPoint>,
+    pub exposure: Exposure,
 }
 
 /// A decision whose sidecar is out of date.
@@ -226,17 +253,26 @@ pub trait PhotoCatalog: Send + Sync {
         analyzer: AnalyzerId,
     ) -> Result<Vec<(PhotoId, serde_json::Value)>, CatalogError>;
 
+    /// Every photo's capture time, GPS position and exposure settings.
+    fn series_photos(&self) -> Result<Vec<SeriesPhoto>, CatalogError>;
+
     /// The user's series corrections.
-    fn series_edits(&self) -> Result<Vec<(PhotoId, SeriesEdit)>, CatalogError>;
+    fn series_edits(&self) -> Result<Vec<(PhotoId, EditLevel, SeriesEdit)>, CatalogError>;
 
-    /// Sets (or with `None` removes) the correction before a photo.
-    fn set_series_edit(&self, id: PhotoId, edit: Option<SeriesEdit>) -> Result<(), CatalogError>;
+    /// Sets (or with `None` removes) the correction of `level` before a
+    /// photo.
+    fn set_series_edit(
+        &self,
+        id: PhotoId,
+        level: EditLevel,
+        edit: Option<SeriesEdit>,
+    ) -> Result<(), CatalogError>;
 
-    /// Replaces all series. A series' id is its first member's id.
+    /// Replaces all series: the leaves of every group.
     fn replace_series(&self, series: &[StoredSeries]) -> Result<(), CatalogError>;
 
-    /// The series a photo belongs to, with its id.
-    fn series_of(&self, id: PhotoId) -> Result<Option<(PhotoId, StoredSeries)>, CatalogError>;
+    /// The leaf a photo belongs to.
+    fn series_of(&self, id: PhotoId) -> Result<Option<StoredSeries>, CatalogError>;
 
     /// Photos the user chose as best of their series, oldest choice first.
     fn best_choices(&self) -> Result<Vec<PhotoId>, CatalogError>;

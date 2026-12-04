@@ -11,6 +11,7 @@ use picturesque_app::ports::catalog::CatalogError;
 use picturesque_core::decision::{Decision, Flag, Rating};
 use picturesque_core::metadata::{Camera, Orientation};
 use picturesque_core::photo::PhotoId;
+use picturesque_core::series::Subject;
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 
@@ -73,7 +74,7 @@ fn filters(
         let expanded = query.expanded_series.as_deref().unwrap_or_default();
         let mut clause = String::from(
             "NOT EXISTS (SELECT 1 FROM series_member me
-                 JOIN series_member o ON o.series_id = me.series_id AND o.photo_id <> me.photo_id
+                 JOIN series_member o ON o.leaf_id = me.leaf_id AND o.photo_id <> me.photo_id
                      AND ((o.best IS NOT NULL AND me.best IS NULL)
                           OR ((o.best IS NULL) = (me.best IS NULL) AND o.rank < me.rank))
                  JOIN photo p2 ON p2.id = o.photo_id
@@ -439,12 +440,15 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'raw'),
                 (SELECT a.path FROM asset a WHERE a.photo_id = p.id AND a.role <> 'sidecar'
                  ORDER BY a.role = 'raw' LIMIT 1),
-                sm.series_id, sm.best IS NOT NULL,
+                sm.series_id,
+                sm.best IS NOT NULL AND (SELECT count(*) FROM series_member y WHERE y.leaf_id = sm.leaf_id) > 1,
                 (SELECT count(*) FROM series_member x WHERE x.series_id = sm.series_id),
                 {QUALITY_SQL} AS quality,
                 pss.aesthetic, pss.eyes_closed, coalesce(pss.faces, 0),
                 coalesce(pss.keeper, 0),
-                EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'image')
+                EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'image'),
+                sm.leaf_id, (SELECT count(*) FROM series_member z WHERE z.leaf_id = sm.leaf_id),
+                sm.subject, sm.pose, sm.view, sm.settings_tag
          FROM ({page}) pg JOIN photo p ON p.id = pg.id
                 LEFT JOIN decision d ON d.photo_id = p.id
                 LEFT JOIN series_member sm ON sm.photo_id = p.id
@@ -488,6 +492,15 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 series_id: row.get(14)?,
                 best_in_series: row.get::<_, Option<bool>>(15)?.unwrap_or(false),
                 series_size: row.get::<_, u32>(16)?,
+                leaf_id: row.get(23)?,
+                leaf_size: row.get(24)?,
+                subject: row
+                    .get::<_, Option<String>>(25)?
+                    .and_then(|s| Subject::from_name(&s))
+                    .map(Into::into),
+                pose: row.get(26)?,
+                view: row.get(27)?,
+                settings_tag: row.get(28)?,
                 quality: quality.map(|q| q as f32),
                 aesthetic: row.get::<_, Option<f64>>(18)?.map(|a| a as f32),
                 eyes_closed: row.get(19)?,

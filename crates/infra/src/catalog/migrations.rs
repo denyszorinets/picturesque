@@ -79,6 +79,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0021_deleted_rejects",
         include_str!("migrations/0021_deleted_rejects.sql"),
     ),
+    (
+        "0022_series_hierarchy",
+        include_str!("migrations/0022_series_hierarchy.sql"),
+    ),
 ];
 
 /// Schema version after all migrations have run.
@@ -147,6 +151,63 @@ mod tests {
         assert!(
             conn.execute(
                 "UPDATE import_source SET delete_originals = 'sometimes'",
+                []
+            )
+            .is_err()
+        );
+    }
+
+    /// Corrections become group-level ones; old series become one leaf each.
+    #[test]
+    fn old_series_and_corrections_survive_the_hierarchy() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, (_, sql)) in MIGRATIONS.iter().enumerate().take(21) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as i64 + 1)
+                .unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO photo (id) VALUES (1), (2), (3);
+             INSERT INTO series_edit (photo_id, kind) VALUES (3, 'split'), (2, 'join');
+             INSERT INTO series_member (photo_id, series_id, position, rank, best)
+                 VALUES (1, 1, 0, 0, 'auto'), (2, 1, 1, 1, NULL);",
+        )
+        .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        let edits: Vec<(i64, String, String)> = conn
+            .prepare("SELECT photo_id, level, kind FROM series_edit ORDER BY photo_id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            edits,
+            [
+                (2, "group".to_string(), "join".to_string()),
+                (3, "group".to_string(), "split".to_string())
+            ]
+        );
+        let members: Vec<(i64, i64, String, i64)> = conn
+            .prepare("SELECT photo_id, leaf_id, subject, view FROM series_member ORDER BY photo_id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            members,
+            [
+                (1, 1, "other".to_string(), 1),
+                (2, 1, "other".to_string(), 1)
+            ]
+        );
+        // A photo has at most one correction per level.
+        assert!(
+            conn.execute(
+                "INSERT INTO series_edit (photo_id, level, kind) VALUES (3, 'group', 'join')",
                 []
             )
             .is_err()

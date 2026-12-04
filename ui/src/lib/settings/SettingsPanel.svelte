@@ -80,7 +80,7 @@
   /** Choosing deleting right after importing waits for a confirmation. */
   let confirmingImmediate = $state(false);
   let pairView = $state<PairView>("image");
-  let maxGap = $state(30);
+  let maxGap = $state(600);
   let maxDistance = $state(16);
   let rescanMinutes = $state(5);
   let autoPick = $state(true);
@@ -137,7 +137,7 @@
   );
   const seriesChanged = $derived(
     saved !== null &&
-      (maxGap !== saved.series.max_gap_seconds ||
+      (maxGap !== saved.series.group_gap_seconds ||
         maxDistance !== saved.series.max_distance),
   );
   const rankingChanged = $derived(
@@ -247,7 +247,7 @@
     deleteAfterCopy = settings.delete_after_copy;
     deleteAfterImport = settings.delete_after_import;
     pairView = settings.pair_view;
-    maxGap = settings.series.max_gap_seconds;
+    maxGap = settings.series.group_gap_seconds;
     maxDistance = settings.series.max_distance;
     rescanMinutes = settings.import.rescan_minutes;
     autoPick = settings.auto_pick.enabled;
@@ -286,7 +286,11 @@
     try {
       const update: SettingsUpdate = {};
       if (seriesChanged)
-        update.series = { max_gap_seconds: maxGap, max_distance: maxDistance };
+        update.series = {
+          ...saved.series,
+          group_gap_seconds: maxGap,
+          max_distance: maxDistance,
+        };
       if (rankingChanged) update.ranking = { ...weights };
       if (provider !== saved.ai.provider) update.ai = { provider };
       if (tasteChanged)
@@ -559,11 +563,11 @@
   <fieldset class="field series">
     <legend class="label">Series</legend>
     <label class="inline">
-      Longest pause between shots
+      Longest pause between shots of a series
       <input
         type="number"
         min="1"
-        max="3600"
+        max="86400"
         bind:value={maxGap}
         data-testid="series-max-gap"
       />
@@ -581,7 +585,8 @@
       bits (lower is stricter)
     </label>
     <p class="hint muted">
-      Photos taken within this pause that look alike form a series.
+      Photos taken at one spot within this pause form a series, split by pose,
+      view angle and camera settings.
     </p>
     <span class="label">Best photo of a series</span>
     <div class="weights">

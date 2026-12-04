@@ -1,10 +1,13 @@
 //! Series and their inputs on SQLite.
 
 use chrono::NaiveDateTime;
-use picturesque_app::ports::catalog::{AnalyzerId, CatalogError, PhotoScore, StoredSeries};
+use picturesque_app::ports::catalog::{
+    AnalyzerId, CatalogError, PhotoScore, SeriesPhoto, StoredSeries,
+};
+use picturesque_core::metadata::{Exposure, ExposureTime, GeoPoint};
 use picturesque_core::photo::PhotoId;
 use picturesque_core::ranking::Ranked;
-use picturesque_core::series::SeriesEdit;
+use picturesque_core::series::{EditLevel, SeriesEdit, Subject};
 use rusqlite::{OptionalExtension, params};
 
 use super::photos::TIME_FORMAT;
@@ -24,6 +27,46 @@ impl SqliteCatalog {
                 PhotoId(row.get(0)?),
                 local.and_then(|l| NaiveDateTime::parse_from_str(&l, TIME_FORMAT).ok()),
             ))
+        })
+        .map_err(storage)?
+        .collect::<Result<_, _>>()
+        .map_err(storage)
+    }
+
+    pub(super) fn load_series_photos(&self) -> Result<Vec<SeriesPhoto>, CatalogError> {
+        let conn = self.conn();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, captured_local, gps_lat, gps_lon, iso, f_number,
+                        exposure_num, exposure_den, focal_length_mm
+                 FROM photo ORDER BY id",
+            )
+            .map_err(storage)?;
+        stmt.query_map([], |row| {
+            let local: Option<String> = row.get(1)?;
+            let gps = match (row.get::<_, Option<f64>>(2)?, row.get::<_, Option<f64>>(3)?) {
+                (Some(lat), Some(lon)) => GeoPoint::new(lat, lon),
+                _ => None,
+            };
+            let exposure_time = match (row.get::<_, Option<u32>>(6)?, row.get::<_, Option<u32>>(7)?)
+            {
+                (Some(numerator), Some(denominator)) => Some(ExposureTime {
+                    numerator,
+                    denominator,
+                }),
+                _ => None,
+            };
+            Ok(SeriesPhoto {
+                id: PhotoId(row.get(0)?),
+                captured: local.and_then(|l| NaiveDateTime::parse_from_str(&l, TIME_FORMAT).ok()),
+                gps,
+                exposure: Exposure {
+                    iso: row.get(4)?,
+                    f_number: row.get(5)?,
+                    exposure_time,
+                    focal_length_mm: row.get(8)?,
+                },
+            })
         })
         .map_err(storage)?
         .collect::<Result<_, _>>()
@@ -52,21 +95,29 @@ impl SqliteCatalog {
         .collect()
     }
 
-    pub(super) fn load_series_edits(&self) -> Result<Vec<(PhotoId, SeriesEdit)>, CatalogError> {
+    pub(super) fn load_series_edits(
+        &self,
+    ) -> Result<Vec<(PhotoId, EditLevel, SeriesEdit)>, CatalogError> {
         let conn = self.conn();
         let mut stmt = conn
-            .prepare("SELECT photo_id, kind FROM series_edit ORDER BY photo_id")
+            .prepare("SELECT photo_id, level, kind FROM series_edit ORDER BY photo_id, level")
             .map_err(storage)?;
         let rows = stmt
             .query_map([], |row| {
-                Ok((PhotoId(row.get(0)?), row.get::<_, String>(1)?))
+                Ok((
+                    PhotoId(row.get(0)?),
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
             })
             .map_err(storage)?;
         rows.map(|r| {
-            let (id, kind) = r.map_err(storage)?;
+            let (id, level, kind) = r.map_err(storage)?;
+            let level = EditLevel::from_name(&level)
+                .ok_or_else(|| CatalogError::Storage(format!("unknown edit level `{level}`")))?;
             let edit = SeriesEdit::from_name(&kind)
                 .ok_or_else(|| CatalogError::Storage(format!("unknown series edit `{kind}`")))?;
-            Ok((id, edit))
+            Ok((id, level, edit))
         })
         .collect()
     }
@@ -74,16 +125,20 @@ impl SqliteCatalog {
     pub(super) fn save_series_edit(
         &self,
         id: PhotoId,
+        level: EditLevel,
         edit: Option<SeriesEdit>,
     ) -> Result<(), CatalogError> {
         let conn = self.conn();
         match edit {
             Some(edit) => conn.execute(
-                "INSERT INTO series_edit (photo_id, kind) VALUES (?1, ?2)
-                 ON CONFLICT (photo_id) DO UPDATE SET kind = excluded.kind",
-                params![id.0, edit.as_str()],
+                "INSERT INTO series_edit (photo_id, level, kind) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (photo_id, level) DO UPDATE SET kind = excluded.kind",
+                params![id.0, level.as_str(), edit.as_str()],
             ),
-            None => conn.execute("DELETE FROM series_edit WHERE photo_id = ?1", params![id.0]),
+            None => conn.execute(
+                "DELETE FROM series_edit WHERE photo_id = ?1 AND level = ?2",
+                params![id.0, level.as_str()],
+            ),
         }
         .map_err(storage)?;
         Ok(())
@@ -97,27 +152,40 @@ impl SqliteCatalog {
         {
             let mut insert = tx
                 .prepare(
-                    "INSERT INTO series_member (photo_id, series_id, position, rank, score, best)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    "INSERT INTO series_member (photo_id, series_id, position, rank, score, best,
+                         leaf_id, subject, pose, view, settings_tag, group_start)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 )
                 .map_err(storage)?;
             for s in series {
                 let Some(first) = s.members.first() else {
                     continue;
                 };
-                for (position, id) in s.members.iter().enumerate() {
+                let start = s.group_start.map(|t| t.format(TIME_FORMAT).to_string());
+                for (index, id) in s.members.iter().enumerate() {
                     let rank = s.ranking.iter().position(|r| r.id == *id);
                     let score = rank.and_then(|r| s.ranking[r].score);
                     let best =
                         (s.best == *id).then_some(if s.best_chosen { "user" } else { "auto" });
+                    let position = s
+                        .group_members
+                        .iter()
+                        .position(|m| m == id)
+                        .unwrap_or(index);
                     insert
                         .execute(params![
                             id.0,
-                            first.0,
+                            s.group.0,
                             position as i64,
-                            rank.unwrap_or(position) as i64,
+                            rank.unwrap_or(index) as i64,
                             score,
-                            best
+                            best,
+                            first.0,
+                            s.subject.as_str(),
+                            s.pose,
+                            s.view,
+                            s.tag,
+                            start
                         ])
                         .map_err(storage)?;
                 }
@@ -126,16 +194,13 @@ impl SqliteCatalog {
         tx.commit().map_err(storage)
     }
 
-    pub(super) fn load_series_of(
-        &self,
-        id: PhotoId,
-    ) -> Result<Option<(PhotoId, StoredSeries)>, CatalogError> {
+    pub(super) fn load_series_of(&self, id: PhotoId) -> Result<Option<StoredSeries>, CatalogError> {
         let conn = self.conn();
-        let Some(series) = conn
+        let Some((group, leaf)) = conn
             .query_row(
-                "SELECT series_id FROM series_member WHERE photo_id = ?1",
+                "SELECT series_id, leaf_id FROM series_member WHERE photo_id = ?1",
                 params![id.0],
-                |row| row.get::<_, i64>(0),
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
             )
             .optional()
             .map_err(storage)?
@@ -144,37 +209,81 @@ impl SqliteCatalog {
         };
         let mut stmt = conn
             .prepare(
-                "SELECT photo_id, rank, score, best FROM series_member WHERE series_id = ?1 ORDER BY position",
+                "SELECT photo_id, leaf_id, rank, score, best, subject, pose, view, settings_tag,
+                        group_start
+                 FROM series_member WHERE series_id = ?1 ORDER BY position",
             )
             .map_err(storage)?;
-        let rows: Vec<(PhotoId, i64, Option<f32>, Option<String>)> = stmt
-            .query_map(params![series], |row| {
-                Ok((PhotoId(row.get(0)?), row.get(1)?, row.get(2)?, row.get(3)?))
+        struct Row {
+            id: PhotoId,
+            leaf: i64,
+            rank: i64,
+            score: Option<f32>,
+            best: Option<String>,
+            subject: String,
+            pose: Option<u32>,
+            view: u32,
+            tag: String,
+            start: Option<String>,
+        }
+        let rows: Vec<Row> = stmt
+            .query_map(params![group], |row| {
+                Ok(Row {
+                    id: PhotoId(row.get(0)?),
+                    leaf: row.get(1)?,
+                    rank: row.get(2)?,
+                    score: row.get(3)?,
+                    best: row.get(4)?,
+                    subject: row.get(5)?,
+                    pose: row.get(6)?,
+                    view: row.get(7)?,
+                    tag: row.get(8)?,
+                    start: row.get(9)?,
+                })
             })
             .map_err(storage)?
             .collect::<Result<_, _>>()
             .map_err(storage)?;
-        let mut ranked: Vec<&(PhotoId, i64, Option<f32>, Option<String>)> = rows.iter().collect();
-        ranked.sort_by_key(|(id, rank, _, _)| (*rank, *id));
-        let (best, best_chosen) = rows
+        let group_members: Vec<PhotoId> = rows.iter().map(|r| r.id).collect();
+        let mut mine: Vec<&Row> = rows.iter().filter(|r| r.leaf == leaf).collect();
+        let first = mine
+            .first()
+            .ok_or_else(|| CatalogError::Storage(format!("leaf {leaf} has no photos")))?;
+        let (best, best_chosen) = mine
             .iter()
-            .find_map(|(id, _, _, best)| best.as_deref().map(|b| (*id, b == "user")))
-            .ok_or_else(|| CatalogError::Storage(format!("series {series} has no best photo")))?;
-        Ok(Some((
-            PhotoId(series),
-            StoredSeries {
-                members: rows.iter().map(|(id, ..)| *id).collect(),
-                ranking: ranked
-                    .into_iter()
-                    .map(|(id, _, score, _)| Ranked {
-                        id: *id,
-                        score: *score,
-                    })
-                    .collect(),
-                best,
-                best_chosen,
-            },
-        )))
+            .find_map(|r| r.best.as_deref().map(|b| (r.id, b == "user")))
+            .ok_or_else(|| CatalogError::Storage(format!("leaf {leaf} has no best photo")))?;
+        let (subject, pose, view, tag) = (
+            Subject::from_name(&first.subject).unwrap_or(Subject::Other),
+            first.pose,
+            first.view,
+            first.tag.clone(),
+        );
+        let group_start = first
+            .start
+            .as_deref()
+            .and_then(|t| NaiveDateTime::parse_from_str(t, TIME_FORMAT).ok());
+        let members: Vec<PhotoId> = mine.iter().map(|r| r.id).collect();
+        mine.sort_by_key(|r| (r.rank, r.id));
+        Ok(Some(StoredSeries {
+            group: PhotoId(group),
+            group_start,
+            group_members,
+            subject,
+            pose,
+            view,
+            tag,
+            members,
+            ranking: mine
+                .into_iter()
+                .map(|r| Ranked {
+                    id: r.id,
+                    score: r.score,
+                })
+                .collect(),
+            best,
+            best_chosen,
+        }))
     }
 
     pub(super) fn load_best_choices(&self) -> Result<Vec<PhotoId>, CatalogError> {

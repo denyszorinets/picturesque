@@ -4,14 +4,16 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 
 use chrono::{FixedOffset, NaiveDateTime};
-use picturesque_app::ports::catalog::{AnalyzerId, CatalogError, PhotoCatalog, StoredSeries};
+use picturesque_app::ports::catalog::{
+    AnalyzerId, CatalogError, PhotoCatalog, SeriesPhoto, StoredSeries,
+};
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{
     Camera, CaptureMetadata, CaptureTime, Exposure, ExposureTime, GeoPoint, Orientation, Place,
 };
 use picturesque_core::photo::{Asset, NewPhoto, Photo, PhotoAssets, PhotoId};
-use picturesque_core::series::SeriesEdit;
+use picturesque_core::series::{EditLevel, SeriesEdit};
 use rusqlite::{ErrorCode, OptionalExtension, Row, params};
 
 use super::{SqliteCatalog, storage};
@@ -458,19 +460,28 @@ impl PhotoCatalog for SqliteCatalog {
         self.load_analysis_results(analyzer)
     }
 
-    fn series_edits(&self) -> Result<Vec<(PhotoId, SeriesEdit)>, CatalogError> {
+    fn series_photos(&self) -> Result<Vec<SeriesPhoto>, CatalogError> {
+        self.load_series_photos()
+    }
+
+    fn series_edits(&self) -> Result<Vec<(PhotoId, EditLevel, SeriesEdit)>, CatalogError> {
         self.load_series_edits()
     }
 
-    fn set_series_edit(&self, id: PhotoId, edit: Option<SeriesEdit>) -> Result<(), CatalogError> {
-        self.save_series_edit(id, edit)
+    fn set_series_edit(
+        &self,
+        id: PhotoId,
+        level: EditLevel,
+        edit: Option<SeriesEdit>,
+    ) -> Result<(), CatalogError> {
+        self.save_series_edit(id, level, edit)
     }
 
     fn replace_series(&self, series: &[StoredSeries]) -> Result<(), CatalogError> {
         self.save_series(series)
     }
 
-    fn series_of(&self, id: PhotoId) -> Result<Option<(PhotoId, StoredSeries)>, CatalogError> {
+    fn series_of(&self, id: PhotoId) -> Result<Option<StoredSeries>, CatalogError> {
         self.load_series_of(id)
     }
 
