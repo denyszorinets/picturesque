@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Selection } from "./selection.svelte";
+import { Selection, remapIndex } from "./selection.svelte";
 
 const list = (s: Selection) => [...s.selected].sort((a, b) => a - b);
 
@@ -52,5 +52,37 @@ describe("Selection", () => {
 
     expect(s.size).toBe(0);
     expect(s.focus).toBeNull();
+  });
+});
+
+describe("remapping after the list changed", () => {
+  const list = (...ids: number[]) => ids.map((id) => ({ id }));
+
+  it("follows a photo to its new place", () => {
+    expect(remapIndex(list(1, 2, 3, 4), list(2, 3, 4), 2)).toBe(1);
+    expect(remapIndex(list(1, 2, 3, 4), list(4, 3, 2, 1), 0)).toBe(3);
+  });
+
+  it("hands a removed photo's place to the next one that stayed", () => {
+    expect(remapIndex(list(1, 2, 3, 4), list(1, 3, 4), 1)).toBe(1);
+    expect(remapIndex(list(1, 2, 3), list(1), 1)).toBe(0);
+    expect(remapIndex(list(1, 2), list(7), 0)).toBeNull();
+  });
+
+  it("keeps the selection and focus on their photos", () => {
+    const selection = new Selection();
+    selection.click(1);
+    selection.click(3, { toggle: true });
+    selection.remap(list(1, 2, 3, 4, 5), list(2, 4, 5));
+    // 2 stays (now 0); 4 stays (now 1); focus was 4.
+    expect([...selection.selected].sort()).toEqual([0, 1]);
+    expect(selection.focus).toBe(1);
+
+    // The focused photo was decided and left: the next one is focused.
+    const solo = new Selection();
+    solo.click(1);
+    solo.remap(list(1, 2, 3), list(1, 3));
+    expect(solo.focus).toBe(1);
+    expect([...solo.selected]).toEqual([1]);
   });
 });
