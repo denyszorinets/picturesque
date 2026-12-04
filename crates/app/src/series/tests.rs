@@ -16,10 +16,23 @@ use crate::api::{Api, ApiErrorCode};
 use crate::hooks::EventHooks;
 use crate::ports::catalog::PhotoCatalog;
 use crate::ports::events::{AppEvent, EventSink};
+use crate::ports::settings::SettingsStore;
+use crate::settings::SeriesSettings;
 use crate::testing::{FakeMetadata, MemFs, TestWorld, fake_hash};
+
+/// Series settings of these tests: a time group ends after 30 seconds.
+fn short_groups() -> SeriesSettings {
+    SeriesSettings {
+        group_gap_seconds: 30,
+        ..SeriesSettings::default()
+    }
+}
 
 /// Adds photos taken at the given seconds past 10:00, without signatures.
 fn add(world: &TestWorld, seconds: &[i64]) -> Vec<PhotoId> {
+    let mut settings = world.settings.load_settings().unwrap();
+    settings.series = short_groups();
+    world.settings.save_settings(&settings).unwrap();
     let start = NaiveDate::from_ymd_opt(2026, 10, 12)
         .unwrap()
         .and_hms_opt(10, 0, 0)
@@ -110,7 +123,8 @@ fn groups_by_time_and_similarity_and_reports_changes_once() {
         changes(&world),
         [SeriesStatus {
             series: 2,
-            photos: 5
+            photos: 5,
+            leaves: 2
         }]
     );
 
@@ -123,7 +137,11 @@ fn groups_by_time_and_similarity_and_reports_changes_once() {
     set_signature(&world, PhotoId(ids[1]), 0b11);
     set_signature(&world, PhotoId(ids[2]), u64::MAX);
     api.recompute_series().unwrap();
-    assert_eq!(series(&world), [vec![ids[0], ids[1]], vec![ids[3], ids[4]]]);
+    // The other scene is a leaf of its own in the same time group.
+    assert_eq!(
+        series(&world),
+        [vec![ids[0], ids[1]], vec![ids[2]], vec![ids[3], ids[4]]]
+    );
     assert_eq!(changes(&world).len(), 2);
 }
 
@@ -145,6 +163,13 @@ fn edits_apply_immediately_and_survive_reanalysis() {
             "series_id": ids[2],
             "photo_ids": [ids[2], ids[3]],
             "edit": "split",
+            "pose_edit": null,
+            "leaf_id": ids[2],
+            "leaf_photo_ids": [ids[2], ids[3]],
+            "subject": "other",
+            "pose": null,
+            "view": 1,
+            "settings_tag": "",
             "best_photo_id": ids[2],
             "best_chosen": false,
             "ranking": [
@@ -189,6 +214,13 @@ fn photo_series_describes_membership_and_validates_arguments() {
             "series_id": null,
             "photo_ids": [],
             "edit": null,
+            "pose_edit": null,
+            "leaf_id": null,
+            "leaf_photo_ids": [],
+            "subject": null,
+            "pose": null,
+            "view": null,
+            "settings_tag": null,
             "best_photo_id": null,
             "best_chosen": false,
             "ranking": [],
@@ -220,7 +252,7 @@ fn changing_thresholds_regroups_right_away() {
 
     api.call(
         "update_settings",
-        json!({ "series": { "max_gap_seconds": 60, "max_distance": 16 } }),
+        json!({ "series": { "group_gap_seconds": 60, "max_distance": 16 } }),
     )
     .unwrap();
 
@@ -511,7 +543,7 @@ fn embeddings_join_retakes_and_scores_are_stored() {
         set_scores(&world, *id, 1_000.0, 1.0);
     }
     api.recompute_series().unwrap();
-    assert_eq!(series(&world), [vec![ids[0], ids[1]]]);
+    assert_eq!(series(&world), [vec![ids[0], ids[1]], vec![ids[2]]]);
 
     // Combined scores: technical overall 1.0 averaged with the aesthetic
     // score (6.5 → 1.0, 4.5 → 0.0, 5.5 → 0.5).

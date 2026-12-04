@@ -64,7 +64,12 @@ impl Plan {
     ) -> Result<Self, CatalogError> {
         let rejected: HashSet<PhotoId> = catalog.rejected_photos()?.into_iter().collect();
         let picks: HashSet<PhotoId> = catalog.picked_photos()?.into_iter().collect();
-        let series = series.stored_series();
+        // A leaf of one photo has no rivals: it ranks like a single photo.
+        let series: Vec<_> = series
+            .stored_series()
+            .into_iter()
+            .filter(|s| s.members.len() > 1)
+            .collect();
         let best: HashSet<PhotoId> = series.iter().map(|s| s.best).collect();
         let in_series: HashSet<PhotoId> = series
             .iter()

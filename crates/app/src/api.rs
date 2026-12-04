@@ -1076,11 +1076,15 @@ impl Api {
                 respond(self.series.view(PhotoId(photo_id)).map_err(catalog_error)?)
             }
             "edit_series" => {
-                let EditSeriesArgs { photo_id, edit } = parse_args(command, args)?;
+                let EditSeriesArgs {
+                    photo_id,
+                    edit,
+                    level,
+                } = parse_args(command, args)?;
                 self.require_photo(photo_id)?;
                 respond(
                     self.series
-                        .edit(PhotoId(photo_id), edit.map(Into::into))
+                        .edit(PhotoId(photo_id), level.into(), edit.map(Into::into))
                         .map_err(catalog_error)?,
                 )
             }
@@ -1301,7 +1305,14 @@ mod tests {
                 "library_root": null,
                 "path_template": crate::settings::DEFAULT_PATH_TEMPLATE,
                 "sidecar_naming": "file_extension",
-                "series": { "max_gap_seconds": 30, "max_distance": 16 },
+                "series": {
+                    "max_gap_seconds": 30,
+                    "max_distance": 16,
+                    "group_gap_seconds": 600,
+                    "gps_jump_m": 200,
+                    "pose_max_deg": 25,
+                    "view_max_yaw_deg": 30,
+                },
                 "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1, "aesthetic": 0.4 },
                 "ai": { "provider": "auto" },
                 "import": { "rescan_minutes": 5 },

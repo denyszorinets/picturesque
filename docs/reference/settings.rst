@@ -74,29 +74,25 @@ Existing sidecars are always updated where they are.
 
 When photos form a series (:doc:`/features/series`).
 
-:Type: object with ``max_gap_seconds`` and ``max_distance``
-:Default: ``{ "max_gap_seconds": 30, "max_distance": 16 }``
-:Values: ``max_gap_seconds``: the longest pause between consecutive shots
-   of a series, 1–3600. ``max_distance``: the most perceptual-hash bits a
-   photo may differ from the series' latest photos, 0–32; lower is
-   stricter (:doc:`similarity`).
+:Type: object with ``max_distance``, ``group_gap_seconds``,
+   ``gps_jump_m``, ``pose_max_deg``, ``view_max_yaw_deg`` and the unused
+   ``max_gap_seconds``
+:Default: ``{ "max_gap_seconds": 30, "max_distance": 16,
+   "group_gap_seconds": 600, "gps_jump_m": 200, "pose_max_deg": 25,
+   "view_max_yaw_deg": 30 }``
+:Values: ``group_gap_seconds``: the longest pause between consecutive
+   photos of a series (time group), 1–86400; a longer gap starts a new
+   series. ``gps_jump_m``: the distance in metres between two photos with
+   GPS that starts a new series, 10–100000. ``max_distance``: the most
+   perceptual-hash bits two photos of one view angle may differ, 0–32;
+   lower is stricter (:doc:`similarity`). ``pose_max_deg``: the largest
+   mean joint-angle difference, in degrees, for two people to share a
+   pose, 1–90. ``view_max_yaw_deg``: the largest head-turn gap, in
+   degrees, inside one view angle, 1–90. ``max_gap_seconds`` stays in
+   saved settings but is ignored.
 
-Changing it regroups series immediately.
-
-Planned in this change set (:ref:`features-series-hierarchy`,
-:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`): four
-more fields.
-
-:Type: ``group_gap_seconds``, ``gps_jump_m``, ``pose_max_deg``,
-   ``view_max_yaw_deg``
-:Default: ``600``, ``200``, ``25``, ``30``
-:Values: ``group_gap_seconds``: the longest pause inside a time group
-   (a longer gap starts a new group). ``gps_jump_m``: the distance in
-   metres between two photos that starts a new group, applied only when
-   both have GPS. ``pose_max_deg``: the largest mean joint-angle
-   difference, in degrees, for two people to share a pose.
-   ``view_max_yaw_deg``: the largest yaw gap, in degrees, inside one view
-   angle. ``max_gap_seconds`` stays in saved settings but is ignored.
+Changing it regroups series immediately. See :ref:`features-series-hierarchy`
+and :doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`.
 
 .. _reference-settings-ranking:
 
@@ -293,7 +289,9 @@ API
 
       { "library_root": null, "path_template": "{year|Undated}/{date}/{name}.{ext}",
         "sidecar_naming": "file_extension",
-        "series": { "max_gap_seconds": 30, "max_distance": 16 },
+        "series": { "max_gap_seconds": 30, "max_distance": 16,
+                    "group_gap_seconds": 600, "gps_jump_m": 200,
+                    "pose_max_deg": 25, "view_max_yaw_deg": 30 },
         "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1,
                      "aesthetic": 0.4 },
         "ai": { "provider": "auto" },

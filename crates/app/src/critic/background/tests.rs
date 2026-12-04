@@ -38,6 +38,11 @@ fn setup(seconds: &[i64], intensity: CriticIntensity) -> (TestWorld, Api, Vec<Ph
                 intensity,
                 ..Default::default()
             },
+            // Time groups end after 30 seconds, as series did.
+            series: crate::settings::SeriesSettings {
+                group_gap_seconds: 30,
+                ..Default::default()
+            },
             ..Default::default()
         })
         .unwrap();

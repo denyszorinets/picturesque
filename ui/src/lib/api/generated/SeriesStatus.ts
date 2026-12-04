@@ -5,10 +5,15 @@
  */
 export type SeriesStatus = { 
 /**
- * Number of series.
+ * Number of series (time groups).
  */
 series: number, 
 /**
  * Photos in a series.
  */
-photos: number, };
+photos: number, 
+/**
+ * Number of leaves: subject, pose, view and camera-settings splits of
+ * the series, each with its own best photo.
+ */
+leaves: number, };

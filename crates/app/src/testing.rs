@@ -429,7 +429,12 @@ pub struct MemoryCatalog {
     pub analysis: Mutex<HashMap<(PhotoId, String), (u32, serde_json::Value)>>,
     /// Results marked for analysis again.
     pub stale: Mutex<StdHashSet<(PhotoId, String)>>,
-    pub series_edits: Mutex<HashMap<PhotoId, picturesque_core::series::SeriesEdit>>,
+    pub series_edits: Mutex<
+        HashMap<
+            (PhotoId, picturesque_core::series::EditLevel),
+            picturesque_core::series::SeriesEdit,
+        >,
+    >,
     pub series: Mutex<Vec<crate::ports::catalog::StoredSeries>>,
     pub best_choices: Mutex<Vec<PhotoId>>,
     /// Combined scores and AI signals.
@@ -611,6 +616,12 @@ impl PhotoCatalog for MemoryCatalog {
                     series_id: None,
                     best_in_series: false,
                     series_size: 0,
+                    leaf_id: None,
+                    leaf_size: 0,
+                    subject: None,
+                    pose: None,
+                    view: None,
+                    settings_tag: None,
                     quality: None,
                     aesthetic: None,
                     eyes_closed: None,
@@ -906,32 +917,55 @@ impl PhotoCatalog for MemoryCatalog {
         Ok(results)
     }
 
+    fn series_photos(&self) -> Result<Vec<crate::ports::catalog::SeriesPhoto>, CatalogError> {
+        Ok(self
+            .photos
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|p| crate::ports::catalog::SeriesPhoto {
+                id: p.id,
+                captured: p.metadata.captured_at.map(|t| t.local),
+                gps: p.metadata.gps,
+                exposure: p.metadata.exposure,
+            })
+            .collect())
+    }
+
     fn series_edits(
         &self,
-    ) -> Result<Vec<(PhotoId, picturesque_core::series::SeriesEdit)>, CatalogError> {
+    ) -> Result<
+        Vec<(
+            PhotoId,
+            picturesque_core::series::EditLevel,
+            picturesque_core::series::SeriesEdit,
+        )>,
+        CatalogError,
+    > {
         let mut edits: Vec<_> = self
             .series_edits
             .lock()
             .unwrap()
             .iter()
-            .map(|(id, e)| (*id, *e))
+            .map(|((id, level), e)| (*id, *level, *e))
             .collect();
-        edits.sort_by_key(|(id, _)| *id);
+        edits.sort_by_key(|(id, level, _)| (*id, level.as_str()));
         Ok(edits)
     }
 
     fn set_series_edit(
         &self,
         id: PhotoId,
+        level: picturesque_core::series::EditLevel,
         edit: Option<picturesque_core::series::SeriesEdit>,
     ) -> Result<(), CatalogError> {
         let mut edits = self.series_edits.lock().unwrap();
         match edit {
             Some(e) => {
-                edits.insert(id, e);
+                edits.insert((id, level), e);
             }
             None => {
-                edits.remove(&id);
+                edits.remove(&(id, level));
             }
         }
         Ok(())
@@ -948,14 +982,14 @@ impl PhotoCatalog for MemoryCatalog {
     fn series_of(
         &self,
         id: PhotoId,
-    ) -> Result<Option<(PhotoId, crate::ports::catalog::StoredSeries)>, CatalogError> {
+    ) -> Result<Option<crate::ports::catalog::StoredSeries>, CatalogError> {
         Ok(self
             .series
             .lock()
             .unwrap()
             .iter()
             .find(|s| s.members.contains(&id))
-            .map(|s| (s.members[0], s.clone())))
+            .cloned())
     }
 
     fn best_choices(&self) -> Result<Vec<PhotoId>, CatalogError> {

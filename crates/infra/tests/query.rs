@@ -673,9 +673,27 @@ fn queries_over_ten_thousand_photos_are_fast() {
     assert!(facets.as_millis() < 100, "facets: {facets:?}");
 }
 
-/// A series ranked in capture order, best first, unscored.
-fn stored(members: &[PhotoId]) -> picturesque_app::ports::catalog::StoredSeries {
+/// A leaf of `group` ranked in capture order, best first, unscored. The
+/// group's photos in hierarchy order are `group_members`.
+fn leaf(
+    group: PhotoId,
+    group_members: &[PhotoId],
+    members: &[PhotoId],
+    pose: Option<u32>,
+    tag: &str,
+) -> picturesque_app::ports::catalog::StoredSeries {
     picturesque_app::ports::catalog::StoredSeries {
+        group,
+        group_start: None,
+        group_members: group_members.to_vec(),
+        subject: if pose.is_some() {
+            picturesque_core::series::Subject::Person
+        } else {
+            picturesque_core::series::Subject::Other
+        },
+        pose,
+        view: 1,
+        tag: tag.to_owned(),
         members: members.to_vec(),
         ranking: members
             .iter()
@@ -689,10 +707,15 @@ fn stored(members: &[PhotoId]) -> picturesque_app::ports::catalog::StoredSeries 
     }
 }
 
+/// One group of one leaf.
+fn stored(members: &[PhotoId]) -> picturesque_app::ports::catalog::StoredSeries {
+    leaf(members[0], members, members, None, "")
+}
+
 #[test]
 fn series_are_stored_replaced_and_shown_in_summaries() {
     use chrono::NaiveDate;
-    use picturesque_core::series::SeriesEdit;
+    use picturesque_core::series::{EditLevel, SeriesEdit};
 
     let c = sample();
     let (p1, p2, p3, p5) = (PhotoId(1), PhotoId(2), PhotoId(3), PhotoId(5));
@@ -712,10 +735,13 @@ fn series_are_stored_replaced_and_shown_in_summaries() {
         )
     );
     assert_eq!(times[3], (PhotoId(4), None));
+    let facts = c.series_photos().unwrap();
+    assert_eq!(facts.len(), 6);
+    assert_eq!(facts[0].captured, times[0].1);
 
     c.replace_series(&[stored(&[p2, p1]), stored(&[p3, p5])])
         .unwrap();
-    assert_eq!(c.series_of(p1).unwrap(), Some((p2, stored(&[p2, p1]))));
+    assert_eq!(c.series_of(p1).unwrap(), Some(stored(&[p2, p1])));
     assert_eq!(c.series_of(PhotoId(4)).unwrap(), None);
     let page = c.query(&PhotoQuery::default()).unwrap();
     let series: Vec<(i64, Option<i64>)> = page.photos.iter().map(|p| (p.id, p.series_id)).collect();
@@ -734,24 +760,86 @@ fn series_are_stored_replaced_and_shown_in_summaries() {
     // Replacing drops old membership.
     c.replace_series(&[stored(&[p1, p2, p3])]).unwrap();
     assert_eq!(c.series_of(p5).unwrap(), None);
-    assert_eq!(c.series_of(p3).unwrap(), Some((p1, stored(&[p1, p2, p3]))));
+    assert_eq!(c.series_of(p3).unwrap(), Some(stored(&[p1, p2, p3])));
     c.replace_series(&[]).unwrap();
     assert_eq!(c.series_of(p1).unwrap(), None);
 
-    // Edits are kept separately and can be changed or removed.
-    c.set_series_edit(p3, Some(SeriesEdit::Split)).unwrap();
-    c.set_series_edit(p1, Some(SeriesEdit::Join)).unwrap();
-    c.set_series_edit(p3, Some(SeriesEdit::Join)).unwrap();
+    // Edits are kept per level and can be changed or removed.
+    let (group, pose) = (EditLevel::Group, EditLevel::Pose);
+    c.set_series_edit(p3, group, Some(SeriesEdit::Split))
+        .unwrap();
+    c.set_series_edit(p1, group, Some(SeriesEdit::Join))
+        .unwrap();
+    c.set_series_edit(p3, group, Some(SeriesEdit::Join))
+        .unwrap();
+    c.set_series_edit(p3, pose, Some(SeriesEdit::Split))
+        .unwrap();
     assert_eq!(
         c.series_edits().unwrap(),
-        [(p1, SeriesEdit::Join), (p3, SeriesEdit::Join)]
+        [
+            (p1, group, SeriesEdit::Join),
+            (p3, group, SeriesEdit::Join),
+            (p3, pose, SeriesEdit::Split)
+        ]
     );
-    c.set_series_edit(p1, None).unwrap();
-    assert_eq!(c.series_edits().unwrap(), [(p3, SeriesEdit::Join)]);
+    c.set_series_edit(p1, group, None).unwrap();
+    c.set_series_edit(p3, pose, None).unwrap();
+    assert_eq!(c.series_edits().unwrap(), [(p3, group, SeriesEdit::Join)]);
     assert!(
-        c.set_series_edit(PhotoId(99), Some(SeriesEdit::Split))
+        c.set_series_edit(PhotoId(99), group, Some(SeriesEdit::Split))
             .is_err()
     );
+}
+
+#[test]
+fn a_series_stores_its_leaves_and_stacks_per_leaf() {
+    let c = sample();
+    let (p1, p2, p3, p5) = (PhotoId(1), PhotoId(2), PhotoId(3), PhotoId(5));
+    // One series (group 1) of two poses; pose 1 has two photos, pose 2 one.
+    let order = [p1, p2, p3, p5];
+    c.replace_series(&[
+        leaf(p1, &order, &[p1, p2], Some(1), "45mm f/4 1/250"),
+        leaf(p1, &order, &[p3], Some(2), "17mm f/1.8 1/600"),
+        leaf(p1, &order, &[p5], None, ""),
+    ])
+    .unwrap();
+
+    let second = c.series_of(p3).unwrap().unwrap();
+    assert_eq!(second.group, p1);
+    assert_eq!(second.group_members, order);
+    assert_eq!(second.members, [p3]);
+    assert_eq!(
+        (second.pose, second.tag.as_str()),
+        (Some(2), "17mm f/1.8 1/600")
+    );
+    assert_eq!(c.series_of(p2).unwrap().unwrap().members, [p1, p2]);
+
+    let page = c.query(&PhotoQuery::default()).unwrap();
+    let summary = |id: i64| page.photos.iter().find(|p| p.id == id).unwrap().clone();
+    let (first, lone) = (summary(1), summary(3));
+    assert_eq!((first.series_id, first.series_size), (Some(1), 4));
+    assert_eq!((first.leaf_id, first.leaf_size), (Some(1), 2));
+    assert_eq!(
+        (first.pose, first.settings_tag.as_deref()),
+        (Some(1), Some("45mm f/4 1/250"))
+    );
+    assert!(first.best_in_series);
+    // A leaf of one photo has no rivals, so it is not "best in series".
+    assert_eq!((lone.leaf_size, lone.pose), (1, Some(2)));
+    assert!(!lone.best_in_series);
+    assert_eq!(summary(6).leaf_id, None);
+
+    // Collapsing stacks per leaf: pose 1's second photo is hidden, the
+    // single photos of the other leaves stay.
+    let stacked = c
+        .query(&PhotoQuery {
+            collapse_series: Some(true),
+            ..Default::default()
+        })
+        .unwrap();
+    let ids: Vec<i64> = stacked.photos.iter().map(|p| p.id).collect();
+    assert!(ids.contains(&1) && ids.contains(&3) && ids.contains(&5));
+    assert!(!ids.contains(&2));
 }
 
 #[test]
@@ -819,9 +907,10 @@ fn rankings_best_photos_and_choices_round_trip() {
         ],
         best: p1,
         best_chosen: true,
+        ..stored(&[p2, p1, p3])
     };
     c.replace_series(std::slice::from_ref(&series)).unwrap();
-    assert_eq!(c.series_of(p3).unwrap(), Some((p2, series)));
+    assert_eq!(c.series_of(p3).unwrap(), Some(series));
 
     let best: Vec<(i64, bool)> = c
         .query(&PhotoQuery::default())
@@ -885,12 +974,14 @@ fn collapsing_series_shows_the_best_matching_photo_of_each() {
             ranking: ranked(&[1, 2]),
             best: PhotoId(1),
             best_chosen: false,
+            ..stored(&[PhotoId(2), PhotoId(1)])
         },
         StoredSeries {
             members: vec![PhotoId(5), PhotoId(3)],
             ranking: ranked(&[3, 5]),
             best: PhotoId(5),
             best_chosen: true,
+            ..stored(&[PhotoId(5), PhotoId(3)])
         },
     ])
     .unwrap();
@@ -1219,6 +1310,7 @@ fn auto_picked_works_with_stacked_series() {
         ranking: ranked(&[1, 2]),
         best: PhotoId(1),
         best_chosen: false,
+        ..stored(&[PhotoId(2), PhotoId(1)])
     }])
     .unwrap();
     c.replace_scores(&[

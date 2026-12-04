@@ -18,6 +18,13 @@ function series(over: Partial<SeriesView> = {}): SeriesView {
     series_id: 1,
     photo_ids: [1, 2, 3],
     edit: null,
+    pose_edit: null,
+    leaf_id: 1,
+    leaf_photo_ids: [1, 2, 3],
+    subject: "other",
+    pose: null,
+    view: 1,
+    settings_tag: "",
     best_photo_id: 3,
     best_chosen: false,
     ranking: [

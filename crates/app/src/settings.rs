@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use picturesque_core::photo::PairView;
 use picturesque_core::ranking::RankWeights;
-use picturesque_core::series::SeriesThresholds;
+use picturesque_core::series::{GroupSettings, HierarchySettings, SeriesThresholds};
 use picturesque_core::template::PathTemplate;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -412,19 +412,33 @@ impl RankingSettings {
 #[serde(default)]
 #[ts(export)]
 pub struct SeriesSettings {
-    /// Longest pause between consecutive shots of a series, 1–3600 s.
+    /// Kept for old settings files; time groups use `group_gap_seconds`.
     pub max_gap_seconds: u32,
     /// Most perceptual-hash bits a photo may differ from the series'
     /// latest photos, 0–32.
     pub max_distance: u32,
+    /// Longest pause between consecutive photos of a time group, 1–86400 s.
+    pub group_gap_seconds: u32,
+    /// Farthest two consecutive photos with GPS may be apart within a time
+    /// group, 10–100000 m.
+    pub gps_jump_m: u32,
+    /// Most degrees of mean joint-angle difference within one pose, 1–90.
+    pub pose_max_deg: u32,
+    /// Largest head-turn gap within one view angle, 1–90 degrees.
+    pub view_max_yaw_deg: u32,
 }
 
 impl Default for SeriesSettings {
     fn default() -> Self {
         let d = SeriesThresholds::default();
+        let h = HierarchySettings::default();
         Self {
             max_gap_seconds: d.max_gap_seconds,
             max_distance: d.max_distance,
+            group_gap_seconds: h.group.gap_seconds,
+            gps_jump_m: h.group.gps_jump_m as u32,
+            pose_max_deg: h.pose_max_deg as u32,
+            view_max_yaw_deg: h.view_max_yaw_deg as u32,
         }
     }
 }
@@ -433,6 +447,18 @@ impl SeriesSettings {
     pub fn thresholds(self) -> SeriesThresholds {
         SeriesThresholds {
             max_gap_seconds: self.max_gap_seconds,
+            max_distance: self.max_distance,
+        }
+    }
+
+    pub fn hierarchy(self) -> HierarchySettings {
+        HierarchySettings {
+            group: GroupSettings {
+                gap_seconds: self.group_gap_seconds,
+                gps_jump_m: f64::from(self.gps_jump_m),
+            },
+            pose_max_deg: self.pose_max_deg as f32,
+            view_max_yaw_deg: self.view_max_yaw_deg as f32,
             max_distance: self.max_distance,
         }
     }
@@ -603,11 +629,32 @@ impl SettingsService {
             settings.sidecar_naming = naming;
         }
         if let Some(series) = update.series {
-            if !(1..=3600).contains(&series.max_gap_seconds) {
-                return Err(SettingsError::Invalid(format!(
-                    "The longest pause in a series must be 1–3600 seconds, got {}.",
-                    series.max_gap_seconds
-                )));
+            for (value, range, what) in [
+                (
+                    series.max_gap_seconds,
+                    1..=3600,
+                    "The longest pause in a series",
+                ),
+                (
+                    series.group_gap_seconds,
+                    1..=86_400,
+                    "The longest pause in a time group",
+                ),
+                (
+                    series.gps_jump_m,
+                    10..=100_000,
+                    "The GPS jump of a time group",
+                ),
+                (series.pose_max_deg, 1..=90, "The pose tolerance"),
+                (series.view_max_yaw_deg, 1..=90, "The view angle tolerance"),
+            ] {
+                if !range.contains(&value) {
+                    return Err(SettingsError::Invalid(format!(
+                        "{what} must be {}–{}, got {value}.",
+                        range.start(),
+                        range.end()
+                    )));
+                }
             }
             if series.max_distance > 32 {
                 return Err(SettingsError::Invalid(format!(
@@ -1053,6 +1100,7 @@ pub(crate) mod tests {
         let series = SeriesSettings {
             max_gap_seconds: 90,
             max_distance: 12,
+            ..Default::default()
         };
 
         let saved = service
@@ -1076,14 +1124,17 @@ pub(crate) mod tests {
             SeriesSettings {
                 max_gap_seconds: 0,
                 max_distance: 10,
+                ..Default::default()
             },
             SeriesSettings {
                 max_gap_seconds: 3601,
                 max_distance: 10,
+                ..Default::default()
             },
             SeriesSettings {
                 max_gap_seconds: 30,
                 max_distance: 33,
+                ..Default::default()
             },
         ] {
             let err = service

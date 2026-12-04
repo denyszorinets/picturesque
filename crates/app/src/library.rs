@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::series::SubjectView;
+
 /// A camera, as stored (make and model) and as shown.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -174,13 +176,27 @@ pub struct PhotoSummary {
     pub has_image: bool,
     /// The file the grid shows, relative to the library folder.
     pub file_name: String,
-    /// The series the photo is in (its first photo's id), if any.
+    /// The series (time group) the photo is in (its first photo's id), if
+    /// any.
     #[ts(type = "number | null")]
     pub series_id: Option<i64>,
-    /// Whether this is the best photo of its series.
+    /// Whether this is the best photo of its leaf, which has other photos.
     pub best_in_series: bool,
     /// Photos in the photo's series (0 when in none).
     pub series_size: u32,
+    /// The photo's leaf within its series (same subject, pose, view and
+    /// camera settings): its first photo's id.
+    #[ts(type = "number | null")]
+    pub leaf_id: Option<i64>,
+    /// Photos in the photo's leaf (0 when in no series).
+    pub leaf_size: u32,
+    pub subject: Option<SubjectView>,
+    /// 1-based pose number; `null` for subjects without poses.
+    pub pose: Option<u32>,
+    /// 1-based view angle number within the pose.
+    pub view: Option<u32>,
+    /// Camera settings, for example `45mm f/4 1/250`.
+    pub settings_tag: Option<String>,
     /// Combined quality score, 0–1; `null` until analyzed.
     pub quality: Option<f32>,
     /// Aesthetic score, 0–1, once the CLIP model ran.

@@ -5,11 +5,28 @@
  */
 export type SeriesSettings = { 
 /**
- * Longest pause between consecutive shots of a series, 1–3600 s.
+ * Kept for old settings files; time groups use `group_gap_seconds`.
  */
 max_gap_seconds: number, 
 /**
  * Most perceptual-hash bits a photo may differ from the series'
  * latest photos, 0–32.
  */
-max_distance: number, };
+max_distance: number, 
+/**
+ * Longest pause between consecutive photos of a time group, 1–86400 s.
+ */
+group_gap_seconds: number, 
+/**
+ * Farthest two consecutive photos with GPS may be apart within a time
+ * group, 10–100000 m.
+ */
+gps_jump_m: number, 
+/**
+ * Most degrees of mean joint-angle difference within one pose, 1–90.
+ */
+pose_max_deg: number, 
+/**
+ * Largest head-turn gap within one view angle, 1–90 degrees.
+ */
+view_max_yaw_deg: number, };

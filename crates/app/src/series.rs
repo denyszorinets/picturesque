@@ -21,7 +21,9 @@ use picturesque_core::quality::TechnicalScores;
 use picturesque_core::ranking::{
     Candidate, FaceSignal, Standing, best, is_keeper, photo_quality, rank,
 };
-use picturesque_core::series::{SeriesEdit, SeriesInput, detect_series};
+use picturesque_core::series::{
+    EditLevel, Edits, SeriesEdit, SeriesFacts, SeriesInput, Subject, build_tree,
+};
 use picturesque_core::taste::blend;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -30,7 +32,7 @@ use crate::analysis::clip::{ClipAnalyzer, aesthetic_score};
 use crate::analysis::faces::{FaceAnalyzer, FaceView, faces as faces_of, signal as face_signal};
 use crate::analysis::similarity::SimilarityAnalyzer;
 use crate::analysis::technical::TechnicalAnalyzer;
-use crate::ports::catalog::{CatalogError, PhotoCatalog, PhotoScore, StoredSeries};
+use crate::ports::catalog::{CatalogError, PhotoCatalog, PhotoScore, SeriesPhoto, StoredSeries};
 use crate::ports::events::{AppEvent, EventSink};
 use crate::ports::settings::SettingsStore;
 use crate::taste::TasteService;
@@ -45,10 +47,54 @@ pub const MAX_WAIT: Duration = Duration::from_secs(5);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct SeriesStatus {
-    /// Number of series.
+    /// Number of series (time groups).
     pub series: usize,
     /// Photos in a series.
     pub photos: usize,
+    /// Number of leaves: subject, pose, view and camera-settings splits of
+    /// the series, each with its own best photo.
+    pub leaves: usize,
+}
+
+/// Which boundary a correction moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SeriesLevelView {
+    /// The boundary of a series (time group).
+    #[default]
+    Group,
+    /// The boundary of a pose within a series.
+    Pose,
+}
+
+impl From<SeriesLevelView> for EditLevel {
+    fn from(l: SeriesLevelView) -> Self {
+        match l {
+            SeriesLevelView::Group => Self::Group,
+            SeriesLevelView::Pose => Self::Pose,
+        }
+    }
+}
+
+/// What a series' photos mainly show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SubjectView {
+    Person,
+    Animal,
+    Other,
+}
+
+impl From<Subject> for SubjectView {
+    fn from(s: Subject) -> Self {
+        match s {
+            Subject::Person => Self::Person,
+            Subject::Animal => Self::Animal,
+            Subject::Other => Self::Other,
+        }
+    }
 }
 
 /// A user's correction of the series boundary before a photo.
@@ -87,20 +133,39 @@ impl From<SeriesEdit> for SeriesEditView {
 pub struct SeriesView {
     #[ts(type = "number")]
     pub photo_id: i64,
-    /// The first photo's id; `null` when the photo is in no series.
+    /// The series' id (its first photo); `null` when the photo is in no
+    /// series.
     #[ts(type = "number | null")]
     pub series_id: Option<i64>,
-    /// Members in capture order (empty when in no series).
+    /// All photos of the series in hierarchy order: pose, view angle,
+    /// camera settings, capture time (empty when in no series).
     #[ts(type = "number[]")]
     pub photo_ids: Vec<i64>,
-    /// The user's correction before this photo, if any.
+    /// The user's correction of the series boundary before this photo.
     pub edit: Option<SeriesEditView>,
-    /// The best photo of the series.
+    /// The user's correction of the pose boundary before this photo.
+    pub pose_edit: Option<SeriesEditView>,
+    /// The photo's leaf (same subject, pose, view and camera settings):
+    /// its first photo's id.
+    #[ts(type = "number | null")]
+    pub leaf_id: Option<i64>,
+    /// The leaf's photos in capture order.
+    #[ts(type = "number[]")]
+    pub leaf_photo_ids: Vec<i64>,
+    pub subject: Option<SubjectView>,
+    /// 1-based pose number; `null` for subjects without poses.
+    pub pose: Option<u32>,
+    /// 1-based view angle number within the pose.
+    pub view: Option<u32>,
+    /// Camera settings of the leaf, for example `45mm f/4 1/250`.
+    pub settings_tag: Option<String>,
+    /// The best photo of the leaf.
     #[ts(type = "number | null")]
     pub best_photo_id: Option<i64>,
     /// Whether the user chose the best photo (rather than the ranking).
     pub best_chosen: bool,
-    /// Members best first, with their scores (0–1, `null` until analyzed).
+    /// The leaf's photos best first, with their scores (0–1, `null` until
+    /// analyzed).
     pub ranking: Vec<RankedView>,
 }
 
@@ -133,6 +198,9 @@ pub struct EditSeriesArgs {
     pub photo_id: i64,
     /// `null` removes the correction.
     pub edit: Option<SeriesEditView>,
+    /// Which boundary to move; the series (default) or the pose.
+    #[serde(default)]
+    pub level: SeriesLevelView,
 }
 
 /// Series and every photo's combined score, as last stored.
@@ -275,17 +343,29 @@ impl SeriesService {
             .iter()
             .map(|(id, f)| (*id, f.len() as u32))
             .collect();
-        let inputs: Vec<SeriesInput> = captured
-            .into_iter()
-            .map(|(id, captured)| SeriesInput {
-                id,
-                captured,
-                signature: signatures.get(&id).copied(),
-                embedding: embeddings.get(&id),
+        let photos = self.catalog.series_photos()?;
+        let facts: Vec<SeriesFacts> = photos
+            .iter()
+            .map(|p: &SeriesPhoto| SeriesFacts {
+                input: SeriesInput {
+                    id: p.id,
+                    captured: p.captured,
+                    signature: signatures.get(&p.id).copied(),
+                    embedding: embeddings.get(&p.id),
+                },
+                gps: p.gps,
+                exposure: p.exposure,
+                subject: Subject::Other,
+                pose: None,
+                yaw: None,
             })
             .collect();
-        let edits = self.catalog.series_edits()?.into_iter().collect();
-        let groups = detect_series(&inputs, &edits, settings.series.thresholds());
+        let mut edits = Edits::default();
+        for (id, level, edit) in self.catalog.series_edits()? {
+            edits.set(level, id, edit);
+        }
+        let tree = build_tree(&facts, &edits, settings.series.hierarchy());
+        let captured_at: HashMap<PhotoId, _> = photos.iter().map(|p| (p.id, p.captured)).collect();
 
         let scores: HashMap<PhotoId, TechnicalScores> = self
             .catalog
@@ -303,22 +383,36 @@ impl SeriesService {
         };
         let choices = self.catalog.best_choices()?;
         let weights = settings.ranking.weights();
-        let series: Vec<StoredSeries> = groups
+        let series_count = tree.len();
+        let series: Vec<StoredSeries> = tree
             .into_iter()
-            .filter_map(|members| {
-                let candidates: Vec<Candidate> = members.iter().map(|id| candidate(*id)).collect();
-                let ranking = rank(&candidates, weights);
-                let (best, best_chosen) = best(&ranking, &choices)?;
-                Some(StoredSeries {
-                    members,
-                    ranking,
-                    best,
-                    best_chosen,
+            .flat_map(|group| {
+                let group_members: Vec<PhotoId> = group.photos().collect();
+                let group_start = captured_at.get(&group.id).copied().flatten();
+                let (candidate, choices) = (&candidate, &choices);
+                group.leaves.into_iter().filter_map(move |leaf| {
+                    let candidates: Vec<Candidate> =
+                        leaf.members.iter().map(|id| candidate(*id)).collect();
+                    let ranking = rank(&candidates, weights);
+                    let (best, best_chosen) = best(&ranking, choices)?;
+                    Some(StoredSeries {
+                        group: group.id,
+                        group_start,
+                        group_members: group_members.clone(),
+                        subject: leaf.subject,
+                        pose: leaf.pose,
+                        view: leaf.view,
+                        tag: leaf.tag,
+                        members: leaf.members,
+                        ranking,
+                        best,
+                        best_chosen,
+                    })
                 })
             })
             .collect();
         let mut standing: HashMap<PhotoId, Standing> = HashMap::new();
-        for s in &series {
+        for s in series.iter().filter(|s| s.members.len() > 1) {
             for id in &s.members {
                 standing.insert(*id, Standing::Other);
             }
@@ -354,7 +448,7 @@ impl SeriesService {
             .collect();
         qualities.sort_by_key(|s| s.id);
 
-        let count = series.len();
+        let count = series_count;
         let (old_series, old_qualities) = match last.as_ref() {
             Some((s, q)) => (Some(s), Some(q)),
             None => (None, None),
@@ -371,6 +465,7 @@ impl SeriesService {
             self.events.emit(&AppEvent::SeriesChanged(SeriesStatus {
                 series: count,
                 photos: series.iter().map(|s| s.members.len()).sum(),
+                leaves: series.len(),
             }));
             *last = Some((series, qualities));
         }
@@ -379,27 +474,41 @@ impl SeriesService {
 
     /// The series `id` belongs to.
     pub fn view(&self, id: PhotoId) -> Result<SeriesView, CatalogError> {
-        let edit = self
-            .catalog
-            .series_edits()?
-            .into_iter()
-            .find(|(p, _)| *p == id)
-            .map(|(_, e)| e.into());
+        let edit_of = |level: EditLevel, edits: &[(PhotoId, EditLevel, SeriesEdit)]| {
+            edits
+                .iter()
+                .find(|(p, l, _)| *p == id && *l == level)
+                .map(|(_, _, e)| SeriesEditView::from(*e))
+        };
+        let edits = self.catalog.series_edits()?;
         let mut view = SeriesView {
             photo_id: id.0,
             series_id: None,
             photo_ids: Vec::new(),
-            edit,
+            edit: edit_of(EditLevel::Group, &edits),
+            pose_edit: edit_of(EditLevel::Pose, &edits),
+            leaf_id: None,
+            leaf_photo_ids: Vec::new(),
+            subject: None,
+            pose: None,
+            view: None,
+            settings_tag: None,
             best_photo_id: None,
             best_chosen: false,
             ranking: Vec::new(),
         };
-        if let Some((series_id, series)) = self.catalog.series_of(id)? {
-            view.series_id = Some(series_id.0);
-            view.photo_ids = series.members.iter().map(|p| p.0).collect();
-            view.best_photo_id = Some(series.best.0);
-            view.best_chosen = series.best_chosen;
-            view.ranking = series
+        if let Some(leaf) = self.catalog.series_of(id)? {
+            view.series_id = Some(leaf.group.0);
+            view.photo_ids = leaf.group_members.iter().map(|p| p.0).collect();
+            view.leaf_id = leaf.members.first().map(|p| p.0);
+            view.leaf_photo_ids = leaf.members.iter().map(|p| p.0).collect();
+            view.subject = Some(leaf.subject.into());
+            view.pose = leaf.pose;
+            view.view = Some(leaf.view);
+            view.settings_tag = Some(leaf.tag.clone());
+            view.best_photo_id = Some(leaf.best.0);
+            view.best_chosen = leaf.best_chosen;
+            view.ranking = leaf
                 .ranking
                 .iter()
                 .map(|r| RankedView {
@@ -420,8 +529,13 @@ impl SeriesService {
     }
 
     /// Records a correction and recomputes right away.
-    pub fn edit(&self, id: PhotoId, edit: Option<SeriesEdit>) -> Result<SeriesView, CatalogError> {
-        self.catalog.set_series_edit(id, edit)?;
+    pub fn edit(
+        &self,
+        id: PhotoId,
+        level: EditLevel,
+        edit: Option<SeriesEdit>,
+    ) -> Result<SeriesView, CatalogError> {
+        self.catalog.set_series_edit(id, level, edit)?;
         self.recompute()?;
         self.view(id)
     }

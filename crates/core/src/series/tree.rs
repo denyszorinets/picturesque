@@ -28,12 +28,29 @@ pub struct SeriesFacts<'a> {
 }
 
 /// Where corrections apply.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum EditLevel {
     /// The boundary of a time group.
     Group,
     /// The boundary of a pose within a subject.
     Pose,
+}
+
+impl EditLevel {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Group => "group",
+            Self::Pose => "pose",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "group" => Some(Self::Group),
+            "pose" => Some(Self::Pose),
+            _ => None,
+        }
+    }
 }
 
 /// The user's corrections, by level.
