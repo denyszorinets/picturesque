@@ -363,12 +363,24 @@ impl Default for ImportSettings {
 }
 
 /// Local AI settings (`docs/features/ai.rst`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
 pub struct AiSettings {
     /// Hardware models run on.
     pub provider: ProviderChoice,
+    /// Whether to find people and their poses, to split series by pose
+    /// (`docs/features/ai.rst`).
+    pub pose: bool,
+}
+
+impl Default for AiSettings {
+    fn default() -> Self {
+        Self {
+            provider: ProviderChoice::default(),
+            pose: true,
+        }
+    }
 }
 
 /// How much each score counts when choosing the best photo of a series

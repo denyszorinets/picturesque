@@ -198,8 +198,8 @@ fn ranks_like_colours_together(model: &Path) {
         l.api.call("analysis_status", Value::Null).unwrap(),
         json!({
             "analyzed": 3, "total": 3, "running": false, "paused": null,
-            // CLIP is downloaded, the face models are not.
-            "waiting_for_models": ["faces and closed eyes"],
+            // CLIP is downloaded, the face and pose models are not.
+            "waiting_for_models": ["faces and closed eyes", "people and poses"],
             "ai_unavailable": null,
         })
     );

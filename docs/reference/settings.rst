@@ -121,7 +121,7 @@ Where local AI models run (:doc:`/features/ai`).
 :Default: ``{ "provider": "auto", "pose": true }``
 :Values: ``auto``, ``cpu``, ``directml``, ``coreml`` or ``webgpu``. A
    provider the build lacks, or that fails to start, falls back to the CPU.
-   ``pose`` (planned in this change set) turns pose analysis on or off
+   ``pose`` turns pose analysis on or off
    (:ref:`features-ai-pose`).
 
 .. _reference-settings-auto-pick:

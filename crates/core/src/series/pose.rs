@@ -7,6 +7,7 @@ use super::SeriesEdit;
 use super::subject::Subject;
 use super::tree::SeriesFacts;
 use crate::photo::PhotoId;
+use crate::pose::{KEYPOINTS, Keypoint};
 
 /// Animals have no keypoints yet: their poses are clusters of photos whose
 /// embeddings are at least this similar.
@@ -27,7 +28,66 @@ pub struct PoseSig {
     pub angles: [Option<f32>; JOINTS],
 }
 
+/// COCO keypoint indexes.
+const L_SHOULDER: usize = 5;
+const R_SHOULDER: usize = 6;
+const L_ELBOW: usize = 7;
+const R_ELBOW: usize = 8;
+const L_WRIST: usize = 9;
+const R_WRIST: usize = 10;
+const L_HIP: usize = 11;
+const R_HIP: usize = 12;
+const L_KNEE: usize = 13;
+const R_KNEE: usize = 14;
+const L_ANKLE: usize = 15;
+const R_ANKLE: usize = 16;
+
+/// The angle at `vertex` between the lines to `a` and `b`, 0–180 degrees;
+/// `None` unless all three keypoints are seen.
+fn angle_at(k: &[Keypoint; KEYPOINTS], a: usize, vertex: usize, b: usize) -> Option<f32> {
+    let (a, v, b) = (k[a], k[vertex], k[b]);
+    if !(a.seen() && v.seen() && b.seen()) {
+        return None;
+    }
+    let (ux, uy, wx, wy) = (a.x - v.x, a.y - v.y, b.x - v.x, b.y - v.y);
+    let lengths = ux.hypot(uy) * wx.hypot(wy);
+    (lengths > f32::EPSILON).then(|| {
+        ((ux * wx + uy * wy) / lengths)
+            .clamp(-1.0, 1.0)
+            .acos()
+            .to_degrees()
+    })
+}
+
+/// The midpoint of two keypoints, if both are seen.
+fn middle(k: &[Keypoint; KEYPOINTS], a: usize, b: usize) -> Option<(f32, f32)> {
+    (k[a].seen() && k[b].seen()).then(|| ((k[a].x + k[b].x) / 2.0, (k[a].y + k[b].y) / 2.0))
+}
+
 impl PoseSig {
+    /// The pose of a person's keypoints: elbow, shoulder, hip and knee
+    /// angles (left and right) and the torso's tilt from upright. `None`
+    /// when too few joints can be measured to compare.
+    pub fn from_keypoints(k: &[Keypoint; KEYPOINTS]) -> Option<Self> {
+        let torso = match (middle(k, L_SHOULDER, R_SHOULDER), middle(k, L_HIP, R_HIP)) {
+            (Some(s), Some(h)) => Some((s.0 - h.0).atan2(h.1 - s.1).to_degrees()),
+            _ => None,
+        };
+        let angles = [
+            angle_at(k, L_SHOULDER, L_ELBOW, L_WRIST),
+            angle_at(k, R_SHOULDER, R_ELBOW, R_WRIST),
+            angle_at(k, L_ELBOW, L_SHOULDER, L_HIP),
+            angle_at(k, R_ELBOW, R_SHOULDER, R_HIP),
+            angle_at(k, L_SHOULDER, L_HIP, L_KNEE),
+            angle_at(k, R_SHOULDER, R_HIP, R_KNEE),
+            angle_at(k, L_HIP, L_KNEE, L_ANKLE),
+            angle_at(k, R_HIP, R_KNEE, R_ANKLE),
+            torso,
+        ];
+        let sig = Self { angles };
+        (angles.iter().flatten().count() >= MIN_SHARED_JOINTS).then_some(sig)
+    }
+
     /// Mean absolute angle difference over the joints visible in both, in
     /// degrees; `None` when too few are shared to compare.
     pub fn distance(&self, other: &Self) -> Option<f32> {
@@ -124,6 +184,50 @@ mod tests {
         let mut a = [None; JOINTS];
         a[..angles.len()].copy_from_slice(angles);
         PoseSig { angles: a }
+    }
+
+    fn pose(points: &[(usize, f32, f32)]) -> [Keypoint; KEYPOINTS] {
+        let mut k = [Keypoint::default(); KEYPOINTS];
+        for &(i, x, y) in points {
+            k[i] = Keypoint { x, y, score: 0.9 };
+        }
+        k
+    }
+
+    #[test]
+    fn angles_from_keypoints() {
+        // Standing, left arm straight down, right elbow bent at a right angle.
+        let standing = pose(&[
+            (L_SHOULDER, 40.0, 20.0),
+            (R_SHOULDER, 60.0, 20.0),
+            (L_ELBOW, 40.0, 50.0),
+            (L_WRIST, 40.0, 80.0),
+            (R_ELBOW, 60.0, 50.0),
+            (R_WRIST, 90.0, 50.0),
+            (L_HIP, 42.0, 80.0),
+            (R_HIP, 58.0, 80.0),
+        ]);
+        let sig = PoseSig::from_keypoints(&standing).unwrap();
+        let [left_elbow, right_elbow, left_shoulder, right_shoulder] =
+            [0, 1, 2, 3].map(|i| sig.angles[i].unwrap());
+        assert!((left_elbow - 180.0).abs() < 0.1);
+        assert!((right_elbow - 90.0).abs() < 0.1);
+        // The arm hangs along the torso: about 0 degrees at the shoulder.
+        assert!(left_shoulder < 5.0 && right_shoulder < 5.0);
+        // Upright torso; not visible joints stay unknown.
+        assert!(sig.angles[8].unwrap().abs() < 0.1);
+        assert_eq!(sig.angles[6], None);
+
+        // Leaning to the right leaves the elbow angles alone.
+        let mut leaning = standing;
+        for k in &mut leaning[L_SHOULDER..=R_SHOULDER] {
+            k.x += 40.0;
+        }
+        let leaning_sig = PoseSig::from_keypoints(&leaning).unwrap();
+        assert!(leaning_sig.angles[8].unwrap() > 20.0);
+
+        // Too little is seen to describe a pose.
+        assert_eq!(PoseSig::from_keypoints(&pose(&[(0, 1.0, 1.0)])), None);
     }
 
     #[test]

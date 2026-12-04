@@ -119,6 +119,7 @@
   const potentialValid = $derived(validPercent(critic.potentialPercent));
   let criticState = $state<CriticStatus | null>(null);
   let provider = $state<ProviderChoice>("auto");
+  let detectPoses = $state(true);
   let ai = $state<AiStatus | null>(null);
   const PROVIDER_LABELS: Record<Provider, string> = {
     cpu: "CPU",
@@ -191,7 +192,8 @@
         rankingChanged ||
         rescanMinutes !== saved.import.rescan_minutes ||
         autoPickChanged ||
-        provider !== saved.ai.provider),
+        provider !== saved.ai.provider ||
+        detectPoses !== saved.ai.pose),
   );
 
   $effect(() => {
@@ -254,6 +256,7 @@
     autoPickPercent = Math.round(settings.auto_pick.min_quality * 100);
     weights = { ...settings.ranking };
     provider = settings.ai.provider;
+    detectPoses = settings.ai.pose;
     tastePercent = Math.round(settings.taste.personal_weight * 100);
     critic = {
       enabled: settings.critic.enabled,
@@ -292,7 +295,8 @@
           max_distance: maxDistance,
         };
       if (rankingChanged) update.ranking = { ...weights };
-      if (provider !== saved.ai.provider) update.ai = { provider };
+      if (provider !== saved.ai.provider || detectPoses !== saved.ai.pose)
+        update.ai = { provider, pose: detectPoses };
       if (tasteChanged)
         update.taste = { personal_weight: (tastePercent ?? 0) / 100 };
       if (criticChanged)
@@ -671,6 +675,17 @@
     {:else}
       <p class="hint muted">Checking…</p>
     {/if}
+  </div>
+
+  <div class="field">
+    <label class="inline">
+      <input type="checkbox" bind:checked={detectPoses} data-testid="ai-pose" />
+      Find people and poses
+    </label>
+    <p class="hint muted">
+      Splits a series by pose. Needs the pose model below; turn it off to skip
+      the extra analysis time.
+    </p>
   </div>
 
   <div class="field">

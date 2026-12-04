@@ -16,7 +16,7 @@ const SETTINGS: Settings = {
     view_max_yaw_deg: 30,
   },
   ranking: { sharpness: 0.6, exposure: 0.3, noise: 0.1, aesthetic: 0.4 },
-  ai: { provider: "auto" },
+  ai: { provider: "auto", pose: true },
   import: { rescan_minutes: 5 },
   auto_pick: { enabled: true, min_quality: 0.5 },
   taste: { personal_weight: 0.5 },

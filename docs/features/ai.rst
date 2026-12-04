@@ -96,8 +96,7 @@ Available models:
      - Faces, closed eyes and face sharpness
    * - RTMO-s body7 pose model (OpenMMLab; Apache-2.0)
      - about 40 MB
-     - Body poses for series (:ref:`features-ai-pose`; planned in this
-       change set)
+     - Body poses for series (:ref:`features-ai-pose`)
    * - Qwen3-VL 4B, built-in critic (Apache-2.0)
      - 2.9 GB
      - Critiques of photos (:ref:`features-ai-critique`)
@@ -204,16 +203,19 @@ backwards (0.21), it learned that just as well
 Pose and subject
 ----------------
 
-Planned in this change set
-(:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`).
+(:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`)
 
 Series use two more analyses (:ref:`features-series-hierarchy`):
 
-- **Pose.** The RTMO-s body7 model finds the people in a photo and their 17
-  body keypoints. Poses are compared by joint angles. It is switched by
-  ``ai.pose`` (:ref:`reference-settings-ai`); pose results are stored as
-  analyzer ``pose``. Face analysis also gains the face's yaw, so faces are
-  re-analyzed in the background once.
+- **Pose.** Once the RTMO-s body7 model is downloaded, background analysis
+  also runs it on every photo. It finds the people and their 17 body
+  keypoints, in a single pass at 640 × 640 pixels; the largest confident
+  person, with their keypoints and the share of the frame they fill, is
+  stored as analyzer ``pose``. Poses are compared by joint angles, which do
+  not change with zoom or framing; series use them as planned in
+  :ref:`features-series-hierarchy`. It is switched by ``ai.pose``
+  (:ref:`reference-settings-ai`). Planned: face analysis also gains the
+  face's yaw, so faces are re-analyzed in the background once.
 - **Subject.** A photo is a *person* photo when the pose model or the face
   detector finds a person, an *animal* photo when CLIP, comparing the
   stored image embedding with fixed text prompts (person, animal, dog, cat,

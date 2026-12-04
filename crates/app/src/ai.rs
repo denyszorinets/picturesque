@@ -93,6 +93,7 @@ mod tests {
         *settings.0.lock().unwrap() = Some(Settings {
             ai: AiSettings {
                 provider: ProviderChoice::DirectMl,
+                ..Default::default()
             },
             ..Default::default()
         });
