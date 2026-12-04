@@ -35,3 +35,33 @@ test("chooses the AI provider and shows which one runs", async ({
   await expect(page.getByTestId("save-settings")).toBeDisabled();
   await expect(status).toContainText("Models run on");
 });
+
+test("turns pose analysis off and on", async ({ page, request }) => {
+  type Settings = { ai: { provider: string; pose: boolean } };
+  expect((await call<Settings>(request, "get_settings", null)).ai.pose).toBe(
+    true,
+  );
+
+  await page.goto("/");
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Settings" })
+    .click();
+  const toggle = page.getByTestId("ai-pose");
+  await expect(toggle).toBeChecked();
+
+  await toggle.uncheck();
+  await page.getByTestId("save-settings").click();
+  await expect(page.getByTestId("save-settings")).toBeDisabled();
+  expect((await call<Settings>(request, "get_settings", null)).ai.pose).toBe(
+    false,
+  );
+
+  // Restore the default for other tests.
+  await toggle.check();
+  await page.getByTestId("save-settings").click();
+  await expect(page.getByTestId("save-settings")).toBeDisabled();
+  expect((await call<Settings>(request, "get_settings", null)).ai.pose).toBe(
+    true,
+  );
+});

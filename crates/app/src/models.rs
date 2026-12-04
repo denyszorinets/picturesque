@@ -37,6 +37,10 @@ pub const FACES: &str = "faces";
 pub const FACE_DETECTOR_FILE: &str = "face_detection_yunet_2023mar.onnx";
 pub const FACE_MESH_FILE: &str = "face_mesh.onnx";
 
+/// RTMO-s body pose estimation (`analysis::pose`).
+pub const POSE: &str = "pose";
+pub const POSE_FILE: &str = "rtmo-s.onnx";
+
 /// Qwen3-VL 4B Instruct for the built-in critic (`critic`, ADR-0016): the
 /// language model and its vision projector, as GGUF for llama.cpp.
 pub const CRITIC: &str = "critic-qwen3-vl";
@@ -133,6 +137,25 @@ pub fn catalog() -> Vec<ModelSpec> {
                     size: 5_133_323,
                 },
             ],
+        },
+        ModelSpec {
+            id: POSE.into(),
+            name: "RTMO-s body pose".into(),
+            purpose: "Finds people and their body pose, to split a shoot into poses.".into(),
+            version: 1,
+            license: "Apache-2.0".into(),
+            license_url: "https://github.com/open-mmlab/mmpose/blob/main/LICENSE".into(),
+            homepage: "https://github.com/open-mmlab/mmpose/tree/main/projects/rtmo".into(),
+            files: vec![ModelFile {
+                // OpenMMLab's RTMO-s (body7, 640 × 640) as ONNX, exported by
+                // Xenova for Transformers.js (Apache-2.0); pinned to a commit.
+                name: POSE_FILE.into(),
+                url: "https://huggingface.co/Xenova/RTMO-s/resolve/\
+                      d8c526187f341d287753831c9c8b1ecc4855bba1/onnx/model.onnx"
+                    .into(),
+                sha256: "1cd6a3517658903233e9ccb78666554862f57f0944b6886e2048093594aef4e7".into(),
+                size: 39_636_400,
+            }],
         },
         ModelSpec {
             id: CRITIC.into(),

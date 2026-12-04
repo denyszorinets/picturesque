@@ -19,6 +19,7 @@ pub mod media;
 pub mod metadata;
 pub mod photo;
 pub mod pixels;
+pub mod pose;
 pub mod quality;
 pub mod ranking;
 pub mod series;

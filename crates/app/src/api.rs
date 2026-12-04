@@ -16,6 +16,7 @@ use ts_rs::TS;
 use crate::ai::AiService;
 use crate::analysis::clip::{AestheticView, ClipAnalyzer};
 use crate::analysis::faces::FaceAnalyzer;
+use crate::analysis::pose::PoseAnalyzer;
 use crate::analysis::technical::{QualityView, TechnicalAnalyzer};
 use crate::analysis::{AnalysisService, Analyzer, PrioritizeArgs, ReanalyzeArgs, ReanalyzeResult};
 use crate::embeddings::{DEFAULT_LIMIT, EmbeddingIndex, MAX_LIMIT, SimilarArgs};
@@ -223,6 +224,11 @@ impl Api {
             Arc::clone(&ctx.settings_store),
         )));
         analyzers.push(Arc::new(FaceAnalyzer::new(
+            Arc::clone(&models),
+            Arc::clone(&ctx.inference),
+            Arc::clone(&ctx.settings_store),
+        )));
+        analyzers.push(Arc::new(PoseAnalyzer::new(
             Arc::clone(&models),
             Arc::clone(&ctx.inference),
             Arc::clone(&ctx.settings_store),
@@ -1314,7 +1320,7 @@ mod tests {
                     "view_max_yaw_deg": 30,
                 },
                 "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1, "aesthetic": 0.4 },
-                "ai": { "provider": "auto" },
+                "ai": { "provider": "auto", "pose": true },
                 "import": { "rescan_minutes": 5 },
                 "auto_pick": { "enabled": true, "min_quality": 0.5 },
                 "taste": { "personal_weight": 0.5 },

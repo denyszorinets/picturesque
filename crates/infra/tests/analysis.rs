@@ -118,7 +118,11 @@ fn scores_separate_sharp_from_blurred_photos() {
         json!({
             "analyzed": 2, "total": 2, "running": false, "paused": null,
             // No AI model is downloaded here.
-            "waiting_for_models": ["AI scores and similar photos", "faces and closed eyes"],
+            "waiting_for_models": [
+                "AI scores and similar photos",
+                "faces and closed eyes",
+                "people and poses"
+            ],
             "ai_unavailable": null,
         })
     );
