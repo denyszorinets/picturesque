@@ -31,6 +31,47 @@ Until a photo has been analyzed, it is grouped by time alone. Series are
 updated in the background as analysis progresses and after each import
 (:ref:`features-library-analysis`).
 
+.. _features-series-hierarchy:
+
+Groups, subjects and poses
+--------------------------
+
+Planned in this change set
+(:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`). The
+description above is the current behavior; this replaces it as follows.
+
+Series become a tree: **time group**, then **subject** (Person, Animal or
+Other), then **pose** (Person and Animal only), then **view angle**, then
+**camera settings**. The best photo is ranked per leaf of the tree, and a
+photo you chose wins within its leaf.
+
+- **Time group.** Photos in capture order stay together until a gap longer
+  than **10 minutes** or a GPS jump of more than **200 m** (only when both
+  photos have GPS). A group has at least two photos; undated photos are
+  never grouped. The old 30-second limit is kept in saved settings but
+  ignored.
+- **Subject.** Person when a person or a face of at least 40 px is found;
+  Animal when CLIP favors animal prompts (:ref:`features-ai-pose`);
+  otherwise Other. Photos not analyzed yet are Other. No manual override
+  yet.
+- **Pose.** People are compared by joint angles (:ref:`features-ai-pose`);
+  poses are numbered Pose 1, 2, ... in order of appearance in each branch.
+  Animals are clustered by CLIP similarity (0.92) for now, without
+  keypoints.
+- **View angle.** People by head or body yaw, split at gaps over 30
+  degrees; other photos by CLIP similarity (0.87) or perceptual hash.
+- **Camera settings.** Focal length (mm), f-number and shutter speed to
+  1/3 stop, shown like ``45mm f/4 1/250``; ISO is ignored.
+
+In the grid, group frames collapse, branches get sub-headers ("People ·
+Pose 1", "Scene"), and tiles show a **Pose N** chip and the camera-settings
+tag. **Shift+S** and **Shift+J** split or join at the pose level (ignored
+on Other photos). **S** and **J** now act on the time-group frame:
+corrections saved before this change keep working as group corrections,
+but their meaning changes from a 30-second boundary to the wider group.
+View and camera-settings levels take no corrections. Settings:
+:ref:`reference-settings-series`.
+
 Adjusting the thresholds
 ------------------------
 

@@ -85,7 +85,12 @@ task that introduces them. The rest is in the schema today
    user's corrections (split or join before a photo), which are kept and
    applied on every run (:doc:`/features/series`). Members also carry
    their rank, score and whether they are the best photo (ranked or chosen);
-   ``best_choice`` keeps the user's choices in order.
+   ``best_choice`` keeps the user's choices in order. Planned in this
+   change set (migration 0022, ADR-0019): series become a tree (time group,
+   subject, pose, view, camera settings); ``series_member`` also stores the
+   leaf, pose, view, settings tag, group start and subject, ``series_edit``
+   is keyed by ``(photo_id, level)`` with level ``group`` or ``pose``, and
+   pose results live in ``analysis`` as analyzer ``pose`` v1.
 
 ``decision``
    Pick, reject or unflagged; star rating; timestamp of the
@@ -205,6 +210,15 @@ how many have run. Each migration runs in its own transaction.
        Deleting a photo row cascades to its asset, decision, analysis,
        series_member, best_choice, photo_score, reject_move and
        copy_record rows; ``import_job.photo_id`` is set NULL
+   * - 22
+     - ``0022_series_hierarchy.sql`` (planned in this change set)
+     - ``series_edit`` rebuilt with ``level`` (``group`` or ``pose``),
+       primary key ``(photo_id, level)``; existing rows become level
+       ``group``. ``series_member`` adds ``leaf_id``, ``pose`` (NULL =
+       none), ``view``, ``settings_tag``, ``group_start`` and ``subject``
+       (``person``, ``animal``, ``other``) and an index on
+       ``(leaf_id, rank)``
+       (:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`)
 
 Conventions:
 

@@ -17,6 +17,17 @@ Place names for photos with GPS coordinates
 :In the repository: ``crates/infra/data/geonames-cities500.tsv.gz``,
    rebuilt with ``scripts/build_geonames.py``
 
+RTMO-s body7 pose model
+-----------------------
+
+Downloaded on request (:ref:`features-ai-pose`); not bundled. Planned in
+this change set.
+
+:Source: `RTMO <https://github.com/open-mmlab/mmpose/tree/main/projects/rtmo>`_
+   by OpenMMLab (MMPose), small variant trained on body7, exported to ONNX
+   (640x640), about 40 MB
+:Licence: Apache-2.0 (verify license file when pinning)
+
 Heroicons
 ---------
 
