@@ -29,6 +29,11 @@ export interface Ranking {
  */
 export class LibraryStore {
   facets = $state<PhotoFacets | null>(null);
+  /** Called with the old and new list when a refresh replaces the photos,
+   * so positions held elsewhere (selection, loupe) can follow their photos. */
+  onreorder: ((before: PhotoSummary[], after: PhotoSummary[]) => void) | null =
+    null;
+
   /** Loaded photos; index i is the i-th photo of the timeline. */
   photos = $state<PhotoSummary[]>([]);
   error = $state<string | null>(null);
@@ -172,6 +177,7 @@ export class LibraryStore {
       // A refresh can overtake the load that cleared a search.
       this.rankedLabel = null;
       this.facets = facets;
+      this.onreorder?.(this.photos, photos);
       this.photos = photos;
       this.cursor = cursor;
       this.complete = cursor === null;

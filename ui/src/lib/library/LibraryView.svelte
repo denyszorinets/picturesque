@@ -21,7 +21,7 @@
   import { neighbour, type Direction, type Layout } from "./layout";
   import { nextToReview } from "./series-advance";
   import Loupe from "./Loupe.svelte";
-  import { Selection } from "./selection.svelte";
+  import { Selection, remapIndex } from "./selection.svelte";
   import { LibraryStore } from "./store.svelte";
   import Timeline from "./Timeline.svelte";
 
@@ -137,6 +137,19 @@
   let loupe = $state<number | null>(null);
   let layout = $state<Layout>();
   const culling = $derived(new Culling(api, store));
+  // A refresh can drop decided photos (under a filter on decisions) or
+  // reorder series: selection and loupe follow their photos.
+  $effect(() => {
+    store.onreorder = (before, after) => {
+      selection.remap(before, after);
+      if (loupe !== null) {
+        const to = remapIndex(before, after, loupe);
+        if (to === null) loupe = null;
+        else if (to !== loupe) loupe = to;
+      }
+    };
+    return () => (store.onreorder = null);
+  });
   // Flag and rating counts follow decisions.
   // A decision changes the counts; under a filter on decisions (flags,
   // auto-picked, rating) it also changes which photos match.
@@ -186,15 +199,26 @@
   function advance() {
     const total = store.total;
     if (loupe !== null) {
+      const list = store.photos;
       const from = loupe;
+      const fromId = list[from]?.id;
       // Series by series: a series' undecided photos best first, then on.
-      void nextToReview(store.photos, from, { photoSeries: api.photoSeries })
+      // Photos are followed by id: a refresh meanwhile can drop the decided
+      // photo and shift every position.
+      void nextToReview(list, from, { photoSeries: api.photoSeries })
         .catch(() => (from + 1 < total ? from + 1 : null))
         .then((to) => {
-          if (to === null || loupe !== from) return;
-          loupe = to;
-          selection.click(to);
-          void store.ensureLoaded(to);
+          const now = store.photos;
+          if (to === null || loupe === null) return;
+          // The user moved on by themselves.
+          if (now[loupe]?.id !== fromId && now.some((p) => p.id === fromId))
+            return;
+          const target = list[to]?.id;
+          const at = now.findIndex((p) => p.id === target);
+          if (at < 0) return;
+          loupe = at;
+          selection.click(at);
+          void store.ensureLoaded(at);
         });
       return;
     }
