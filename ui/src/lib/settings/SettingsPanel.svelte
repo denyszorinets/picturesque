@@ -29,6 +29,7 @@
   import ModelList from "../ai/ModelList.svelte";
   import Reanalyze from "../analysis/Reanalyze.svelte";
   import PathInput from "../components/PathInput.svelte";
+  import ForgetDeletedRejects from "./ForgetDeletedRejects.svelte";
   import ImmediateDeleteConfirm from "../activity/ImmediateDeleteConfirm.svelte";
   import type {
     ColorLabel,
@@ -552,6 +553,7 @@
       rejected photos are deleted too, without a copy. Deleting is permanent and only
       happens when you click it.
     </p>
+    <ForgetDeletedRejects />
   </div>
 
   <fieldset class="field series">

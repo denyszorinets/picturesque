@@ -351,6 +351,29 @@ Commands
    ``{ "batch": 4 }``. Moves the latest batch back; another batch is
    ``invalid_arguments``. Returns the same shape as ``move_rejects``.
 
+``plan_delete_rejects``
+   No arguments. ``{ "photos": 12, "files": 30, "bytes": 912345678,
+   "in_rejected": 8, "missing_files": 1, "remembered": 40 }``: what
+   deleting every rejected photo for good would remove, and how many
+   deleted files are remembered (:ref:`features-rejects-delete`).
+
+``delete_rejects``
+   ``{ "expected_photos": 12 }``. Starts a background run that permanently
+   deletes every rejected photo; ``reject_delete_progress`` reports it.
+   Refused with "rejects changed" if the photo count differs from
+   ``expected_photos``, in a folder session, without a readable library
+   folder, or while rejects are being moved or deleted.
+
+``delete_rejects_status`` / ``cancel_delete_rejects``
+   No arguments. The current ``RejectDeleteStatus``: ``{ "state":
+   "idle" | "running" | "completed" | "cancelled", "done", "total",
+   "deleted", "gone", "files", "bytes", "kept": [{ "photo_id": 7,
+   "reason": "..." }] }``. Cancelling stops after the photo being deleted.
+
+``forget_deleted_rejects``
+   No arguments. Forgets the remembered deleted files, so importing them
+   again is no longer a duplicate; returns how many were remembered.
+
 ``similar_photos``
    ``{ "photo_id": 7, "limit": 50 }`` (``limit`` 1–500, default 50). The
    photos that look most like this one, most similar first, by CLIP
@@ -588,6 +611,10 @@ events from ``GET /api/events``.
 ``originals_progress``
    An ``OriginalsStatus`` (see ``delete_originals``), sent while originals
    are deleted and when the run ends.
+
+``reject_delete_progress``
+   A ``RejectDeleteStatus`` (see ``delete_rejects_status``), sent while
+   rejects are deleted and when the run ends.
 
 ``export_progress``
    An ``ExportStatus`` (see ``start_export``), sent about five times a

@@ -186,6 +186,9 @@ pub trait PipelineStore: Send + Sync {
     fn requeue_unfinished(&self) -> Result<usize, CatalogError>;
     /// Queues failed jobs again (all, or those listed).
     fn retry_failed(&self, ids: Option<&[i64]>) -> Result<usize, CatalogError>;
+    /// Queues again the jobs skipped because their file was a deleted reject
+    /// (a duplicate with no photo); returns how many (ADR-0018).
+    fn requeue_deleted_duplicates(&self) -> Result<usize, CatalogError>;
     fn job(&self, id: i64) -> Result<Option<Job>, CatalogError>;
     /// Jobs newest first, optionally only some stages, before `before_id`.
     fn jobs(

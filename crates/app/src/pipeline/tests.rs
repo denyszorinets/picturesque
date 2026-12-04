@@ -826,3 +826,81 @@ fn in_place_works_in_a_read_only_folder() {
     assert_eq!(p.run_until_idle(), 1);
     assert!(p.status().paused.is_none());
 }
+
+/// Imports the card, deletes IMG_2 as a reject (hash remembered, photo
+/// gone), then scans a backup folder holding another copy of it.
+fn import_then_delete_a_reject(world: &TestWorld, p: &ImportPipeline) {
+    p.add_source(Path::new("/card"), true).unwrap();
+    scan_all(p);
+    p.run_until_idle();
+    let (id, photo) = world
+        .catalog
+        .all_photos()
+        .unwrap()
+        .into_iter()
+        .map(|photo| (photo.id, photo))
+        .find(|(_, photo)| {
+            photo
+                .assets
+                .image()
+                .is_some_and(|a| a.path.ends_with("IMG_2.JPG"))
+        })
+        .unwrap();
+    let image = photo.assets.image().unwrap();
+    let media = crate::ports::catalog::DeletedMedia {
+        hash: image.hash,
+        size: image.size,
+        name: "IMG_2.JPG".into(),
+    };
+    world.fs.delete(&Path::new("/lib").join(&image.path));
+    world
+        .catalog
+        .delete_photo_remembering(id, &[media])
+        .unwrap();
+    p.add_source(Path::new("/backup"), false).unwrap();
+    scan_all(p);
+}
+
+#[test]
+fn skips_a_file_that_was_deleted_as_a_reject() {
+    let world = world();
+    let p = world.pipeline();
+    import_then_delete_a_reject(&world, &p);
+
+    p.run_until_idle();
+
+    let jobs = p
+        .jobs(JobFilter::Duplicate, 10, None, &|_| (false, [0, 0]))
+        .unwrap();
+    assert_eq!(jobs.len(), 1);
+    assert!(jobs[0].photo_id.is_none(), "no library copy exists");
+    assert!(
+        jobs[0]
+            .error
+            .as_deref()
+            .is_some_and(|m| m.starts_with("copy.JPG was deleted as a reject on "))
+    );
+    assert_eq!(world.catalog.photo_count().unwrap(), 1);
+    assert!(
+        world.fs.exists(Path::new("/backup/old/copy.JPG")),
+        "the source is never touched"
+    );
+}
+
+#[test]
+fn forgetting_deleted_rejects_imports_the_skipped_files() {
+    let world = world();
+    let p = world.pipeline();
+    import_then_delete_a_reject(&world, &p);
+    p.run_until_idle();
+
+    assert_eq!(p.forget_deleted_rejects().unwrap(), 1);
+    p.run_until_idle();
+
+    assert_eq!(world.catalog.photo_count().unwrap(), 2);
+    assert!(
+        p.jobs(JobFilter::Duplicate, 10, None, &|_| (false, [0, 0]))
+            .unwrap()
+            .is_empty()
+    );
+}

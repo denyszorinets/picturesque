@@ -609,6 +609,25 @@ impl ImportPipeline {
             .log(min_level, limit.clamp(1, 1000), before)?)
     }
 
+    /// Forgets the deleted rejects (ADR-0018) and queues again the photos
+    /// that were skipped because of them; returns how many were remembered.
+    pub fn forget_deleted_rejects(&self) -> Result<usize, PipelineError> {
+        let forgotten = self.deps.catalog.forget_deleted_media()?;
+        *self.media_sizes.lock().expect("sizes lock") = None;
+        let n = self.deps.store.requeue_deleted_duplicates()?;
+        if n > 0 {
+            self.log(
+                LogLevel::Info,
+                None,
+                None,
+                &format!("Importing {n} photos again that were deleted as rejects"),
+            );
+            self.wake_worker();
+        }
+        self.emit_progress(true);
+        Ok(forgotten)
+    }
+
     pub fn retry(&self, ids: Option<&[i64]>) -> Result<usize, PipelineError> {
         let n = self.deps.store.retry_failed(ids)?;
         if n > 0 {
@@ -1220,7 +1239,24 @@ impl ImportPipeline {
                             );
                             return None;
                         }
-                        Ok(None) => {}
+                        Ok(None) => match self.deps.catalog.deleted_media_date(&hash) {
+                            Ok(Some(date)) => {
+                                let message = format!(
+                                    "{} was deleted as a reject on {date}",
+                                    file_name(&file.source)
+                                );
+                                self.set_stage(job, JobStage::Duplicate, None, Some(&message));
+                                self.log(
+                                    LogLevel::Warn,
+                                    Some(job.id),
+                                    None,
+                                    &format!("{name}: skipped, {message}"),
+                                );
+                                return None;
+                            }
+                            Ok(None) => {}
+                            Err(e) => return fail(e.to_string()),
+                        },
                         Err(e) => return fail(e.to_string()),
                     }
                 }

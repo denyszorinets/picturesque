@@ -67,6 +67,7 @@ impl EventSink for EventHooks {
             | AppEvent::ModelProgress(_)
             | AppEvent::ExportProgress(_)
             | AppEvent::OriginalsProgress(_)
+            | AppEvent::RejectDeleteProgress(_)
             | AppEvent::PipelineProgress(_)
             | AppEvent::SidecarProgress(_)
             | AppEvent::BackgroundCritiqueProgress(_) => {}
