@@ -100,6 +100,30 @@ impl TextSearch {
         Ok(self.tokenizer.get_or_init(|| tokenizer))
     }
 
+    /// The CLIP embedding of `text`. The caller has checked that the text
+    /// model is available.
+    pub fn encode_text(&self, text: &str) -> Result<Embedding, SearchError> {
+        let ids = self.tokenizer()?.encode(text);
+        let model = self.model.get().map_err(SearchError::Failed)?;
+        let outputs = model
+            .run(vec![Tensor::i32("text", &[1, CONTEXT_LENGTH], ids)])
+            .map_err(|e| SearchError::Failed(e.to_string()))?;
+        outputs
+            .first()
+            .and_then(Tensor::as_f32)
+            .and_then(Embedding::new)
+            .ok_or_else(|| SearchError::Failed("the text encoder returned nothing".into()))
+    }
+
+    /// Embeddings of `texts`, or `None` when the text model is not
+    /// downloaded or fails.
+    pub fn encode_all(&self, texts: &[&str]) -> Option<Vec<Embedding>> {
+        if self.model.unavailable().is_some() || !self.model.available() {
+            return None;
+        }
+        texts.iter().map(|t| self.encode_text(t).ok()).collect()
+    }
+
     /// Photos matching `text`, best first.
     pub fn search(&self, text: &str, limit: usize) -> Result<Vec<SimilarPhoto>, SearchError> {
         let text = text.trim();
@@ -122,16 +146,7 @@ impl TextSearch {
                 "Searching needs the CLIP image encoder: download it under AI models.".into(),
             ));
         }
-        let ids = self.tokenizer()?.encode(text);
-        let model = self.model.get().map_err(SearchError::Failed)?;
-        let outputs = model
-            .run(vec![Tensor::i32("text", &[1, CONTEXT_LENGTH], ids)])
-            .map_err(|e| SearchError::Failed(e.to_string()))?;
-        let query = outputs
-            .first()
-            .and_then(Tensor::as_f32)
-            .and_then(Embedding::new)
-            .ok_or_else(|| SearchError::Failed("the text encoder returned nothing".into()))?;
+        let query = self.encode_text(text)?;
         let mut found = self
             .embeddings
             .nearest(&query, limit)

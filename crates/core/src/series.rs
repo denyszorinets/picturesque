@@ -107,7 +107,9 @@ mod view;
 pub use exposure::{SettingsKey, settings_key, settings_tag};
 pub use group::{GroupSettings, group_photos};
 pub use pose::PoseSig;
-pub use subject::{Subject, SubjectCues, classify_subject};
+pub use subject::{
+    PromptKind, SUBJECT_PROMPTS, Subject, SubjectCues, classify_subject, zero_shot_cues,
+};
 pub use tree::{EditLevel, Edits, Group, HierarchySettings, Leaf, SeriesFacts, build_tree};
 
 /// How many of a series' latest photos a new photo is compared with, so

@@ -687,3 +687,36 @@ fn picks_and_rejects_teach_the_aesthetic_score_your_taste() {
     .unwrap();
     assert!((aesthetic(liked) - 0.5).abs() < 1e-6);
 }
+
+#[test]
+fn a_large_person_or_face_makes_a_person_photo() {
+    let (world, api, ids) = setup(&[0, 5, 10]);
+    let subject =
+        |id: i64| api.call("photo_series", json!({ "photo_id": id })).unwrap()["subject"].clone();
+    // A big pose-model person; a small one; a big face; nothing.
+    let person = |area: f32| json!({ "main": { "score": 0.9, "area": area, "keypoints": [] } });
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(ids[0]),
+            crate::analysis::pose::PoseAnalyzer::ID,
+            &person(0.3),
+        )
+        .unwrap();
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(ids[1]),
+            crate::analysis::pose::PoseAnalyzer::ID,
+            &person(0.01),
+        )
+        .unwrap();
+    api.recompute_series().unwrap();
+    assert_eq!(subject(ids[0]), json!("person"));
+    assert_eq!(subject(ids[1]), json!("other"));
+    assert_eq!(subject(ids[2]), json!("other"));
+
+    set_faces(&world, ids[2], false, 0.9);
+    api.recompute_series().unwrap();
+    assert_eq!(subject(ids[2]), json!("person"));
+}
