@@ -251,6 +251,16 @@ impl PipelineStore for SqliteCatalog {
         .map_err(storage)
     }
 
+    fn requeue_deleted_duplicates(&self) -> Result<usize, CatalogError> {
+        self.conn()
+            .execute(
+                "UPDATE import_job SET stage = 'queued', error = NULL
+                 WHERE stage = 'duplicate' AND photo_id IS NULL",
+                [],
+            )
+            .map_err(storage)
+    }
+
     fn job(&self, id: i64) -> Result<Option<Job>, CatalogError> {
         self.conn()
             .query_row(

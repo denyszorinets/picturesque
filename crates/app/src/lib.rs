@@ -22,6 +22,7 @@ pub mod models;
 pub mod originals;
 pub mod pipeline;
 pub mod ports;
+pub mod reject_delete;
 pub mod rejects;
 pub mod scan;
 pub mod search;

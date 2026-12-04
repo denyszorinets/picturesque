@@ -183,6 +183,7 @@ pub struct Api {
     embeddings: Arc<EmbeddingIndex>,
     search: TextSearch,
     rejects: RejectsService,
+    reject_delete: Arc<crate::reject_delete::RejectDeleteService>,
     export: Arc<ExportService>,
     pipeline: Arc<ImportPipeline>,
     finish: crate::finish::FinishService,
@@ -304,6 +305,15 @@ impl Api {
             Arc::clone(&ctx.fs),
             Arc::clone(&ctx.settings_store),
         );
+        let reject_delete = Arc::new(crate::reject_delete::RejectDeleteService::new(
+            Arc::clone(&catalog),
+            Arc::clone(&ctx.fs),
+            Arc::clone(&ctx.settings_store),
+            Arc::clone(&events) as Arc<dyn EventSink>,
+            Arc::clone(&thumbnails),
+            Arc::clone(&series),
+            rejects.running_lock(),
+        ));
         let critic = Arc::new(crate::critic::CritiqueService::new(
             Arc::clone(&catalog),
             Arc::clone(&ctx.settings_store),
@@ -340,6 +350,7 @@ impl Api {
             export,
             search,
             rejects,
+            reject_delete,
             ai: AiService::new(ctx.inference, Arc::clone(&ctx.settings_store)),
             settings: SettingsService::new(ctx.settings_store, ctx.fs, Arc::clone(&catalog)),
             thumbnails,
@@ -916,6 +927,34 @@ impl Api {
                 let UndoRejectMoveArgs { batch } = parse_args(command, args)?;
                 respond(self.rejects.undo(batch).map_err(rejects_error)?)
             }
+            "plan_delete_rejects" => {
+                no_args(command, &args)?;
+                respond(self.reject_delete.plan().map_err(reject_delete_error)?)
+            }
+            "delete_rejects" => {
+                let args: crate::reject_delete::DeleteRejectsArgs = parse_args(command, args)?;
+                respond(
+                    self.reject_delete
+                        .start(args)
+                        .map_err(reject_delete_error)?,
+                )
+            }
+            "delete_rejects_status" => {
+                no_args(command, &args)?;
+                respond(self.reject_delete.status())
+            }
+            "cancel_delete_rejects" => {
+                no_args(command, &args)?;
+                respond(self.reject_delete.cancel())
+            }
+            "forget_deleted_rejects" => {
+                no_args(command, &args)?;
+                respond(
+                    self.pipeline
+                        .forget_deleted_rejects()
+                        .map_err(pipeline_error)?,
+                )
+            }
             "search_photos" => {
                 let SearchArgs { text, limit } = parse_args(command, args)?;
                 respond(
@@ -1090,6 +1129,16 @@ fn originals_error(e: crate::originals::OriginalsError) -> ApiError {
             ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
         }
         OriginalsError::Failed(_) => ApiError::internal(e.to_string()),
+    }
+}
+
+fn reject_delete_error(e: crate::reject_delete::RejectDeleteError) -> ApiError {
+    use crate::reject_delete::RejectDeleteError;
+    match e {
+        RejectDeleteError::Invalid(_) | RejectDeleteError::Busy => {
+            ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
+        }
+        RejectDeleteError::Catalog(e) => catalog_error(e),
     }
 }
 

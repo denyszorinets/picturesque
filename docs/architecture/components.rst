@@ -51,6 +51,11 @@ Crates
    photo's originals at once in ``immediately`` mode; the pipeline names no
    deletion logic
    (:doc:`ADR-0017 </architecture/decisions/0017-delete-originals-after-import>`).
+   ``reject_delete`` (``RejectDeleteService``) plans and runs the permanent
+   deletion of rejects in the background, verifying each photo right before
+   deleting, recording tombstones in the catalog and reporting the
+   ``reject_delete_progress`` event; it shares a lock with moving rejects
+   (:doc:`ADR-0018 </architecture/decisions/0018-permanently-deleting-rejects>`).
    ``insights`` maps stored critiques to ``core::insights`` for the
    ``library_insights`` command, including its rule-based ``advice`` (:doc:`ADR-0016
    </architecture/decisions/0016-local-vision-language-critic>`).

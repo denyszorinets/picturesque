@@ -12,6 +12,9 @@ import type { FinishStatus } from "./generated/FinishStatus";
 import type { ModelView } from "./generated/ModelView";
 import type { ExportArgs } from "./generated/ExportArgs";
 import type { ExportStatus } from "./generated/ExportStatus";
+import type { DeleteRejectsArgs } from "./generated/DeleteRejectsArgs";
+import type { RejectDeletePlan } from "./generated/RejectDeletePlan";
+import type { RejectDeleteStatus } from "./generated/RejectDeleteStatus";
 import type { RejectMovePlan } from "./generated/RejectMovePlan";
 import type { RejectMoveResult } from "./generated/RejectMoveResult";
 import type { SimilarPhoto } from "./generated/SimilarPhoto";
@@ -71,6 +74,9 @@ export type { AnalysisStatus } from "./generated/AnalysisStatus";
 export type { ModelView } from "./generated/ModelView";
 export type { ExportArgs } from "./generated/ExportArgs";
 export type { ExportStatus } from "./generated/ExportStatus";
+export type { DeleteRejectsArgs } from "./generated/DeleteRejectsArgs";
+export type { RejectDeletePlan } from "./generated/RejectDeletePlan";
+export type { RejectDeleteStatus } from "./generated/RejectDeleteStatus";
 export type { RejectMovePlan } from "./generated/RejectMovePlan";
 export type { RejectMoveResult } from "./generated/RejectMoveResult";
 export type { SimilarPhoto } from "./generated/SimilarPhoto";
@@ -481,6 +487,39 @@ export function removeModel(id: string): Promise<ModelView> {
 /** Photos matching a description, best first (needs the CLIP models). */
 export function searchPhotos(text: string): Promise<SimilarPhoto[]> {
   return transport.call<SimilarPhoto[]>("search_photos", { text });
+}
+
+/** What deleting every reject for good would remove (ADR-0018). */
+export function planDeleteRejects(): Promise<RejectDeletePlan> {
+  return transport.call<RejectDeletePlan>("plan_delete_rejects");
+}
+
+/**
+ * Starts deleting every reject, from disk and catalog, in the background.
+ * Permanent; the plan is what the user confirmed.
+ */
+export function deleteRejects(
+  plan: Pick<RejectDeletePlan, "photos">,
+): Promise<RejectDeleteStatus> {
+  const args: DeleteRejectsArgs = { expected_photos: plan.photos };
+  return transport.call<RejectDeleteStatus>("delete_rejects", args);
+}
+
+export function deleteRejectsStatus(): Promise<RejectDeleteStatus> {
+  return transport.call<RejectDeleteStatus>("delete_rejects_status");
+}
+
+/** Stops deleting after the photo being worked on. */
+export function cancelDeleteRejects(): Promise<RejectDeleteStatus> {
+  return transport.call<RejectDeleteStatus>("cancel_delete_rejects");
+}
+
+/**
+ * Forgets the files of deleted rejects, so importing them again is no
+ * longer skipped. Returns how many were remembered.
+ */
+export function forgetDeletedRejects(): Promise<number> {
+  return transport.call<number>("forget_deleted_rejects");
 }
 
 /** How many rejected photos `moveRejects` would move, and what can be undone. */

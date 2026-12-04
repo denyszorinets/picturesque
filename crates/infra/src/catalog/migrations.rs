@@ -75,6 +75,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0020_delete_originals_mode",
         include_str!("migrations/0020_delete_originals_mode.sql"),
     ),
+    (
+        "0021_deleted_rejects",
+        include_str!("migrations/0021_deleted_rejects.sql"),
+    ),
 ];
 
 /// Schema version after all migrations have run.

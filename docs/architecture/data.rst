@@ -196,6 +196,15 @@ how many have run. Each migration runs in its own transaction.
      - ``import_source.delete_originals`` becomes TEXT (NULL follows the
        setting, ``never``, ``ask``, ``immediately``; old 0 became
        ``never``, 1 ``ask``)
+   * - 21
+     - ``0021_deleted_rejects.sql``
+     - ``deleted_media`` (``hash`` BLOB primary key, ``size``, ``name``,
+       ``deleted_at``: tombstones of permanently deleted rejects, counted
+       in import duplicate detection;
+       :doc:`ADR-0018 </architecture/decisions/0018-permanently-deleting-rejects>`).
+       Deleting a photo row cascades to its asset, decision, analysis,
+       series_member, best_choice, photo_score, reject_move and
+       copy_record rows; ``import_job.photo_id`` is set NULL
 
 Conventions:
 

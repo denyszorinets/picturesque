@@ -245,6 +245,51 @@ impl PhotoCatalog for SqliteCatalog {
         Ok(())
     }
 
+    fn delete_photo_remembering(
+        &self,
+        id: PhotoId,
+        media: &[picturesque_app::ports::catalog::DeletedMedia],
+    ) -> Result<(), CatalogError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction().map_err(storage)?;
+        for m in media {
+            tx.execute(
+                "INSERT OR IGNORE INTO deleted_media (hash, size, name) VALUES (?1, ?2, ?3)",
+                params![m.hash.as_bytes().as_slice(), m.size as i64, m.name],
+            )
+            .map_err(storage)?;
+        }
+        tx.execute("DELETE FROM photo WHERE id = ?1", [id.0])
+            .map_err(storage)?;
+        tx.commit().map_err(storage)
+    }
+
+    fn deleted_media_date(&self, hash: &ContentHash) -> Result<Option<String>, CatalogError> {
+        self.conn()
+            .query_row(
+                "SELECT substr(deleted_at, 1, 10) FROM deleted_media WHERE hash = ?1",
+                [hash.as_bytes().as_slice()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage)
+    }
+
+    fn deleted_media_count(&self) -> Result<usize, CatalogError> {
+        self.conn()
+            .query_row("SELECT count(*) FROM deleted_media", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map(|n| n as usize)
+            .map_err(storage)
+    }
+
+    fn forget_deleted_media(&self) -> Result<usize, CatalogError> {
+        self.conn()
+            .execute("DELETE FROM deleted_media", [])
+            .map_err(storage)
+    }
+
     fn record_copies(
         &self,
         copies: &[picturesque_app::ports::catalog::CopyRecord],
@@ -351,7 +396,10 @@ impl PhotoCatalog for SqliteCatalog {
     fn media_sizes(&self) -> Result<HashSet<u64>, CatalogError> {
         let conn = self.conn();
         let mut stmt = conn
-            .prepare("SELECT DISTINCT size FROM asset WHERE role <> 'sidecar'")
+            .prepare(
+                "SELECT size FROM asset WHERE role <> 'sidecar'
+                 UNION SELECT size FROM deleted_media",
+            )
             .map_err(storage)?;
         let sizes = stmt
             .query_map([], |row| row.get::<_, i64>(0))

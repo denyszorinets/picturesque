@@ -14,6 +14,7 @@
   import Tour from "../tour/Tour.svelte";
   import { CULLING_TOUR } from "../tour/steps";
   import RejectsMove from "./RejectsMove.svelte";
+  import RejectsDelete from "./RejectsDelete.svelte";
   import { Culling } from "./culling.svelte";
   import FilterPanel from "./FilterPanel.svelte";
   import { Filters } from "./filters.svelte";
@@ -633,6 +634,13 @@
             ?.count ?? 0}
           onmoved={() => void store.refresh()}
         />
+        {#if !inFolder}
+          <RejectsDelete
+            rejected={store.facets.flags.find((f) => f.flag === "reject")
+              ?.count ?? 0}
+            ondeleted={() => void store.refresh()}
+          />
+        {/if}
       </div>
       <!-- Status and history stay together at the right, even when the bar wraps. -->
       <div class="trailing">

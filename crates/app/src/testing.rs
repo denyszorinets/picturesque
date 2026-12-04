@@ -436,6 +436,8 @@ pub struct MemoryCatalog {
     pub scores: Mutex<HashMap<PhotoId, crate::ports::catalog::PhotoScore>>,
     /// Photos moved to the rejected folder → batch.
     pub reject_moves: Mutex<HashMap<PhotoId, i64>>,
+    /// Media files of rejects deleted for good, with the date.
+    pub deleted_media: Mutex<Vec<(crate::ports::catalog::DeletedMedia, String)>>,
     /// Writes of photos and analysis fail as if the disk were full.
     pub full: std::sync::atomic::AtomicBool,
 }
@@ -1048,7 +1050,54 @@ impl PhotoCatalog for MemoryCatalog {
                     .map(|a| a.size)
                     .collect::<Vec<_>>()
             })
+            .chain(
+                self.deleted_media
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|(m, _)| m.size),
+            )
             .collect())
+    }
+
+    fn delete_photo_remembering(
+        &self,
+        id: PhotoId,
+        media: &[crate::ports::catalog::DeletedMedia],
+    ) -> Result<(), CatalogError> {
+        {
+            let mut deleted = self.deleted_media.lock().unwrap();
+            for m in media {
+                if !deleted.iter().any(|(d, _)| d.hash == m.hash) {
+                    deleted.push((m.clone(), "2026-12-04".to_string()));
+                }
+            }
+        }
+        self.reject_moves.lock().unwrap().remove(&id);
+        self.best_choices.lock().unwrap().retain(|p| *p != id);
+        self.scores.lock().unwrap().remove(&id);
+        self.remove_photo(id)
+    }
+
+    fn deleted_media_date(&self, hash: &ContentHash) -> Result<Option<String>, CatalogError> {
+        Ok(self
+            .deleted_media
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(m, _)| m.hash == *hash)
+            .map(|(_, date)| date.clone()))
+    }
+
+    fn deleted_media_count(&self) -> Result<usize, CatalogError> {
+        Ok(self.deleted_media.lock().unwrap().len())
+    }
+
+    fn forget_deleted_media(&self) -> Result<usize, CatalogError> {
+        let mut deleted = self.deleted_media.lock().unwrap();
+        let n = deleted.len();
+        deleted.clear();
+        Ok(n)
     }
 }
 
@@ -1839,6 +1888,20 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
         let mut n = 0;
         for (_, job) in &mut s.jobs {
             if job.stage == JobStage::Failed && ids.is_none_or(|ids| ids.contains(&job.id)) {
+                job.stage = JobStage::Queued;
+                job.error = None;
+                n += 1;
+            }
+        }
+        Ok(n)
+    }
+
+    fn requeue_deleted_duplicates(&self) -> Result<usize, CatalogError> {
+        use crate::ports::pipeline::JobStage;
+        let mut s = self.state.lock().unwrap();
+        let mut n = 0;
+        for (_, job) in &mut s.jobs {
+            if job.stage == JobStage::Duplicate && job.photo_id.is_none() {
                 job.stage = JobStage::Queued;
                 job.error = None;
                 n += 1;

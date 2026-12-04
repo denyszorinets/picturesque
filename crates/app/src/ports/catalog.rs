@@ -12,6 +12,16 @@ use picturesque_core::series::SeriesEdit;
 
 use crate::library::{PhotoFacets, PhotoPage, PhotoQuery};
 
+/// A media file of a reject that was deleted for good, remembered by its
+/// hash so that importing it again is skipped (ADR-0018).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeletedMedia {
+    pub hash: ContentHash,
+    pub size: u64,
+    /// File name, for messages.
+    pub name: String,
+}
+
 /// Failure of a catalog operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CatalogError {
@@ -260,4 +270,22 @@ pub trait PhotoCatalog: Send + Sync {
     /// Sizes of all catalogued RAW and image files. A new file can only be
     /// a duplicate if its size is in this set, so only those are hashed.
     fn media_sizes(&self) -> Result<HashSet<u64>, CatalogError>;
+
+    /// Removes a photo with everything that hangs off it and, in the same
+    /// transaction, remembers its media files as deleted (ADR-0018).
+    fn delete_photo_remembering(
+        &self,
+        id: PhotoId,
+        media: &[DeletedMedia],
+    ) -> Result<(), CatalogError>;
+
+    /// When a file with this content was deleted as a reject, if it was
+    /// (UTC, `YYYY-MM-DD`).
+    fn deleted_media_date(&self, hash: &ContentHash) -> Result<Option<String>, CatalogError>;
+
+    /// How many deleted media files are remembered.
+    fn deleted_media_count(&self) -> Result<usize, CatalogError>;
+
+    /// Forgets all deleted media files; returns how many there were.
+    fn forget_deleted_media(&self) -> Result<usize, CatalogError>;
 }
