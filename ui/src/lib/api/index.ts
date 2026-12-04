@@ -104,6 +104,7 @@ export type { PhotoSort } from "./generated/PhotoSort";
 export type { CameraKey } from "./generated/CameraKey";
 export type { SeriesEditView } from "./generated/SeriesEditView";
 export type { SeriesLevelView } from "./generated/SeriesLevelView";
+export type { SubjectView } from "./generated/SubjectView";
 export type { SeriesView } from "./generated/SeriesView";
 export type { Settings } from "./generated/Settings";
 export type { RecentFolder } from "./generated/RecentFolder";

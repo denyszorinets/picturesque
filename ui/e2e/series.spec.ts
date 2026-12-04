@@ -7,6 +7,7 @@ type SeriesView = {
   series_id: number | null;
   photo_ids: number[];
   edit: "split" | "join" | null;
+  pose_edit: "split" | "join" | null;
   best_photo_id: number | null;
   best_chosen: boolean;
   ranking: { photo_id: number; score: number | null }[];
