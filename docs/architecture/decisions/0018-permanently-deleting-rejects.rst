@@ -48,7 +48,7 @@ the user asks.
 - **Verified per photo, right before deleting.** The photo must still be
   a reject; every path must be relative with no ``..``; each existing
   media file must match the catalog size and BLAKE3 hash, otherwise the
-  whole photo stays and is reported. Sidecars (written by the library) are
+  whole photo stays and is reported. Sidecars (library copies, written or imported) are
   deleted without a hash check.
 - **Order.** Media files, then sidecars, then one transaction inserts the
   tombstones and deletes the photo row (foreign keys cascade: asset,
@@ -76,7 +76,12 @@ the user asks.
   deleted just shrink; undoing an emptied latest batch exposes the
   previous batch, which only moves photos back. Import jobs of deleted
   photos lose their ``photo_id``, so their originals are no longer offered
-  for deletion.
+  for deletion. A photo un-rejected after its check and before its files
+  go is still deleted (a window of milliseconds inside a confirmed run).
+  The XMP writer is not behind the shared lock, so it may rewrite the
+  sidecar of a reject between the deletion of its file and of its catalog
+  row, leaving an orphan ``.xmp``; no photo is at risk. A move of rejects
+  that starts just after a run was accepted ends the run as cancelled.
 
 Alternatives Considered
 -----------------------

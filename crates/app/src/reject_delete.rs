@@ -21,8 +21,6 @@ use std::time::{Duration, Instant};
 
 use picturesque_core::decision::Flag;
 use picturesque_core::photo::{Asset, Photo, PhotoId};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::ports::catalog::{CatalogError, DeletedMedia, PhotoCatalog};
 use crate::ports::events::{AppEvent, EventSink};
@@ -32,83 +30,10 @@ use crate::rejects::in_rejected;
 use crate::series::SeriesService;
 use crate::thumbnails::ThumbnailService;
 
+mod types;
+pub use types::*;
+
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
-
-/// What `plan_delete_rejects` reports before deleting.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct RejectDeletePlan {
-    pub photos: usize,
-    pub files: usize,
-    #[ts(type = "number")]
-    pub bytes: u64,
-    /// Of those photos, how many are in `_Rejected` already.
-    pub in_rejected: usize,
-    /// Files the catalog lists that are not on disk any more.
-    pub missing_files: usize,
-    /// Deleted media files remembered so far.
-    pub remembered: usize,
-}
-
-/// Arguments of `delete_rejects`: the plan the user confirmed.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct DeleteRejectsArgs {
-    pub expected_photos: usize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum RejectDeleteState {
-    Idle,
-    Running,
-    Completed,
-    Cancelled,
-}
-
-/// A photo that was not deleted, and why.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct RejectDeleteKept {
-    #[ts(type = "number")]
-    pub photo_id: i64,
-    pub reason: String,
-}
-
-/// Returned by `delete_rejects` and `delete_rejects_status`, and sent as
-/// `reject_delete_progress`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct RejectDeleteStatus {
-    pub state: RejectDeleteState,
-    /// Photos looked at so far, deleted or kept.
-    pub done: usize,
-    pub total: usize,
-    pub deleted: usize,
-    /// Photos whose files were gone already (deleted by hand).
-    pub gone: usize,
-    pub files: usize,
-    #[ts(type = "number")]
-    pub bytes: u64,
-    pub kept: Vec<RejectDeleteKept>,
-}
-
-impl RejectDeleteStatus {
-    fn idle() -> Self {
-        Self {
-            state: RejectDeleteState::Idle,
-            done: 0,
-            total: 0,
-            deleted: 0,
-            gone: 0,
-            files: 0,
-            bytes: 0,
-            kept: Vec::new(),
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RejectDeleteError {
@@ -174,6 +99,25 @@ fn inside(path: &Path) -> bool {
             .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
 }
 
+/// Locks even after a panic elsewhere: the state it guards stays usable.
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Ends a run that panicked: it must not stay "running" for good.
+struct EndRun<'a>(&'a RejectDeleteService);
+
+impl Drop for EndRun<'_> {
+    fn drop(&mut self) {
+        let mut status = lock(&self.0.status);
+        if status.state == RejectDeleteState::Running {
+            status.state = RejectDeleteState::Cancelled;
+        }
+    }
+}
+
 fn media(photo: &Photo) -> Vec<&Asset> {
     photo
         .assets
@@ -218,7 +162,7 @@ impl RejectDeleteService {
     }
 
     pub fn status(&self) -> RejectDeleteStatus {
-        self.status.lock().expect("reject delete lock").clone()
+        lock(&self.status).clone()
     }
 
     pub fn cancel(&self) -> RejectDeleteStatus {
@@ -316,7 +260,7 @@ impl RejectDeleteService {
         }
         let root = self.root()?;
         let ids = self.catalog.rejected_photos()?;
-        let mut status = self.status.lock().expect("reject delete lock");
+        let mut status = lock(&self.status);
         if status.state == RejectDeleteState::Running || self.exclusive.try_lock().is_err() {
             return Err(RejectDeleteError::Busy);
         }
@@ -330,17 +274,23 @@ impl RejectDeleteService {
     }
 
     fn run(&self, root: &Path, ids: &[PhotoId]) {
-        let _exclusive = self.exclusive.lock().expect("rejects lock");
+        let _end = EndRun(self);
+        // A move of rejects that got in first is not waited for.
+        let Ok(_exclusive) = self.exclusive.try_lock() else {
+            lock(&self.status).state = RejectDeleteState::Cancelled;
+            self.events
+                .emit(&AppEvent::RejectDeleteProgress(self.status()));
+            return;
+        };
         let mut last_sent = Instant::now();
         for id in ids {
             if self.cancel.load(Ordering::Acquire) {
-                self.status.lock().expect("reject delete lock").state =
-                    RejectDeleteState::Cancelled;
+                lock(&self.status).state = RejectDeleteState::Cancelled;
                 break;
             }
             let outcome = self.remove(root, *id);
             {
-                let mut status = self.status.lock().expect("reject delete lock");
+                let mut status = lock(&self.status);
                 status.done += 1;
                 match outcome {
                     Ok(Outcome::Deleted { files, bytes }) => {
@@ -362,7 +312,7 @@ impl RejectDeleteService {
             }
         }
         {
-            let mut status = self.status.lock().expect("reject delete lock");
+            let mut status = lock(&self.status);
             if status.state == RejectDeleteState::Running {
                 status.state = RejectDeleteState::Completed;
             }
