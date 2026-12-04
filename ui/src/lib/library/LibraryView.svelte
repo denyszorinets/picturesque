@@ -301,6 +301,10 @@
       const current = await api.photoSeries(photo.id);
       await api.editSeries(photo.id, current.edit === edit ? null : edit);
       await store.refresh();
+      // A correction reorders the timeline: keep the focus on the photo.
+      const at = store.photos.findIndex((p) => p?.id === photo.id);
+      if (at >= 0 && at !== index && selection.focus === index)
+        selection.moveTo(at, store.total);
     } catch (e) {
       seriesError = api.ApiError.from(e).message;
     }

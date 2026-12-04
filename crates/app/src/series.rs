@@ -31,7 +31,7 @@ use ts_rs::TS;
 
 use crate::analysis::clip::{ClipAnalyzer, aesthetic_score};
 use crate::analysis::faces::{FaceAnalyzer, FaceView, faces as faces_of, signal as face_signal};
-use crate::analysis::pose::{PoseAnalyzer, main_of};
+use crate::analysis::pose::{MainPerson, PoseAnalyzer, main_of};
 use crate::analysis::similarity::SimilarityAnalyzer;
 use crate::analysis::technical::TechnicalAnalyzer;
 use crate::ports::catalog::{CatalogError, PhotoCatalog, PhotoScore, SeriesPhoto, StoredSeries};
@@ -217,6 +217,15 @@ fn face_px(faces: &[FaceView]) -> Option<u32> {
         .max()
 }
 
+/// Head yaw of the largest face with one, in degrees.
+fn head_yaw_of(faces: &[FaceView]) -> Option<f32> {
+    faces
+        .iter()
+        .filter(|f| f.yaw.is_some())
+        .max_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
+        .and_then(|f| f.yaw)
+}
+
 /// Series and every photo's combined score, as last stored.
 type Stored = (Vec<StoredSeries>, Vec<PhotoScore>);
 
@@ -383,12 +392,14 @@ impl SeriesService {
             .iter()
             .map(|(id, f)| (*id, f.len() as u32))
             .collect();
-        let people: HashMap<PhotoId, f32> = self
+        let main_people: HashMap<PhotoId, MainPerson> = self
             .catalog
             .analysis_results(PoseAnalyzer::ID)?
             .into_iter()
-            .filter_map(|(id, result)| Some((id, main_of(&result)?.area)))
+            .filter_map(|(id, result)| Some((id, main_of(&result)?)))
             .collect();
+        let people: HashMap<PhotoId, f32> =
+            main_people.iter().map(|(id, p)| (*id, p.area)).collect();
         let prompts = if embeddings.is_empty() {
             None
         } else {
@@ -418,8 +429,8 @@ impl SeriesService {
                 gps: p.gps,
                 exposure: p.exposure,
                 subject: subject_of(p.id),
-                pose: None,
-                yaw: None,
+                pose: main_people.get(&p.id).and_then(MainPerson::signature),
+                yaw: found_faces.get(&p.id).and_then(|f| head_yaw_of(f)),
             })
             .collect();
         let mut edits = Edits::default();

@@ -27,6 +27,10 @@ pub struct MainPerson {
     pub score: f32,
     /// Share of the frame the person's box covers, 0–1.
     pub area: f32,
+    /// Width over height of the analyzed image; 0 in results from before it
+    /// was stored.
+    #[serde(default)]
+    pub aspect: f32,
     /// `[x, y, score]` per COCO keypoint; `x` and `y` are fractions of the
     /// photo's width and height.
     pub keypoints: Vec<[f32; 3]>,
@@ -35,8 +39,9 @@ pub struct MainPerson {
 impl MainPerson {
     /// The pose, if enough joints are visible to describe it. Keypoints are
     /// put back in the photo's proportions first, so angles are true.
-    pub fn signature(&self, aspect: f32) -> Option<PoseSig> {
-        PoseSig::from_keypoints(&self.points(aspect)?)
+    pub fn signature(&self) -> Option<PoseSig> {
+        (self.aspect > 0.0).then_some(())?;
+        PoseSig::from_keypoints(&self.points(self.aspect)?)
     }
 
     fn points(&self, aspect: f32) -> Option<[Keypoint; KEYPOINTS]> {
@@ -64,7 +69,7 @@ pub struct PoseAnalyzer {
 impl PoseAnalyzer {
     pub const ID: AnalyzerId = AnalyzerId {
         name: "pose",
-        version: 1,
+        version: 2,
     };
 
     pub fn new(
@@ -128,6 +133,7 @@ impl Analyzer for PoseAnalyzer {
         let main = main_person(&people).map(|p| MainPerson {
             score: p.score,
             area: (p.area() / (w * h)).clamp(0.0, 1.0),
+            aspect: w / h,
             keypoints: p
                 .keypoints
                 .iter()
@@ -280,7 +286,7 @@ mod tests {
         // The 640-pixel-wide photo fills the model input (scale 1): the
         // box is 150 × 260 pixels of 640 × 320.
         assert!((main.area - 150.0 * 260.0 / (640.0 * 320.0)).abs() < 1e-4);
-        let sig = main.signature(640.0 / 320.0).unwrap();
+        let sig = main.signature().unwrap();
         // Right elbow: shoulder (240, 60), elbow (240, 100), wrist (280,
         // 100) is a right angle; the left arm hangs straight.
         assert!((sig.angles[1].unwrap() - 90.0).abs() < 1.0, "{sig:?}");

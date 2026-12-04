@@ -1381,3 +1381,100 @@ fn the_critique_score_filters_and_photos_without_one_never_match() {
         assert_eq!(got_sorted, expected, "min {min}");
     }
 }
+
+#[test]
+fn the_timeline_orders_by_group_then_hierarchy_and_pages_stay_stable() {
+    let c = sample();
+    let (p1, p2, p3, p5) = (PhotoId(1), PhotoId(2), PhotoId(3), PhotoId(5));
+    let order = [p5, p2, p3, p1];
+    let start = c
+        .query(&PhotoQuery::default())
+        .unwrap()
+        .photos
+        .iter()
+        .find(|p| p.id == 5)
+        .and_then(|p| p.captured_at.clone())
+        .unwrap();
+    let start = chrono::NaiveDateTime::parse_from_str(&start, "%Y-%m-%dT%H:%M:%S%.f").ok();
+    // One group of two poses whose photos alternate in time.
+    let mut first = leaf(p5, &order, &[p5, p2], Some(1), "45mm f/4 1/250");
+    let mut second = leaf(p5, &order, &[p3, p1], Some(2), "45mm f/4 1/250");
+    first.group_start = start;
+    second.group_start = start;
+    c.replace_series(&[first, second]).unwrap();
+
+    // Photos 4 and 6 have no series (4 undated): after the group either way.
+    for (sort, expected) in [
+        (PhotoSort::CapturedAsc, [5, 2, 3, 1, 4, 6]),
+        (PhotoSort::CapturedDesc, [5, 2, 3, 1, 4, 6]),
+    ] {
+        let all = ids(
+            &c,
+            PhotoQuery {
+                sort: Some(sort),
+                ..Default::default()
+            },
+        );
+        assert_eq!(all.len(), 6);
+        // The group is contiguous and ordered by pose.
+        assert_eq!(&all[..4], &expected[..4], "{sort:?}: {all:?}");
+        let mut paged = Vec::new();
+        let mut cursor = None;
+        loop {
+            let page = c
+                .query(&PhotoQuery {
+                    sort: Some(sort),
+                    limit: Some(1),
+                    cursor: cursor.clone(),
+                    ..Default::default()
+                })
+                .unwrap();
+            paged.extend(page.photos.iter().map(|p| p.id));
+            match page.next_cursor {
+                Some(next) => cursor = Some(next),
+                None => break,
+            }
+        }
+        assert_eq!(paged, all, "{sort:?}");
+    }
+}
+
+#[test]
+fn day_sections_count_photos_by_their_groups_start_day() {
+    let c = sample();
+    // Photo 1 (12 October 2026) belongs to a group that started with
+    // photo 5 on 1 January 2025.
+    let start = chrono::NaiveDate::from_ymd_opt(2025, 1, 1)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap();
+    let (p1, p5) = (PhotoId(1), PhotoId(5));
+    let mut group = leaf(p5, &[p5, p1], &[p5, p1], None, "");
+    group.group_start = Some(start);
+    c.replace_series(&[group]).unwrap();
+
+    let days: Vec<(String, usize)> = c
+        .facets(None)
+        .unwrap()
+        .days
+        .into_iter()
+        .map(|d| (d.value, d.count))
+        .collect();
+    assert_eq!(
+        days,
+        [
+            ("2026-10-12".to_owned(), 1),
+            ("2026-10-11".to_owned(), 1),
+            ("2025-01-01".to_owned(), 2),
+        ]
+    );
+    // The timeline lists the group's photos together, at its start day.
+    let order = ids(
+        &c,
+        PhotoQuery {
+            sort: Some(PhotoSort::CapturedDesc),
+            ..Default::default()
+        },
+    );
+    assert_eq!(order, [2, 3, 5, 1, 6, 4]);
+}
