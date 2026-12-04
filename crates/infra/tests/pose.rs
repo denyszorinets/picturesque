@@ -115,7 +115,7 @@ fn people_and_their_poses_are_found_on_real_photos() {
         // One person who fills a good part of the frame.
         assert!(main.area > 0.1, "{name}: {main:?}");
         let sig = main
-            .signature(1.0)
+            .signature()
             .unwrap_or_else(|| panic!("{name}: no pose"));
         println!("{name}: {:?}", sig.angles);
         signatures.push(sig);

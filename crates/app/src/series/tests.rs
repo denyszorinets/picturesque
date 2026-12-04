@@ -720,3 +720,83 @@ fn a_large_person_or_face_makes_a_person_photo() {
     api.recompute_series().unwrap();
     assert_eq!(subject(ids[2]), json!("person"));
 }
+
+/// A person standing (arms down) or with both arms out and bent up, as
+/// stored by the pose analyzer for a square image.
+fn set_person(world: &TestWorld, id: i64, arms_up: bool) {
+    let mut k = vec![[0.0f32, 0.0, 0.0]; 17];
+    let mut put = |i: usize, x: f32, y: f32| k[i] = [x, y, 0.9];
+    put(5, 0.4, 0.3);
+    put(6, 0.6, 0.3);
+    put(11, 0.42, 0.6);
+    put(12, 0.58, 0.6);
+    put(13, 0.42, 0.8);
+    put(14, 0.58, 0.8);
+    put(15, 0.42, 0.95);
+    put(16, 0.58, 0.95);
+    if arms_up {
+        put(7, 0.25, 0.3);
+        put(8, 0.75, 0.3);
+        put(9, 0.25, 0.15);
+        put(10, 0.75, 0.15);
+    } else {
+        put(7, 0.38, 0.45);
+        put(8, 0.62, 0.45);
+        put(9, 0.38, 0.6);
+        put(10, 0.62, 0.6);
+    }
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(id),
+            crate::analysis::pose::PoseAnalyzer::ID,
+            &json!({ "people": 1, "main": {
+                "score": 0.9, "area": 0.3, "aspect": 1.0, "keypoints": k,
+            } }),
+        )
+        .unwrap();
+}
+
+#[test]
+fn different_poses_of_a_person_split_the_series() {
+    let (world, api, ids) = setup(&[0, 5, 10, 15]);
+    for (id, arms_up) in ids.iter().zip([false, false, true, true]) {
+        set_person(&world, *id, arms_up);
+    }
+    api.recompute_series().unwrap();
+    let info = |id: i64| api.call("photo_series", json!({ "photo_id": id })).unwrap();
+    let (a, b) = (info(ids[0]), info(ids[3]));
+    assert_eq!(a["subject"], json!("person"));
+    assert_eq!(a["pose"], json!(1));
+    assert_eq!(b["pose"], json!(2));
+    // One series, two poses.
+    assert_eq!(a["series_id"], b["series_id"]);
+    assert_eq!(a["leaf_photo_ids"], json!([ids[0], ids[1]]));
+    assert_eq!(b["leaf_photo_ids"], json!([ids[2], ids[3]]));
+}
+
+#[test]
+fn head_turns_split_a_poses_views() {
+    let (world, api, ids) = setup(&[0, 5, 10]);
+    for id in &ids {
+        set_person(&world, *id, false);
+    }
+    for (id, yaw) in ids.iter().zip([-40.0, -35.0, 40.0]) {
+        world
+            .catalog
+            .store_analysis(
+                PhotoId(*id),
+                crate::analysis::faces::FaceAnalyzer::ID,
+                &json!({ "faces": [{
+                    "x": 0.3, "y": 0.2, "width": 0.3, "height": 0.4, "score": 0.9,
+                    "eyes_closed": false, "eye_openness": 0.3, "yaw": yaw, "sharpness": 0.9,
+                }] }),
+            )
+            .unwrap();
+    }
+    api.recompute_series().unwrap();
+    let info = |id: i64| api.call("photo_series", json!({ "photo_id": id })).unwrap();
+    assert_eq!(info(ids[0])["pose"], json!(1));
+    assert_eq!(info(ids[0])["view"], info(ids[1])["view"]);
+    assert_ne!(info(ids[0])["view"], info(ids[2])["view"]);
+}

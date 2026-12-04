@@ -151,8 +151,13 @@ removes the correction (:doc:`/reference/keyboard-shortcuts`).
 Series in the grid
 ------------------
 
-In the Library timeline:
+In the Library timeline (sorted by capture time, the default):
 
+- Series come in time order, by the start of their time group; inside a
+  series the photos are ordered by the hierarchy: people, then animals,
+  then everything else; within a subject by pose, view angle and camera
+  settings, then by capture time. A series is therefore never split by the
+  photos of another series, and a pose's photos sit together.
 - The photos of a series sit inside a **frame**. When a series continues
   on the next row, the frame's edge there is dashed and open.
 - The best photo has a **green border** and a star badge. Rejected
