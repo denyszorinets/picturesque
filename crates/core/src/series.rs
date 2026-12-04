@@ -81,7 +81,7 @@ pub struct SeriesInput<'a> {
 
 impl SeriesInput<'_> {
     /// Whether two photos look alike; `None` when no signal compares them.
-    fn alike(&self, other: &Self, max_distance: u32) -> Option<bool> {
+    pub(crate) fn alike(&self, other: &Self, max_distance: u32) -> Option<bool> {
         let hash = match (self.signature, other.signature) {
             (Some(a), Some(b)) => Some(a.distance(&b) <= max_distance),
             _ => None,
@@ -96,6 +96,19 @@ impl SeriesInput<'_> {
         }
     }
 }
+
+mod exposure;
+mod group;
+mod pose;
+mod subject;
+mod tree;
+mod view;
+
+pub use exposure::{SettingsKey, settings_key, settings_tag};
+pub use group::{GroupSettings, group_photos};
+pub use pose::PoseSig;
+pub use subject::{Subject, SubjectCues, classify_subject};
+pub use tree::{EditLevel, Edits, Group, HierarchySettings, Leaf, SeriesFacts, build_tree};
 
 /// How many of a series' latest photos a new photo is compared with, so
 /// one odd frame (someone walking past) does not break the series.
