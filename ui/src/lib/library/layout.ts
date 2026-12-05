@@ -165,6 +165,8 @@ export function neighbour(
 export interface SeriesSegment {
   seriesId: number;
   /** Offset of the first tile from the row's left edge. */
+  /** Index of the segment's first photo. */
+  first: number;
   left: number;
   width: number;
   /** The series continues on the previous / next row. */
@@ -194,6 +196,7 @@ export function seriesSegments(
       const count = j - i;
       segments.push({
         seriesId: id,
+        first: i,
         left: (i - start) * (tile + gap),
         width: count * tile + (count - 1) * gap,
         openStart: i === start && i > 0 && seriesOf(i - 1) === id,

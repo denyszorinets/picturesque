@@ -46,3 +46,18 @@ export function opensLeaf(photos: PhotoSummary[], index: number): boolean {
   if (!photo || photo.leaf_id === null) return false;
   return photos[index - 1]?.leaf_id !== photo.leaf_id;
 }
+
+/** Number of sub-series colors (`--leaf-0` … `--leaf-5` in app.css). */
+export const LEAF_COLORS = 6;
+
+/**
+ * The color slot of a photo's sub-series. People and animals take it from
+ * the pose, so the same pose looks the same across views and settings;
+ * scenes take it from the camera settings.
+ */
+export function leafColor(photo: PhotoSummary): number {
+  if (photo.pose !== null) return (photo.pose - 1) % LEAF_COLORS;
+  let h = photo.view ?? 0;
+  for (const c of photo.settings_tag ?? "") h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h) % LEAF_COLORS;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PhotoSummary } from "../api";
-import { opensLeaf, seriesLabel } from "./series-label";
+import { LEAF_COLORS, leafColor, opensLeaf, seriesLabel } from "./series-label";
 
 function photo(over: Partial<PhotoSummary>): PhotoSummary {
   return {
@@ -57,5 +57,20 @@ describe("opensLeaf", () => {
       true,
     ]);
     expect(opensLeaf([photo({ leaf_id: null })], 0)).toBe(false);
+  });
+});
+
+describe("leafColor", () => {
+  it("follows the pose, so a pose keeps its color across views", () => {
+    expect(leafColor(photo({ pose: 1, view: 1 }))).toBe(0);
+    expect(leafColor(photo({ pose: 2, view: 3 }))).toBe(1);
+    expect(leafColor(photo({ pose: 1 + LEAF_COLORS }))).toBe(0);
+  });
+
+  it("falls back to the camera settings for scenes", () => {
+    const scene = (tag: string) =>
+      leafColor(photo({ pose: null, subject: "other", settings_tag: tag }));
+    expect(scene("45mm f/4 1/250")).toBe(scene("45mm f/4 1/250"));
+    expect(scene("17mm f/2 1/60")).toBeLessThan(LEAF_COLORS);
   });
 });
