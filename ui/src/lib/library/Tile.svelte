@@ -22,6 +22,8 @@
     showQuality?: boolean;
     /** Where the photo sits in its series (pose, camera settings). */
     label?: SeriesLabel | null;
+    /** Color slot of the photo's sub-series (`--leaf-N`). */
+    leaf?: number | null;
   }
 
   let {
@@ -37,6 +39,7 @@
     onstack,
     showQuality = false,
     label = null,
+    leaf = null,
   }: Props = $props();
 
   const quality = $derived(
@@ -145,7 +148,11 @@
       >
     {/if}
     {#if label && (label.head || label.tag)}
-      <span class="series-label" data-testid="series-label">
+      <span
+        class="series-label"
+        style:--leaf={leaf === null ? null : `var(--leaf-${leaf})`}
+        data-testid="series-label"
+      >
         {#if label.head}<b data-testid="series-head">{label.head}</b>{/if}
         {#if label.tag}<span data-testid="series-tag">{label.tag}</span>{/if}
       </span>
@@ -409,6 +416,7 @@
     padding: 0 5px;
     border-radius: 4px;
     background: rgb(0 0 0 / 0.62);
+    border-left: 3px solid var(--leaf, transparent);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

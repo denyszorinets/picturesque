@@ -11,7 +11,7 @@
   import type { LibraryStore } from "./store.svelte";
   import type { PhotoSummary } from "../api";
   import Tile from "./Tile.svelte";
-  import { opensLeaf, seriesLabel } from "./series-label";
+  import { leafColor, opensLeaf, seriesLabel } from "./series-label";
 
   interface Props {
     store: LibraryStore;
@@ -45,9 +45,11 @@
   }: Props = $props();
 
   // Leaves room for series frames between tiles.
-  const GAP = 10;
-  /** How far a series frame reaches around its tiles. */
-  const FRAME = 4;
+  const GAP = 12;
+  /** How far the frame of a whole series reaches around its tiles. */
+  const FRAME = 5;
+  /** The same for the frame of a sub-series (pose, view, settings). */
+  const LEAF = 2;
   const HEADER = 44;
   const OVERSCAN = 600;
 
@@ -135,6 +137,11 @@
   }
 
   const seriesOf = (index: number) => store.photos[index]?.series_id ?? null;
+  /** Only photos of a series with several photos have sub-series frames. */
+  const leafOf = (index: number) => {
+    const photo = store.photos[index];
+    return photo && photo.series_size > 1 ? photo.leaf_id : null;
+  };
 
   /** The stack button of a tile: on every stacked series' visible photo,
    * and on the best photo of an expanded one. */
@@ -187,10 +194,26 @@
               class:open-start={segment.openStart}
               class:open-end={segment.openEnd}
               style:left={`${segment.left - FRAME}px`}
+              style:top={`${-FRAME}px`}
               style:width={`${segment.width + 2 * FRAME}px`}
               style:height={`${computed.tile + 2 * FRAME}px`}
               data-testid="series-frame"
               data-series-id={segment.seriesId}
+            ></div>
+          {/each}
+          {#each seriesSegments(row.start, row.end, leafOf, computed.tile, GAP) as segment (segment.left)}
+            {@const photo = store.photos[segment.first]}
+            <div
+              class="leaf-frame"
+              class:open-start={segment.openStart}
+              class:open-end={segment.openEnd}
+              style:--leaf={photo ? `var(--leaf-${leafColor(photo)})` : null}
+              style:left={`${segment.left - LEAF}px`}
+              style:top={`${-LEAF}px`}
+              style:width={`${segment.width + 2 * LEAF}px`}
+              style:height={`${computed.tile + 2 * LEAF}px`}
+              data-testid="leaf-frame"
+              data-leaf-id={segment.seriesId}
             ></div>
           {/each}
           <!-- Keyed by photo too: a reused <img> keeps showing the previous
@@ -211,6 +234,7 @@
                 stack={stackOf(photo)}
                 {showQuality}
                 label={seriesLabel(photo, opensLeaf(store.photos, index))}
+                leaf={photo.series_size > 1 ? leafColor(photo) : null}
                 onstack={() =>
                   photo.series_id !== null && onstack?.(photo.series_id)}
               />
@@ -271,22 +295,35 @@
     display: flex;
   }
 
-  .series-frame {
+  .series-frame,
+  .leaf-frame {
     position: absolute;
-    top: -4px;
-    border: 2px solid color-mix(in srgb, var(--fg) 28%, transparent);
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--fg) 4%, transparent);
     pointer-events: none;
+    border-radius: 10px;
   }
 
-  .series-frame.open-start {
+  /* The whole series: blue, with a faint wash. */
+  .series-frame {
+    border: 2px solid var(--series);
+    background: color-mix(in srgb, var(--series) 8%, transparent);
+  }
+
+  /* A sub-series: its own hue, hugging its photos. */
+  .leaf-frame {
+    border: 2px solid var(--leaf);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--leaf) 12%, transparent);
+  }
+
+  .series-frame.open-start,
+  .leaf-frame.open-start {
     border-left-style: dashed;
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
   }
 
-  .series-frame.open-end {
+  .series-frame.open-end,
+  .leaf-frame.open-end {
     border-right-style: dashed;
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;

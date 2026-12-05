@@ -157,8 +157,13 @@ In the Library timeline (sorted by capture time, the default):
   then everything else; within a subject by pose, view angle and camera
   settings, then by capture time. A series is therefore never split by the
   photos of another series, and a pose's photos sit together.
-- The photos of a series sit inside a **frame**. When a series continues
-  on the next row, the frame's edge there is dashed and open.
+- The photos of a series sit inside a **blue frame**. Inside it every
+  sub-series (a pose, a view, a set of camera settings) has a frame of its
+  own in another color: green, yellow, orange, pink, purple, teal. People
+  and animals take the color from the pose number, so the same pose keeps
+  its color across views and settings; the label's left edge repeats it.
+  When a series continues on the next row, the frame's edge there is
+  dashed and open.
 - The best photo has a **green border** and a star badge. Rejected
   photos stay dimmed.
 - The loupe shows a ribbon of the whole series and can show the best photo
