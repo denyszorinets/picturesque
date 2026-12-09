@@ -332,7 +332,22 @@ export function imageUrl(
   size: ImageSize,
   view?: PairView,
 ): string {
-  return transport.imageUrl(photoId, size, view);
+  const url = transport.imageUrl(photoId, size, view);
+  return imageSession === 0 ? url : `${url}?s=${imageSession}`;
+}
+
+/** Counts the folders and libraries opened; see [`startImageSession`]. */
+let imageSession = 0;
+
+/**
+ * Call when another folder or the library is opened. Photo ids restart in
+ * every catalog, so `grid/12` is a different photo in each; a web view
+ * reuses an image it already has for the same URL within a page, whatever
+ * the cache headers say. A new query makes every URL new. The image
+ * request ignores it.
+ */
+export function startImageSession(): void {
+  imageSession += 1;
 }
 
 /** A page of photos matching the filters (default: newest first, 200 per page). */

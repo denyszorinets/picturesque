@@ -114,6 +114,7 @@
     settings = next;
     setup = false;
     tab = "library";
+    api.startImageSession();
     sessionRevision += 1;
     void pipeline.loadStatus();
     void analysis.load();
