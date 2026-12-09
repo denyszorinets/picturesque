@@ -189,12 +189,16 @@ pub struct TasteSettings {
     /// How much the personal score counts in the aesthetic score once
     /// learned, 0–1: 0 uses only the general score, 1 only the personal one.
     pub personal_weight: f64,
+    /// Learn from the picks and rejects of every folder and the library
+    /// (`true`), or only from the open one.
+    pub shared: bool,
 }
 
 impl Default for TasteSettings {
     fn default() -> Self {
         Self {
             personal_weight: 0.5,
+            shared: true,
         }
     }
 }
@@ -979,7 +983,10 @@ pub(crate) mod tests {
         let (service, _) = service(&[]);
         let update = |personal_weight| {
             service.update(SettingsUpdate {
-                taste: Some(TasteSettings { personal_weight }),
+                taste: Some(TasteSettings {
+                    personal_weight,
+                    ..Default::default()
+                }),
                 ..Default::default()
             })
         };

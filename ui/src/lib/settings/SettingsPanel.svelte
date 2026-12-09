@@ -103,6 +103,7 @@
   } as const;
   /** Share of the personal taste score in the aesthetic score, in percent. */
   let tastePercent = $state<number | null>(50);
+  let tasteShared = $state(true);
   let taste = $state<TasteStatus | null>(null);
   let critic = $state({
     enabled: false,
@@ -163,7 +164,8 @@
   const tasteChanged = $derived(
     saved !== null &&
       tasteValid &&
-      tastePercent !== Math.round(saved.taste.personal_weight * 100),
+      (tastePercent !== Math.round(saved.taste.personal_weight * 100) ||
+        tasteShared !== saved.taste.shared),
   );
   const criticChanged = $derived(
     saved !== null &&
@@ -267,6 +269,7 @@
     provider = settings.ai.provider;
     detectPoses = settings.ai.pose;
     tastePercent = Math.round(settings.taste.personal_weight * 100);
+    tasteShared = settings.taste.shared;
     critic = {
       enabled: settings.critic.enabled,
       backend: settings.critic.backend,
@@ -310,7 +313,10 @@
       if (provider !== saved.ai.provider || detectPoses !== saved.ai.pose)
         update.ai = { provider, pose: detectPoses };
       if (tasteChanged)
-        update.taste = { personal_weight: (tastePercent ?? 0) / 100 };
+        update.taste = {
+          personal_weight: (tastePercent ?? 0) / 100,
+          shared: tasteShared,
+        };
       if (criticChanged)
         update.critic = {
           enabled: critic.enabled,
@@ -743,7 +749,11 @@
   </div>
 
   <div class="field">
-    <TasteFields bind:percent={tastePercent} {taste} />
+    <TasteFields
+      bind:percent={tastePercent}
+      bind:shared={tasteShared}
+      {taste}
+    />
   </div>
 
   <div class="field">

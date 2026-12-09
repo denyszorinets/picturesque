@@ -5,11 +5,13 @@
   interface Props {
     /** Share of the personal taste score in the aesthetic score, in percent. */
     percent: number | null;
+    /** Learn from every folder and the library, not only the open one. */
+    shared: boolean;
     /** `null` while unknown. */
     taste: TasteStatus | null;
   }
 
-  let { percent = $bindable(), taste }: Props = $props();
+  let { percent = $bindable(), shared = $bindable(), taste }: Props = $props();
 </script>
 
 <label class="inline">
@@ -33,6 +35,16 @@
   Picturesque learns what you like from your picks and rejects, and blends it
   with the general aesthetic score: 0% uses only the general score, 100% only
   yours.
+</p>
+<label class="inline">
+  <input type="checkbox" bind:checked={shared} data-testid="taste-shared" />
+  Learn from every folder
+</label>
+<p class="hint muted">
+  Picks and rejects in every folder you cull and in the library teach the same
+  taste, so a new folder starts already trained. Only a description of each
+  photo's look is kept, not its name or location. Off: only the open folder's
+  decisions count.
 </p>
 {#if taste}
   <p class="hint muted" data-testid="taste-status">

@@ -40,7 +40,7 @@ use crate::ports::catalog::{CatalogError, PhotoCatalog, PhotoScore, SeriesPhoto,
 use crate::ports::events::{AppEvent, EventSink};
 use crate::ports::settings::SettingsStore;
 use crate::search::TextSearch;
-use crate::taste::TasteService;
+use crate::taste::{Shared, TasteService};
 
 /// Quiet time before a requested recompute runs.
 pub const DEBOUNCE: Duration = Duration::from_secs(1);
@@ -385,7 +385,18 @@ impl SeriesService {
         let mut captured = self.catalog.capture_times()?;
         captured.sort_by_key(|(id, time)| (*time, *id));
         let order: Vec<PhotoId> = captured.iter().map(|(id, _)| *id).collect();
-        let personal = self.taste.update(&order, &embeddings)?;
+        let shared_times: HashMap<PhotoId, _> = captured
+            .iter()
+            .filter_map(|(id, time)| Some((*id, (*time)?)))
+            .collect();
+        let personal = self.taste.update_with(
+            &order,
+            &embeddings,
+            settings.taste.shared.then_some(Shared {
+                store: self.settings.as_ref(),
+                captured: &shared_times,
+            }),
+        )?;
         let personal_weight = settings.taste.personal_weight as f32;
         let (critiques, lifts) = self.critique_scores(&settings)?;
         let critique_weight = settings.critic.score_weight as f32;

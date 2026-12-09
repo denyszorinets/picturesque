@@ -83,6 +83,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0022_series_hierarchy",
         include_str!("migrations/0022_series_hierarchy.sql"),
     ),
+    (
+        "0023_taste_examples",
+        include_str!("migrations/0023_taste_examples.sql"),
+    ),
 ];
 
 /// Schema version after all migrations have run.
