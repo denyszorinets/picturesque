@@ -781,6 +781,54 @@ fn in_place_catalogs_photos_where_they_are() {
 }
 
 #[test]
+fn in_place_lightroom_acr_sidecars_are_catalogued_with_their_photo() {
+    let world = in_place_world();
+    world.fs.write(Path::new("/shoot/IMG_1.acr"), b"<acr/>");
+    world.fs.write(Path::new("/shoot/sub/IMG_2.ACR"), b"<acr/>");
+    let p = world.pipeline();
+    p.add_source(Path::new("/shoot"), true).unwrap();
+    scan_all(&p);
+    assert_eq!(p.run_until_idle(), 2);
+
+    assert_eq!(
+        asset_paths(&world),
+        [
+            "IMG_1.CR3",
+            "IMG_1.CR3.xmp",
+            "IMG_1.JPG",
+            "IMG_1.acr",
+            "sub/IMG_2.ACR",
+            "sub/IMG_2.JPG"
+        ]
+    );
+}
+
+#[test]
+fn lightroom_acr_sidecars_are_imported_with_their_photo() {
+    let fs = MemFs::new()
+        .file("/src/IMG_1.CR3", b"raw")
+        .file("/src/IMG_1.xmp", b"<x/>")
+        .file("/src/IMG_1.acr", b"<acr/>");
+    let world = TestWorld::new(fs.dir("/lib"), FakeMetadata::default());
+    world
+        .settings
+        .save_settings(&Settings {
+            library_root: Some("/lib".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    let p = world.pipeline();
+    p.add_source(Path::new("/src"), false).unwrap();
+    scan_all(&p);
+    assert_eq!(p.run_until_idle(), 1);
+    let names: Vec<String> = asset_paths(&world)
+        .iter()
+        .map(|p| p.rsplit('/').next().unwrap().to_owned())
+        .collect();
+    assert_eq!(names, ["IMG_1.CR3", "IMG_1.acr", "IMG_1.xmp"]);
+}
+
+#[test]
 fn in_place_writing_a_sidecar_does_not_import_the_photo_again() {
     let world = in_place_world();
     let p = world.pipeline();

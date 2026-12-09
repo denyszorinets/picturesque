@@ -82,7 +82,7 @@ fn save_jpeg(
     let edge = i32::try_from(max_edge).map_err(|e| e.to_string())?;
     let (image, source_size) = match format {
         MediaFormat::Raw => render_raw(source, orientation, edge)?,
-        MediaFormat::Xmp => return Err("XMP sidecars are not images".into()),
+        MediaFormat::Xmp | MediaFormat::Acr => return Err("sidecars are not images".into()),
         _ => render_file(source, edge)?,
     };
     image.save_jpeg(dest, quality, keep_metadata)?;

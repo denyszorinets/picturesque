@@ -1418,7 +1418,7 @@ impl ImportPipeline {
 }
 
 /// Sidecars next to a photo's files, named the darktable way
-/// (`IMG_1.CR3.xmp`) or the Lightroom way (`IMG_1.xmp`).
+/// (`IMG_1.CR3.xmp`) or the Lightroom way (`IMG_1.xmp`, `IMG_1.acr`).
 fn sidecars_next_to(fs: &dyn FileSystem, files: &[JobFile]) -> Vec<crate::scan::SourceFile> {
     let mut found: Vec<crate::scan::SourceFile> = Vec::new();
     for file in files {
@@ -1427,20 +1427,27 @@ fn sidecars_next_to(fs: &dyn FileSystem, files: &[JobFile]) -> Vec<crate::scan::
         };
         let name = name.to_string_lossy();
         let base = base_name(&name).unwrap_or(&name).to_owned();
-        for candidate in [
-            format!("{name}.xmp"),
-            format!("{name}.XMP"),
-            format!("{base}.xmp"),
-            format!("{base}.XMP"),
+        for (candidate, format) in [
+            (format!("{name}.xmp"), MediaFormat::Xmp),
+            (format!("{name}.XMP"), MediaFormat::Xmp),
+            (format!("{base}.xmp"), MediaFormat::Xmp),
+            (format!("{base}.XMP"), MediaFormat::Xmp),
+            // Lightroom's Camera Raw settings for files XMP cannot go into.
+            (format!("{base}.acr"), MediaFormat::Acr),
+            (format!("{base}.ACR"), MediaFormat::Acr),
         ] {
             let path = dir.join(candidate);
-            if found.iter().any(|f| f.path == path) {
+            // Case-insensitive file systems find `.acr` as `.ACR`, too.
+            let same = |f: &crate::scan::SourceFile| {
+                f.path.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase()
+            };
+            if found.iter().any(same) {
                 continue;
             }
             if let Ok(stamp) = fs.stamp(&path) {
                 found.push(crate::scan::SourceFile {
                     path,
-                    format: MediaFormat::Xmp,
+                    format,
                     size: stamp.size,
                 });
             }
