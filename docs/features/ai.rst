@@ -171,6 +171,15 @@ model on the CLIP embeddings background analysis already computed.
   a few hundred decisions and about a second at most (it uses at most
   1,000 picks and 1,000 rejects). Only flags count: stars, auto-picks and
   best-photo choices do not.
+- **Across folders.** When you cull folders in place, each folder has its
+  own catalog, but your taste does not: the picks and rejects of every
+  folder and of the library teach the same model, so a new folder starts
+  already trained. For this the main catalog keeps one row per decided
+  photo: the photo's content hash, its CLIP embedding, pick or reject and
+  capture time, never a name or a path. Taking a decision back removes its
+  row. **Settings → Your taste → Learn from every folder** (on by default)
+  turns it off, and then only the open folder's decisions count. Photos
+  decided before this existed join when their folder is next opened.
 - **Blended into the aesthetic score.** The aesthetic score used for
   ranking, sorting, auto-pick and the **Aesthetic** filter is the general
   score blended with yours, half and half by default. **Settings → Your

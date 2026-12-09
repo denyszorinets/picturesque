@@ -9,4 +9,9 @@ export type TasteSettings = {
  * How much the personal score counts in the aesthetic score once
  * learned, 0–1: 0 uses only the general score, 1 only the personal one.
  */
-personal_weight: number, };
+personal_weight: number, 
+/**
+ * Learn from the picks and rejects of every folder and the library
+ * (`true`), or only from the open one.
+ */
+shared: boolean, };

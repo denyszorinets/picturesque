@@ -219,6 +219,12 @@ how many have run. Each migration runs in its own transaction.
        (``person``, ``animal``, ``other``) and an index on
        ``(leaf_id, rank)``
        (:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`)
+   * - 23
+     - ``0023_taste_examples.sql``
+     - ``taste_example`` (``hash`` BLOB primary key, ``embedding`` TEXT,
+       ``picked``, ``captured``): the picks and rejects the personal taste
+       model learns from, in the main catalog only, shared by every folder
+       session (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`)
 
 Conventions:
 

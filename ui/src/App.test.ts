@@ -33,7 +33,7 @@ vi.mock("./lib/api", async (importOriginal) => {
         ai: { provider: "auto" },
         import: { rescan_minutes: 5 },
         auto_pick: { enabled: true, min_quality: 0.5 },
-        taste: { personal_weight: 0.5 },
+        taste: { personal_weight: 0.5, shared: true },
         critic: {
           enabled: false,
           backend: "builtin",

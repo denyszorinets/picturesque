@@ -148,11 +148,13 @@ How much the user's own taste counts in the aesthetic score
 (:ref:`features-ai-taste`). In the app: **Settings → Your taste**, as a
 percentage.
 
-:Type: object with ``personal_weight``
-:Default: ``{ "personal_weight": 0.5 }``
+:Type: object with ``personal_weight`` and ``shared``
+:Default: ``{ "personal_weight": 0.5, "shared": true }``
 :Values: ``personal_weight``: the share of the personal score, 0–1. 0 uses
    only the general aesthetic score, 1 only the personal one. Until enough
    picks and rejects exist, the general score is used whatever the value.
+   ``shared``: learn from the decisions of every folder and the library
+   (``true``) or only from the open one (``false``).
 
 Changing it rescores photos immediately.
 
@@ -297,7 +299,7 @@ API
         "ai": { "provider": "auto" },
         "import": { "rescan_minutes": 5 },
         "auto_pick": { "enabled": true, "min_quality": 0.5 },
-        "taste": { "personal_weight": 0.5 },
+        "taste": { "personal_weight": 0.5, "shared": true },
         "critic": { "enabled": false, "backend": "builtin",
                     "server": "http://127.0.0.1:11434/v1",
                     "model": "qwen3-vl:4b",

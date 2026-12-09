@@ -288,6 +288,37 @@ mod settings {
     }
 
     #[test]
+    fn taste_examples_are_kept_updated_and_forgotten() {
+        use picturesque_app::ports::settings::TasteExample;
+        use picturesque_core::clip::Embedding;
+        use picturesque_core::hash::ContentHash;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("catalog.sqlite");
+        let example = |n: u8, picked: bool| TasteExample {
+            hash: ContentHash::from_bytes([n; 32]),
+            embedding: Embedding::new(&[1.0, f32::from(n), 0.5]).unwrap(),
+            picked,
+            captured: Some(1_700_000_000 + i64::from(n)),
+        };
+        let catalog = SqliteCatalog::open(&path).unwrap();
+        assert!(catalog.taste_examples().unwrap().is_empty());
+        catalog
+            .sync_taste_examples(&[example(1, true), example(2, false)], &[])
+            .unwrap();
+        // Changing a decision updates its example; taking one back forgets it.
+        catalog
+            .sync_taste_examples(&[example(1, false)], &[ContentHash::from_bytes([2; 32])])
+            .unwrap();
+
+        let reopened = SqliteCatalog::open(&path).unwrap();
+        let mut kept = reopened.taste_examples().unwrap();
+        kept.sort_by_key(|e| e.captured);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0], example(1, false));
+    }
+
+    #[test]
     fn saving_again_replaces_the_settings() {
         let catalog = SqliteCatalog::open_in_memory().unwrap();
         catalog.save_settings(&Settings::default()).unwrap();
