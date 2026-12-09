@@ -252,4 +252,14 @@ mod tests {
             )]
         );
     }
+
+    #[test]
+    fn lightroom_acr_sidecars_follow_their_photo() {
+        let grouping = group_files(&["IMG_1.CR2", "IMG_1.xmp", "IMG_1.ACR", "IMG_2.acr"]);
+        assert_eq!(
+            grouping.groups,
+            [group(Some("IMG_1.CR2"), None, &["IMG_1.ACR", "IMG_1.xmp"])]
+        );
+        assert_eq!(grouping.orphan_sidecars, ["IMG_2.acr"]);
+    }
 }

@@ -67,7 +67,7 @@ impl std::fmt::Debug for SidecarService {
 /// The sidecar to write for a photo: its existing sidecar, or a new one
 /// named after its primary (RAW) file.
 pub fn sidecar_path(photo: &Photo, naming: SidecarNaming) -> PathBuf {
-    if let Some(existing) = photo.assets.sidecars().first() {
+    if let Some(existing) = photo.assets.sidecars().iter().find(|s| s.format.is_xmp()) {
         return existing.path.clone();
     }
     let primary = &photo.assets.primary().path;
@@ -95,6 +95,7 @@ pub fn sidecar_paths(photo: &Photo, naming: SidecarNaming, every_file: bool) -> 
         .assets
         .sidecars()
         .iter()
+        .filter(|s| s.format.is_xmp())
         .map(|s| s.path.clone())
         .collect();
     let media = [photo.assets.primary(), photo.assets.display()];

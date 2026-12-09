@@ -84,6 +84,7 @@ pub(super) fn read_one(deps: &Readers<'_>, source: &SourcePhoto) -> ReadPhoto {
     let decision = source
         .sidecars
         .iter()
+        .filter(|s| s.format.is_xmp())
         .find_map(|s| deps.sidecars.read(&s.path).ok().flatten());
 
     ReadPhoto {

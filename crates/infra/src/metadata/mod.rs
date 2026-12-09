@@ -24,7 +24,9 @@ impl MetadataReader for ExifMetadataReader {
     fn read(&self, path: &Path, format: MediaFormat) -> Result<CaptureMetadata, String> {
         let fields = match format {
             MediaFormat::Raw => raw::read(path)?,
-            MediaFormat::Xmp => return Err("XMP sidecars carry no capture metadata".into()),
+            MediaFormat::Xmp | MediaFormat::Acr => {
+                return Err("sidecars carry no capture metadata".into());
+            }
             _ => container::read(path)?,
         };
         let mut metadata = fields.to_metadata();

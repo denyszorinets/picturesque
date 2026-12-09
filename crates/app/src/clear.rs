@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use picturesque_core::decision::Flag;
-use picturesque_core::media::MediaFormat;
+use picturesque_core::media::AssetRole;
 use picturesque_core::photo::{Photo, PhotoId};
 use serde::Serialize;
 use ts_rs::TS;
@@ -93,7 +93,10 @@ impl fmt::Debug for ClearService {
 }
 
 fn media(photo: &Photo) -> impl Iterator<Item = &picturesque_core::photo::Asset> {
-    photo.assets.iter().filter(|a| a.format != MediaFormat::Xmp)
+    photo
+        .assets
+        .iter()
+        .filter(|a| a.format.role() != AssetRole::Sidecar)
 }
 
 impl ClearService {
