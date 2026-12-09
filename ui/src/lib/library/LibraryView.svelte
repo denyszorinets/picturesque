@@ -17,7 +17,7 @@
   import RejectsDelete from "./RejectsDelete.svelte";
   import { Culling } from "./culling.svelte";
   import FilterPanel from "./FilterPanel.svelte";
-  import { Filters } from "./filters.svelte";
+  import { Filters, persistentStorageOrNull } from "./filters.svelte";
   import { neighbour, type Direction, type Layout } from "./layout";
   import { nextToReview } from "./series-advance";
   import Loupe from "./Loupe.svelte";
@@ -76,7 +76,7 @@
   let finishing = $state(false);
   let clearing = $state(false);
 
-  const filters = new Filters();
+  const filters = new Filters(undefined, persistentStorageOrNull());
   const sidecars = new SidecarProgress(api);
   let showFilters = $state(true);
 

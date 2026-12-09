@@ -242,6 +242,9 @@ The menu above the timeline orders it:
   (:ref:`features-series-score`: technical, aesthetic and faces) and shows
   each photo's score on its tile; photos not analyzed yet come last.
 
+The chosen order is remembered across folders and runs of the app (filters
+are kept only for the run).
+
 The last two show one list without day headers. Sorting works with every
 filter and with **Stack series**, and is kept while the app is open.
 

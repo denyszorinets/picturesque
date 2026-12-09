@@ -17,6 +17,8 @@ export interface Chip {
 }
 
 const STORAGE_KEY = "picturesque.library.filters";
+/** The timeline order, kept across runs and folders. */
+const SORT_KEY = "picturesque.library.sort";
 const FLAG_LABELS: Record<Flag, string> = {
   pick: "Picks",
   unflagged: "Unflagged",
@@ -95,7 +97,18 @@ export class Filters {
       Storage,
       "getItem" | "setItem"
     > | null = sessionStorageOrNull(),
+    /** Where the sort order is kept for good (the filters last one run). */
+    private readonly remembered: Pick<
+      Storage,
+      "getItem" | "setItem"
+    > | null = null,
   ) {
+    try {
+      const sort = this.remembered?.getItem(SORT_KEY);
+      if (sort) this.sort = sort as PhotoSort;
+    } catch {
+      // Unreadable: the default order.
+    }
     try {
       const saved = JSON.parse(
         this.storage?.getItem(STORAGE_KEY) ?? "null",
@@ -274,6 +287,20 @@ export class Filters {
     } catch {
       // Storage may be unavailable (private mode); filters still work.
     }
+    try {
+      this.remembered?.setItem(SORT_KEY, this.sort);
+    } catch {
+      // The order is then forgotten when the app closes.
+    }
+  }
+}
+
+/** Browser storage that outlives the run, or `null` without it. */
+export function persistentStorageOrNull(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
   }
 }
 
