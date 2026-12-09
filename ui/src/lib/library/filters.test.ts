@@ -10,6 +10,19 @@ function memoryStorage() {
 }
 
 describe("Filters", () => {
+  it("remembers the sort order across runs, but not the filters", () => {
+    const remembered = memoryStorage();
+    const first = new Filters(memoryStorage(), remembered);
+    first.sort = "quality_desc";
+    first.autoPicked = true;
+    first.save();
+
+    // A new run: the session storage is empty, the remembered one is not.
+    const next = new Filters(memoryStorage(), remembered);
+    expect(next.sort).toBe("quality_desc");
+    expect(next.autoPicked).toBe(false);
+  });
+
   it("has no query and no chips by default", () => {
     const f = new Filters(memoryStorage());
 
