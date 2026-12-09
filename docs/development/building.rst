@@ -55,6 +55,9 @@ needed. Outside it you need:
   helper with llama.cpp's libraries and backends in
   ``target/<profile>/critic``, where the app looks for it; ``e2e``,
   ``dev-web``, ``app-dev`` and the ``dist-*`` targets run it first.
+  ``.cargo/config.toml`` keeps CMake from finding OpenSSL: llama.cpp would
+  link it for HTTPS downloads the critic never makes, and the helper then
+  fails to start on a Windows machine without its DLLs (#299).
 
 - On Windows (Git Bash, with the Visual Studio C++ build tools): run
   ``scripts/setup-windows-libvips.sh`` once. It downloads the official
