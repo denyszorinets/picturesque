@@ -35,7 +35,7 @@ pub fn person_views(members: &[&SeriesFacts<'_>], max_gap_deg: f32) -> Vec<usize
 
 /// Fills photos without a view from the one before; leading gaps from the
 /// first photo that has one; no view at all is view 0.
-fn carry_forward(view_of: &[Option<usize>]) -> Vec<usize> {
+pub(super) fn carry_forward(view_of: &[Option<usize>]) -> Vec<usize> {
     let first = view_of.iter().flatten().next().copied().unwrap_or(0);
     let mut last = first;
     view_of

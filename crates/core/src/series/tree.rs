@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::exposure::{settings_key, settings_tag};
 use super::group::{GroupSettings, group_photos};
+use super::identity::{SAME_PERSON, cluster_people};
 use super::pose::{PoseSig, cluster_poses};
 use super::subject::Subject;
 use super::view::{look_views, person_views};
@@ -25,6 +26,8 @@ pub struct SeriesFacts<'a> {
     /// Head turn of the main person in degrees (0 faces the camera,
     /// negative looks to the subject's left), once known.
     pub yaw: Option<f32>,
+    /// Signature of the main person's face, once known.
+    pub face: Option<&'a [f32]>,
 }
 
 /// Where corrections apply.
@@ -79,6 +82,8 @@ pub struct HierarchySettings {
     pub view_max_yaw_deg: f32,
     /// Most perceptual-hash bits within one view of a scene.
     pub max_distance: u32,
+    /// Least face similarity (cosine) of one person.
+    pub same_person: f32,
 }
 
 impl Default for HierarchySettings {
@@ -88,6 +93,7 @@ impl Default for HierarchySettings {
             pose_max_deg: 25.0,
             view_max_yaw_deg: 30.0,
             max_distance: 16,
+            same_person: SAME_PERSON,
         }
     }
 }
@@ -98,7 +104,7 @@ pub struct Leaf {
     /// The first member's id.
     pub id: PhotoId,
     pub subject: Subject,
-    /// 1-based, per subject in the group; `None` for subjects without poses.
+    /// 1-based, per group; `None` for subjects without poses.
     pub pose: Option<u32>,
     /// 1-based within the pose.
     pub view: u32,
@@ -108,11 +114,12 @@ pub struct Leaf {
     pub members: Vec<PhotoId>,
 }
 
-/// A time group; `id` is its first photo's id.
+/// The photos of one subject, and for people one person, within a time
+/// group; `id` is its first photo's id.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Group {
     pub id: PhotoId,
-    /// Ordered by subject branch (first appearance), pose, view, settings.
+    /// Ordered by pose, view, settings.
     pub leaves: Vec<Leaf>,
 }
 
@@ -123,71 +130,105 @@ impl Group {
     }
 }
 
-/// Builds the hierarchy; groups are ordered by their first photo. The
-/// result does not depend on the order of `photos`.
+/// Builds the hierarchy. Photos of a time group are split by subject, and
+/// the people among them by person, so a group never mixes people, nor
+/// people with scenes. Groups are ordered by their first photo. The result
+/// does not depend on the order of `photos`.
 pub fn build_tree(
     photos: &[SeriesFacts<'_>],
     edits: &Edits,
     settings: HierarchySettings,
 ) -> Vec<Group> {
-    group_photos(photos, &edits.group, settings.group)
-        .into_iter()
+    let mut branches: Vec<Vec<&SeriesFacts>> = group_photos(photos, &edits.group, settings.group)
+        .iter()
+        .flat_map(|members| split_branches(members, settings))
+        .collect();
+    branches.sort_by_key(|b| (b[0].input.captured, b[0].input.id));
+    branches
+        .iter()
         .map(|members| Group {
             id: members[0].input.id,
-            leaves: group_leaves(&members, edits, settings),
+            leaves: group_leaves(members, edits, settings),
         })
         .collect()
 }
 
-fn group_leaves(
-    members: &[&SeriesFacts<'_>],
-    edits: &Edits,
+/// A time group's photos by subject and, for people, by person; each in
+/// capture order.
+fn split_branches<'a, 'b>(
+    members: &[&'b SeriesFacts<'a>],
     settings: HierarchySettings,
-) -> Vec<Leaf> {
+) -> Vec<Vec<&'b SeriesFacts<'a>>> {
     let mut subjects: Vec<Subject> = Vec::new();
     for p in members {
         if !subjects.contains(&p.subject) {
             subjects.push(p.subject);
         }
     }
-    let mut leaves = Vec::new();
+    let mut branches = Vec::new();
     for subject in subjects {
         let branch: Vec<&SeriesFacts> = members
             .iter()
             .copied()
             .filter(|p| p.subject == subject)
             .collect();
-        let poses = cluster_poses(subject, &branch, &edits.pose, settings.pose_max_deg);
-        for pose in 0..=poses.iter().copied().max().unwrap_or(0) {
-            let in_pose: Vec<&SeriesFacts> = branch
-                .iter()
-                .zip(&poses)
-                .filter(|&(_, &c)| c == pose)
-                .map(|(p, _)| *p)
-                .collect();
-            let views = match subject {
-                Subject::Person => person_views(&in_pose, settings.view_max_yaw_deg),
-                Subject::Animal => vec![0; in_pose.len()],
-                Subject::Other => look_views(&in_pose, settings.max_distance, &edits.group),
-            };
-            for view in 0..=views.iter().copied().max().unwrap_or(0) {
-                let mut by_settings: BTreeMap<_, Vec<&SeriesFacts>> = BTreeMap::new();
-                for (p, _) in in_pose.iter().zip(&views).filter(|&(_, &v)| v == view) {
-                    by_settings
-                        .entry(settings_key(&p.exposure))
-                        .or_default()
-                        .push(p);
-                }
-                for shots in by_settings.into_values() {
-                    leaves.push(Leaf {
-                        id: shots[0].input.id,
-                        subject,
-                        pose: subject.has_pose().then_some(pose as u32 + 1),
-                        view: view as u32 + 1,
-                        tag: settings_tag(&shots[0].exposure),
-                        members: shots.iter().map(|p| p.input.id).collect(),
-                    });
-                }
+        if subject != Subject::Person {
+            branches.push(branch);
+            continue;
+        }
+        let person = cluster_people(&branch, settings.same_person);
+        for n in 0..=person.iter().copied().max().unwrap_or(0) {
+            branches.push(
+                branch
+                    .iter()
+                    .zip(&person)
+                    .filter(|&(_, &c)| c == n)
+                    .map(|(p, _)| *p)
+                    .collect(),
+            );
+        }
+    }
+    branches
+}
+
+/// The leaves of a branch: photos of one subject (and person).
+fn group_leaves(
+    branch: &[&SeriesFacts<'_>],
+    edits: &Edits,
+    settings: HierarchySettings,
+) -> Vec<Leaf> {
+    let subject = branch[0].subject;
+    let mut leaves = Vec::new();
+    let poses = cluster_poses(subject, branch, &edits.pose, settings.pose_max_deg);
+    for pose in 0..=poses.iter().copied().max().unwrap_or(0) {
+        let in_pose: Vec<&SeriesFacts> = branch
+            .iter()
+            .zip(&poses)
+            .filter(|&(_, &c)| c == pose)
+            .map(|(p, _)| *p)
+            .collect();
+        let views = match subject {
+            Subject::Person => person_views(&in_pose, settings.view_max_yaw_deg),
+            Subject::Animal => vec![0; in_pose.len()],
+            Subject::Other => look_views(&in_pose, settings.max_distance, &edits.group),
+        };
+        for view in 0..=views.iter().copied().max().unwrap_or(0) {
+            let mut by_settings: BTreeMap<_, Vec<&SeriesFacts>> = BTreeMap::new();
+            for (p, _) in in_pose.iter().zip(&views).filter(|&(_, &v)| v == view) {
+                by_settings
+                    .entry(settings_key(&p.exposure))
+                    .or_default()
+                    .push(p);
+            }
+            for shots in by_settings.into_values() {
+                leaves.push(Leaf {
+                    id: shots[0].input.id,
+                    subject,
+                    pose: subject.has_pose().then_some(pose as u32 + 1),
+                    view: view as u32 + 1,
+                    tag: settings_tag(&shots[0].exposure),
+                    members: shots.iter().map(|p| p.input.id).collect(),
+                });
             }
         }
     }
@@ -218,6 +259,7 @@ pub(crate) mod test_support {
             subject: Subject::Other,
             pose: None,
             yaw: None,
+            face: None,
         }
     }
 
@@ -334,7 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn mixed_groups_make_a_branch_per_subject_in_order_of_appearance() {
+    fn a_time_group_is_split_by_subject_in_order_of_appearance() {
         let photos = [
             shot(1, 0, Subject::Other, 24.0, 500),
             posed(shot(2, 10, Subject::Person, 50.0, 250), 90.0),
@@ -342,15 +384,46 @@ mod tests {
             posed(shot(4, 30, Subject::Person, 50.0, 250), 91.0),
         ];
         let tree = build_tree(&photos, &Edits::default(), HierarchySettings::default());
-        let subjects: Vec<_> = tree[0].leaves.iter().map(|l| (l.subject, l.pose)).collect();
+        let groups: Vec<_> = tree
+            .iter()
+            .map(|g| {
+                (
+                    g.leaves[0].subject,
+                    g.photos().map(|p| p.0).collect::<Vec<_>>(),
+                )
+            })
+            .collect();
         assert_eq!(
-            subjects,
-            [(Subject::Other, None), (Subject::Person, Some(1))]
+            groups,
+            [(Subject::Other, vec![1, 3]), (Subject::Person, vec![2, 4])]
         );
-        assert_eq!(
-            tree[0].photos().map(|p| p.0).collect::<Vec<_>>(),
-            [1, 3, 2, 4]
-        );
+        assert_eq!(tree[1].id, PhotoId(2));
+    }
+
+    #[test]
+    fn two_people_in_the_same_pose_are_two_groups() {
+        const A: [f32; 2] = [1.0, 0.0];
+        const B: [f32; 2] = [0.0, 1.0];
+        let person = |id, s, face: &'static [f32]| {
+            let mut f = posed(shot(id, s, Subject::Person, 50.0, 250), 90.0);
+            f.face = Some(face);
+            f
+        };
+        let photos = [
+            person(1, 0, &A),
+            person(2, 10, &B),
+            person(3, 20, &A),
+            person(4, 30, &B),
+            // No face found: stays with the photo before it.
+            posed(shot(5, 40, Subject::Person, 50.0, 250), 90.0),
+        ];
+        let tree = build_tree(&photos, &Edits::default(), HierarchySettings::default());
+        let groups: Vec<Vec<i64>> = tree
+            .iter()
+            .map(|g| g.photos().map(|p| p.0).collect())
+            .collect();
+        assert_eq!(groups, [vec![1, 3], vec![2, 4, 5]]);
+        assert!(tree.iter().all(|g| g.leaves[0].pose == Some(1)));
     }
 
     #[test]

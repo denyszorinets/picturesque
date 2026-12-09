@@ -800,3 +800,96 @@ fn head_turns_split_a_poses_views() {
     assert_eq!(info(ids[0])["view"], info(ids[1])["view"]);
     assert_ne!(info(ids[0])["view"], info(ids[2])["view"]);
 }
+
+/// Gives the photo a person with their nose in a face that has `signature`.
+fn set_person_face(world: &TestWorld, id: i64, signature: [f32; 2]) {
+    set_person(world, id, false);
+    let result = world
+        .catalog
+        .analysis_results(crate::analysis::pose::PoseAnalyzer::ID)
+        .unwrap()
+        .into_iter()
+        .find(|(p, _)| *p == PhotoId(id))
+        .unwrap()
+        .1;
+    let mut result = result;
+    result["main"]["keypoints"][0] = json!([0.45, 0.2, 0.9]);
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(id),
+            crate::analysis::pose::PoseAnalyzer::ID,
+            &result,
+        )
+        .unwrap();
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(id),
+            crate::analysis::faces::FaceAnalyzer::ID,
+            &json!({ "faces": [{
+                "x": 0.3, "y": 0.1, "width": 0.3, "height": 0.3, "score": 0.9,
+                "eyes_closed": false, "eye_openness": 0.3, "yaw": 0.0, "sharpness": 0.9,
+            }], "signatures": [signature] }),
+        )
+        .unwrap();
+}
+
+#[test]
+fn two_people_in_one_pose_are_two_series() {
+    let (world, api, ids) = setup(&[0, 5, 10, 15]);
+    for (id, who) in ids
+        .iter()
+        .zip([[1.0, 0.0], [0.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+    {
+        set_person_face(&world, *id, who);
+    }
+    api.recompute_series().unwrap();
+    let info = |id: i64| api.call("photo_series", json!({ "photo_id": id })).unwrap();
+    let (a, b) = (info(ids[0]), info(ids[1]));
+    assert_ne!(a["series_id"], b["series_id"]);
+    assert_eq!(a["series_id"], info(ids[2])["series_id"]);
+    assert_eq!(b["series_id"], info(ids[3])["series_id"]);
+    assert_eq!(a["pose"], json!(1));
+    assert_eq!(b["pose"], json!(1));
+}
+
+#[test]
+fn the_face_of_the_main_person_is_picked_not_a_bystanders() {
+    use crate::analysis::faces::FaceView;
+    let face = |x: f32, w: f32| FaceView {
+        x,
+        y: 0.1,
+        width: w,
+        height: w,
+        score: 0.9,
+        eyes_closed: None,
+        eye_openness: None,
+        yaw: None,
+        sharpness: 0.5,
+    };
+    // A big bystander on the left, the person's smaller face on the right.
+    let faces = [face(0.0, 0.3), face(0.6, 0.15)];
+    let sigs = [Some(vec![1.0, 0.0]), Some(vec![0.0, 1.0])];
+    let mut keypoints = vec![[0.0f32, 0.0, 0.0]; 17];
+    keypoints[0] = [0.65, 0.15, 0.9];
+    let main = crate::analysis::pose::MainPerson {
+        score: 0.9,
+        area: 0.3,
+        aspect: 1.0,
+        keypoints,
+    };
+    assert_eq!(
+        super::main_signature(&faces, &sigs, Some(&main)),
+        Some(&[0.0, 1.0][..])
+    );
+    // The person's head is nowhere near a face: no signature at all.
+    let mut far = main.clone();
+    far.keypoints[0] = [0.9, 0.9, 0.9];
+    assert_eq!(super::main_signature(&faces, &sigs, Some(&far)), None);
+    // Without a person, the largest face.
+    assert_eq!(
+        super::main_signature(&faces, &sigs, None),
+        Some(&[1.0, 0.0][..])
+    );
+}

@@ -30,7 +30,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::analysis::clip::{ClipAnalyzer, aesthetic_score};
-use crate::analysis::faces::{FaceAnalyzer, FaceView, faces as faces_of, signal as face_signal};
+use crate::analysis::faces::{
+    FaceAnalyzer, FaceView, faces as faces_of, signal as face_signal, signatures as signatures_of,
+};
 use crate::analysis::pose::{MainPerson, PoseAnalyzer, main_of};
 use crate::analysis::similarity::SimilarityAnalyzer;
 use crate::analysis::technical::TechnicalAnalyzer;
@@ -226,6 +228,32 @@ fn head_yaw_of(faces: &[FaceView]) -> Option<f32> {
         .and_then(|f| f.yaw)
 }
 
+/// The face signature of the photo's main person: of the largest face that
+/// holds one of the person's head keypoints (nose, eyes, ears). Without a
+/// detected person, of the largest face. `None` when that face has no
+/// signature, so a bystander's face is never taken for the person's.
+fn main_signature<'a>(
+    faces: &[FaceView],
+    signatures: &'a [Option<Vec<f32>>],
+    main: Option<&MainPerson>,
+) -> Option<&'a [f32]> {
+    let holds = |f: &FaceView, k: &[f32; 3]| {
+        let (mx, my) = (f.width * 0.2, f.height * 0.2);
+        k[2] >= 0.3
+            && (f.x - mx..=f.x + f.width + mx).contains(&k[0])
+            && (f.y - my..=f.y + f.height + my).contains(&k[1])
+    };
+    faces
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| match main {
+            Some(m) => m.keypoints.iter().take(5).any(|k| holds(f, k)),
+            None => true,
+        })
+        .max_by(|a, b| (a.1.width * a.1.height).total_cmp(&(b.1.width * b.1.height)))
+        .and_then(|(i, _)| signatures.get(i)?.as_deref())
+}
+
 /// Series and every photo's combined score, as last stored.
 type Stored = (Vec<StoredSeries>, Vec<PhotoScore>);
 
@@ -378,9 +406,12 @@ impl SeriesService {
         let critique_of = critiques.clone();
         *self.critique_scores.lock().expect("critique scores lock") = critiques;
         *self.critique_lifts.lock().expect("critique lifts lock") = lifts;
-        let found_faces: HashMap<PhotoId, Vec<FaceView>> = self
-            .catalog
-            .analysis_results(FaceAnalyzer::ID)?
+        let face_results = self.catalog.analysis_results(FaceAnalyzer::ID)?;
+        let face_signatures: HashMap<PhotoId, Vec<Option<Vec<f32>>>> = face_results
+            .iter()
+            .map(|(id, result)| (*id, signatures_of(result)))
+            .collect();
+        let found_faces: HashMap<PhotoId, Vec<FaceView>> = face_results
             .into_iter()
             .filter_map(|(id, result)| Some((id, faces_of(&result)?)))
             .collect();
@@ -431,6 +462,9 @@ impl SeriesService {
                 subject: subject_of(p.id),
                 pose: main_people.get(&p.id).and_then(MainPerson::signature),
                 yaw: found_faces.get(&p.id).and_then(|f| head_yaw_of(f)),
+                face: found_faces.get(&p.id).and_then(|f| {
+                    main_signature(f, face_signatures.get(&p.id)?, main_people.get(&p.id))
+                }),
             })
             .collect();
         let mut edits = Edits::default();

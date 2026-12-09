@@ -472,6 +472,7 @@ impl SeriesSettings {
             pose_max_deg: self.pose_max_deg as f32,
             view_max_yaw_deg: self.view_max_yaw_deg as f32,
             max_distance: self.max_distance,
+            ..HierarchySettings::default()
         }
     }
 }

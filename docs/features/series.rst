@@ -46,6 +46,13 @@ photo you chose wins within its leaf.
   photos have GPS). A group has at least two photos; undated photos are
   never grouped. The old 30-second limit is kept in saved settings but
   ignored.
+- **One series per subject and person.** A time group is split into
+  series: its people, animals and scenery never share a series, and neither
+  do two different people. A person is told by their face
+  (:ref:`features-ai-faces`): photos whose main faces look alike belong
+  together, and a photo without a usable face (turned away, or a face under
+  40 px) stays with the photo before it. Without the face models, all
+  people of a time group stay in one series.
 - **Subject.** Person when a person or a face of at least 40 px is found;
   Animal when CLIP favors animal prompts (:ref:`features-ai-pose`);
   otherwise Other. Photos not analyzed yet are Other. No manual override
