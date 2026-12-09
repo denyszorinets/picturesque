@@ -4,13 +4,15 @@
 //!
 //!     PICTURESQUE_FACE_DETECTOR=/path/face_detection_yunet_2023mar.onnx \
 //!     PICTURESQUE_FACE_MESH=/path/mesh.onnx \
+//!     PICTURESQUE_FACE_ID=/path/face_recognition_sface_2021dec.onnx \
 //!     cargo test -p picturesque-infra --test faces -- --ignored
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use picturesque_app::analysis::faces::{FaceAnalyzer, signatures};
 use picturesque_app::api::{Api, AppContext};
-use picturesque_app::models::{FACE_DETECTOR_FILE, FACE_MESH_FILE, FACES};
+use picturesque_app::models::{FACE_DETECTOR_FILE, FACE_ID_FILE, FACE_MESH_FILE, FACES};
 use picturesque_app::ports::catalog::PhotoCatalog;
 use picturesque_app::ports::events::NoEvents;
 use picturesque_app::ports::models::{ModelFile, ModelSpec};
@@ -19,6 +21,7 @@ use picturesque_app::settings::Settings;
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
+use picturesque_core::series::{SAME_PERSON, face_similarity};
 use picturesque_infra::catalog::SqliteCatalog;
 use picturesque_infra::fs::StdFileSystem;
 use picturesque_infra::geocode::GeoNamesGeocoder;
@@ -53,7 +56,7 @@ fn spec(models: &Path, files: &[(&str, PathBuf)]) -> ModelSpec {
 }
 
 #[test]
-#[ignore = "needs the face models (PICTURESQUE_FACE_DETECTOR, PICTURESQUE_FACE_MESH)"]
+#[ignore = "needs the face models (PICTURESQUE_FACE_DETECTOR, PICTURESQUE_FACE_MESH, PICTURESQUE_FACE_ID)"]
 fn closed_eye_fixtures_are_detected() {
     let var = |name: &str| PathBuf::from(std::env::var_os(name).expect(name));
     let dir = tempfile::tempdir().unwrap();
@@ -65,6 +68,7 @@ fn closed_eye_fixtures_are_detected() {
         &[
             (FACE_DETECTOR_FILE, var("PICTURESQUE_FACE_DETECTOR")),
             (FACE_MESH_FILE, var("PICTURESQUE_FACE_MESH")),
+            (FACE_ID_FILE, var("PICTURESQUE_FACE_ID")),
         ],
     );
     let catalog = Arc::new(SqliteCatalog::open_in_memory().unwrap());
@@ -124,6 +128,7 @@ fn closed_eye_fixtures_are_detected() {
     .unwrap();
 
     assert_eq!(api.run_analysis(), 4);
+    let ids: Vec<(String, PhotoId)> = photos.clone();
     for (name, id) in photos {
         let faces: Value =
             api.call("get_photo", json!({ "photo_id": id.0 })).unwrap()["faces"].clone();
@@ -142,6 +147,29 @@ fn closed_eye_fixtures_are_detected() {
         }
         for f in faces {
             assert!((0.0..=1.0).contains(&f["sharpness"].as_f64().unwrap()));
+        }
+    }
+
+    // Four different people: each face has a signature, and none looks like
+    // another's.
+    let results = catalog.analysis_results(FaceAnalyzer::ID).unwrap();
+    let mut mains: Vec<(String, Vec<f32>)> = Vec::new();
+    for (name, id) in &ids {
+        let result = &results.iter().find(|(p, _)| p == id).unwrap().1;
+        let sig = signatures(result)
+            .into_iter()
+            .next()
+            .flatten()
+            .unwrap_or_else(|| panic!("{name}: no signature in {result}"));
+        assert_eq!(sig.len(), 128, "{name}");
+        mains.push((name.clone(), sig));
+    }
+    for (i, (a_name, a)) in mains.iter().enumerate() {
+        assert!(face_similarity(a, a).unwrap() > 0.999);
+        for (b_name, b) in &mains[i + 1..] {
+            let s = face_similarity(a, b).unwrap();
+            println!("{a_name} vs {b_name}: {s:.3}");
+            assert!(s < SAME_PERSON, "{a_name} vs {b_name}: {s}");
         }
     }
 }

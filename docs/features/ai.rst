@@ -91,9 +91,11 @@ Available models:
    * - CLIP ViT-L/14 text encoder (OpenAI; MIT)
      - 496 MB
      - Text search (with the image encoder)
-   * - YuNet face detector (MIT) and MediaPipe face mesh (Apache-2.0)
-     - 5 MB
-     - Faces, closed eyes and face sharpness
+   * - YuNet face detector (MIT), MediaPipe face mesh and SFace face
+       recognition (Apache-2.0)
+     - 44 MB
+     - Faces, closed eyes, face sharpness, and telling people apart in
+       series
    * - RTMO-s body7 pose model (OpenMMLab; Apache-2.0)
      - about 40 MB
      - Body poses for series (:ref:`features-ai-pose`)
@@ -571,6 +573,13 @@ every photo and judges each one:
 - **Face sharpness.** The technical sharpness measure
   (:doc:`/reference/quality-scores`) applied to the face alone, so a photo
   whose background is sharp but whose face is soft is caught.
+
+- **Who is who.** SFace turns each aligned face into a 128-number
+  signature, stored with the face (analyzer ``faces`` version 3; faces are
+  re-analyzed once after the update, and the face models are one download
+  of 44 MB). Series use it to keep two people apart
+  (:ref:`features-series-hierarchy`). Signatures never leave the device
+  and are not shown. Only faces at least 40 pixels tall get one.
 
 The loupe lists the faces, how many have closed eyes and how sharp the
 sharpest face is. Up to eight faces per photo are examined, largest first.

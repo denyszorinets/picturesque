@@ -36,6 +36,8 @@ pub const CLIP_MERGES_FILE: &str = "textual/merges.txt";
 pub const FACES: &str = "faces";
 pub const FACE_DETECTOR_FILE: &str = "face_detection_yunet_2023mar.onnx";
 pub const FACE_MESH_FILE: &str = "face_mesh.onnx";
+/// SFace face recognition, to tell people apart in series.
+pub const FACE_ID_FILE: &str = "face_recognition_sface_2021dec.onnx";
 
 /// RTMO-s body pose estimation (`analysis::pose`).
 pub const POSE: &str = "pose";
@@ -106,9 +108,11 @@ pub fn catalog() -> Vec<ModelSpec> {
         },
         ModelSpec {
             id: FACES.into(),
-            name: "YuNet face detector and MediaPipe face mesh".into(),
-            purpose: "Finds faces and checks whether eyes are closed and faces are sharp.".into(),
-            version: 1,
+            name: "YuNet face detector, MediaPipe face mesh and SFace".into(),
+            purpose: "Finds faces, checks whether eyes are closed and faces are sharp, and tells \
+                      people apart so a series never mixes two people."
+                .into(),
+            version: 2,
             license: "MIT AND Apache-2.0".into(),
             license_url:
                 "https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE"
@@ -135,6 +139,17 @@ pub fn catalog() -> Vec<ModelSpec> {
                     sha256: "c334c26b128dfc709da0f353c6157ac340b785f5f25cdab5dbea12bbea243172"
                         .into(),
                     size: 5_133_323,
+                },
+                ModelFile {
+                    // SFace face recognition (Apache-2.0).
+                    name: FACE_ID_FILE.into(),
+                    url: format!(
+                        "https://huggingface.co/opencv/face_recognition_sface/resolve/\
+                         3d7082438a6e4551e840c9b2bb60b71e8da4b524/{FACE_ID_FILE}"
+                    ),
+                    sha256: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
+                        .into(),
+                    size: 38_696_353,
                 },
             ],
         },

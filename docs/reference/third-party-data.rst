@@ -30,6 +30,18 @@ Downloaded on request (:ref:`features-ai-pose`); not bundled.
 :Licence: `Apache-2.0 <https://github.com/open-mmlab/mmpose/blob/main/LICENSE>`_
    (also the licence of the Hugging Face model card)
 
+SFace face recognition
+----------------------
+
+Downloaded with the face models (:ref:`features-ai-faces`); not bundled.
+
+:Source: `SFace <https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface>`_
+   from OpenCV Zoo (``face_recognition_sface_2021dec.onnx``, 38,696,353
+   bytes, SHA-256 ``0ba9fbfa…e34e79``), via
+   `opencv/face_recognition_sface <https://huggingface.co/opencv/face_recognition_sface>`_,
+   pinned to commit ``3d708243``
+:Licence: `Apache-2.0 <https://github.com/opencv/opencv_zoo/blob/main/models/face_recognition_sface/LICENSE>`_
+
 Heroicons
 ---------
 

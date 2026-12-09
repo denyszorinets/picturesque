@@ -11,6 +11,7 @@ pub mod clip_tokenizer;
 pub mod critic_protocol;
 pub mod critique;
 pub mod decision;
+pub mod face_id;
 pub mod faces;
 pub mod grouping;
 pub mod hash;

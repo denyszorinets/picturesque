@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use picturesque_core::face_id::{IDENTITY_SIZE, identity_input, signature};
 use picturesque_core::faces::{
     DETECTOR_SIZE, Detection, DetectorLevel, MESH_SIZE, decode_detections, detector_input,
     eye_openness, head_yaw, mesh_input,
@@ -19,7 +20,9 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use super::{AnalysisInput, Analyzer};
-use crate::models::{FACE_DETECTOR_FILE, FACE_MESH_FILE, FACES, LoadedModel, ModelService};
+use crate::models::{
+    FACE_DETECTOR_FILE, FACE_ID_FILE, FACE_MESH_FILE, FACES, LoadedModel, ModelService,
+};
 use crate::ports::catalog::AnalyzerId;
 use crate::ports::inference::{InferenceEngine, Tensor};
 use crate::ports::settings::SettingsStore;
@@ -83,16 +86,27 @@ pub fn signal(faces: &[FaceView]) -> Option<FaceSignal> {
     })
 }
 
+/// The signature of each face of an analysis result, in the order of
+/// [`faces`]; `None` where no signature could be made (face too small or
+/// not alignable).
+pub fn signatures(result: &Value) -> Vec<Option<Vec<f32>>> {
+    result
+        .get("signatures")
+        .and_then(|s| serde_json::from_value(s.clone()).ok())
+        .unwrap_or_default()
+}
+
 /// Finds faces and judges their eyes and focus.
 pub struct FaceAnalyzer {
     detector: LoadedModel,
     mesh: LoadedModel,
+    identity: LoadedModel,
 }
 
 impl FaceAnalyzer {
     pub const ID: AnalyzerId = AnalyzerId {
         name: "faces",
-        version: 2,
+        version: 3,
     };
 
     pub fn new(
@@ -108,7 +122,14 @@ impl FaceAnalyzer {
                 FACES,
                 FACE_DETECTOR_FILE,
             ),
-            mesh: LoadedModel::new(models, engine, settings, FACES, FACE_MESH_FILE),
+            mesh: LoadedModel::new(
+                Arc::clone(&models),
+                Arc::clone(&engine),
+                Arc::clone(&settings),
+                FACES,
+                FACE_MESH_FILE,
+            ),
+            identity: LoadedModel::new(models, engine, settings, FACES, FACE_ID_FILE),
         }
     }
 
@@ -165,7 +186,23 @@ impl FaceAnalyzer {
         Ok(Some(MeshRead {
             eye_openness: eye_openness(landmarks).map(|(right, left)| (right + left) / 2.0),
             yaw: head_yaw(landmarks),
+            signature: self.signature(image, face, landmarks),
         }))
+    }
+
+    /// Who the face looks like, as a unit-length vector; `None` when the
+    /// face cannot be aligned. A failing model only costs the signature, not
+    /// the rest of the analysis.
+    fn signature(&self, image: &RgbImage, face: &Detection, landmarks: &[f32]) -> Option<Vec<f32>> {
+        let input = identity_input(image, face, landmarks)?;
+        let n = IDENTITY_SIZE as usize;
+        let outputs = self
+            .identity
+            .get()
+            .ok()?
+            .run(vec![Tensor::f32("data", &[1, 3, n, n], input)])
+            .ok()?;
+        signature(outputs.first().and_then(Tensor::as_f32)?)
     }
 }
 
@@ -173,6 +210,7 @@ impl FaceAnalyzer {
 struct MeshRead {
     eye_openness: Option<f32>,
     yaw: Option<f32>,
+    signature: Option<Vec<f32>>,
 }
 
 impl std::fmt::Debug for FaceAnalyzer {
@@ -205,6 +243,7 @@ impl Analyzer for FaceAnalyzer {
         detections.sort_by(|a, b| (b.width * b.height).total_cmp(&(a.width * a.height)));
         detections.truncate(MAX_FACES);
         let mut faces = Vec::new();
+        let mut signatures = Vec::new();
         for face in detections {
             let read = if face.width.min(face.height) >= MIN_EYE_FACE {
                 self.mesh(image, &face)?
@@ -217,6 +256,7 @@ impl Analyzer for FaceAnalyzer {
             let width = (face.x + face.width).clamp(0.0, w) - x;
             let height = (face.y + face.height).clamp(0.0, h) - y;
             let crop = image.crop(x as u32, y as u32, width as u32, height as u32);
+            signatures.push(read.as_ref().and_then(|r| r.signature.clone()));
             faces.push(FaceView {
                 x: x / w,
                 y: y / h,
@@ -233,7 +273,7 @@ impl Analyzer for FaceAnalyzer {
                 },
             });
         }
-        Ok(serde_json::json!({ "faces": faces }))
+        Ok(serde_json::json!({ "faces": faces, "signatures": signatures }))
     }
 }
 
