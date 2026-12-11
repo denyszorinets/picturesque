@@ -546,7 +546,7 @@ impl SeriesService {
             .keys()
             .filter_map(|id| {
                 let score = photo_quality(&candidate(*id))?;
-                let eyes_closed = faces.get(id).and_then(|f| f.eyes_closed);
+                let eyes_closed = faces.get(id).and_then(|f| f.eyes_closed());
                 Some(PhotoScore {
                     id: *id,
                     score,

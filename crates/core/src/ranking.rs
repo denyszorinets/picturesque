@@ -6,7 +6,9 @@
 //! Sharpness counts relative to the sharpest photo of the series: in a
 //! burst every frame may score as "sharp", and the one with the crispest
 //! detail should still win; with faces, the face's sharpness counts as
-//! much as the whole photo's. Closed eyes halve a photo's score. Rejected
+//! much as the whole photo's. Closed eyes halve a photo's score; in a
+//! group, each further person with closed eyes lowers it more, so the frame
+//! where the fewest people blink wins. Rejected
 //! photos rank last, photos not analyzed yet just before them. The user
 //! can choose the best photo themselves; their latest choice in a series
 //! wins.
@@ -54,14 +56,35 @@ impl RankWeights {
 /// Closed eyes multiply a photo's score by this.
 pub const CLOSED_EYES_FACTOR: f32 = 0.5;
 
-/// What the face models say about a photo's people.
+/// What the face models say about a photo's people. The *important*
+/// faces are the largest one and every face at least half its size.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FaceSignal {
-    /// Whether someone important (the largest face, or one at least half
-    /// its size) has closed eyes; `None` when no eyes could be judged.
-    pub eyes_closed: Option<bool>,
+    /// Important faces whose eyes could be judged.
+    pub judged: u32,
+    /// Important faces with closed eyes (at most `judged`).
+    pub blinking: u32,
     /// Sharpness (0–1) of the largest face.
     pub sharpness: f32,
+}
+
+impl FaceSignal {
+    /// Whether someone important has closed eyes; `None` when no eyes
+    /// could be judged.
+    pub fn eyes_closed(&self) -> Option<bool> {
+        (self.judged > 0).then_some(self.blinking > 0)
+    }
+
+    /// What closed eyes multiply a score by: 1 when nobody blinks,
+    /// [`CLOSED_EYES_FACTOR`] for one person, and down to half of that as
+    /// more of the judged people blink.
+    pub fn eyes_factor(&self) -> f32 {
+        if self.blinking == 0 || self.judged == 0 {
+            return 1.0;
+        }
+        let more = (self.blinking.min(self.judged) - 1) as f32 / self.judged as f32;
+        CLOSED_EYES_FACTOR * (1.0 - 0.5 * more)
+    }
 }
 
 /// A photo of a series, as ranking sees it.
@@ -91,8 +114,8 @@ pub fn photo_quality(c: &Candidate) -> Option<f32> {
         Some(aesthetic) => (technical + aesthetic) / 2.0,
         None => technical,
     };
-    if c.face.and_then(|f| f.eyes_closed) == Some(true) {
-        quality *= CLOSED_EYES_FACTOR;
+    if let Some(face) = c.face {
+        quality *= face.eyes_factor();
     }
     Some(quality.clamp(0.0, 1.0))
 }
@@ -147,8 +170,8 @@ pub fn rank(candidates: &[Candidate], weights: RankWeights) -> Vec<Ranked> {
                     total += weights.aesthetic;
                 }
                 let mut score = if total > 0.0 { sum / total } else { 0.0 };
-                if c.face.and_then(|f| f.eyes_closed) == Some(true) {
-                    score *= CLOSED_EYES_FACTOR;
+                if let Some(face) = c.face {
+                    score *= face.eyes_factor();
                 }
                 score
             });
@@ -358,12 +381,8 @@ mod tests {
 
     #[test]
     fn closed_eyes_and_soft_faces_lose_to_open_sharp_faces() {
-        let face = |eyes_closed, sharpness| {
-            Some(FaceSignal {
-                eyes_closed: Some(eyes_closed),
-                sharpness,
-            })
-        };
+        let face =
+            |eyes_closed: bool, sharpness| Some(signal(1, u32::from(eyes_closed), sharpness));
         let photos = [
             // The crispest frame, but a blink.
             Candidate {
@@ -382,6 +401,53 @@ mod tests {
             },
         ];
         assert_eq!(order(&rank(&photos, RankWeights::default())), [2, 3, 1]);
+    }
+
+    fn signal(judged: u32, blinking: u32, sharpness: f32) -> FaceSignal {
+        FaceSignal {
+            judged,
+            blinking,
+            sharpness,
+        }
+    }
+
+    #[test]
+    fn eyes_factor_grows_with_the_people_blinking() {
+        let cases = [
+            // (judged, blinking, factor)
+            (0, 0, 1.0),
+            (1, 0, 1.0),
+            (5, 0, 1.0),
+            (1, 1, 0.5),
+            (5, 1, 0.5),
+            (5, 2, 0.45),
+            (5, 5, 0.3),
+            (2, 2, 0.375),
+            // Inconsistent input stays in range.
+            (2, 9, 0.375),
+            (0, 3, 1.0),
+        ];
+        for (judged, blinking, factor) in cases {
+            let got = signal(judged, blinking, 1.0).eyes_factor();
+            assert!((got - factor).abs() < 1e-6, "{judged}/{blinking}: {got}");
+        }
+    }
+
+    #[test]
+    fn eyes_closed_needs_judged_eyes() {
+        assert_eq!(signal(0, 0, 1.0).eyes_closed(), None);
+        assert_eq!(signal(3, 0, 1.0).eyes_closed(), Some(false));
+        assert_eq!(signal(3, 1, 1.0).eyes_closed(), Some(true));
+    }
+
+    #[test]
+    fn group_shots_prefer_the_frame_with_fewest_blinks() {
+        let group = |id, blinking| Candidate {
+            face: Some(signal(5, blinking, 0.9)),
+            ..candidate(id, scores(8_000.0, 1.0, 1.0))
+        };
+        let photos = [group(1, 3), group(2, 1), group(3, 0), group(4, 2)];
+        assert_eq!(order(&rank(&photos, RankWeights::default())), [3, 2, 4, 1]);
     }
 
     #[test]
@@ -421,18 +487,12 @@ mod tests {
         };
         assert!((overall(pretty) - 0.6).abs() < 1e-6);
         let soft_face = Candidate {
-            face: Some(FaceSignal {
-                eyes_closed: Some(false),
-                sharpness: 0.0,
-            }),
+            face: Some(signal(1, 0, 0.0)),
             ..c
         };
         assert!((overall(soft_face) - 0.4).abs() < 1e-6);
         let blink = Candidate {
-            face: Some(FaceSignal {
-                eyes_closed: Some(true),
-                sharpness: 1.0,
-            }),
+            face: Some(signal(1, 1, 1.0)),
             ..c
         };
         assert!((overall(blink) - 0.4).abs() < 1e-6);

@@ -63,9 +63,10 @@ pub fn faces(result: &Value) -> Option<Vec<FaceView>> {
     serde_json::from_value(result.get("faces")?.clone()).ok()
 }
 
-/// What ranking needs to know about a photo's faces: whether the largest
-/// face, or one at least half its size, has closed eyes, and how sharp the
-/// largest face is. `None` without faces.
+/// What ranking needs to know about a photo's faces: how many of the
+/// important ones (the largest face, and every face at least half its size)
+/// could be judged and have closed eyes, and how sharp the largest face is.
+/// `None` without faces.
 pub fn signal(faces: &[FaceView]) -> Option<FaceSignal> {
     let area = |f: &FaceView| f.width * f.height;
     let largest = faces.iter().max_by(|a, b| area(a).total_cmp(&area(b)))?;
@@ -73,15 +74,17 @@ pub fn signal(faces: &[FaceView]) -> Option<FaceSignal> {
         .iter()
         .filter(|f| area(f) >= area(largest) / 2.0)
         .collect();
-    let eyes_closed = if important.iter().any(|f| f.eyes_closed == Some(true)) {
-        Some(true)
-    } else if important.iter().any(|f| f.eyes_closed == Some(false)) {
-        Some(false)
-    } else {
-        None
+    let count = |closed: Option<bool>| -> u32 {
+        let judged = important.iter().filter(|f| f.eyes_closed.is_some());
+        judged
+            .filter(|f| closed.is_none() || f.eyes_closed == closed)
+            .count()
+            .try_into()
+            .unwrap_or(u32::MAX)
     };
     Some(FaceSignal {
-        eyes_closed,
+        judged: count(None),
+        blinking: count(Some(true)),
         sharpness: largest.sharpness,
     })
 }
@@ -447,12 +450,23 @@ mod tests {
         assert_eq!(signal(&[]), None);
         // A small face in the background blinking does not count.
         let s = signal(&[face(0.4, Some(false), 0.8), face(0.1, Some(true), 0.2)]).unwrap();
-        assert_eq!(s.eyes_closed, Some(false));
+        assert_eq!(s.eyes_closed(), Some(false));
         assert_eq!(s.sharpness, 0.8);
         // Two people of similar size: one blink counts.
         let s = signal(&[face(0.4, Some(false), 0.8), face(0.35, Some(true), 0.9)]).unwrap();
-        assert_eq!(s.eyes_closed, Some(true));
-        assert_eq!(signal(&[face(0.4, None, 0.5)]).unwrap().eyes_closed, None);
+        assert_eq!(s.eyes_closed(), Some(true));
+        assert_eq!((s.judged, s.blinking), (2, 1));
+        assert_eq!(signal(&[face(0.4, None, 0.5)]).unwrap().eyes_closed(), None);
+        // A group: unjudged and background faces are not counted.
+        let s = signal(&[
+            face(0.3, Some(true), 0.8),
+            face(0.3, Some(true), 0.8),
+            face(0.28, Some(false), 0.8),
+            face(0.3, None, 0.8),
+            face(0.05, Some(true), 0.8),
+        ])
+        .unwrap();
+        assert_eq!((s.judged, s.blinking), (3, 2));
     }
 
     #[test]
