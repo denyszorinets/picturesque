@@ -372,6 +372,10 @@
           selection.click(i);
         }}
         onclose={() => (cursor.loupe = null)}
+        onperson={(id) => {
+          filters.person = id;
+          cursor.loupe = null;
+        }}
         onflag={(flag) => {
           const photos = cursor.targets();
           decide(() => culling.flag(photos, flag), cursor.autoAdvance);

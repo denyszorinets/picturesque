@@ -2,6 +2,7 @@
   import { t } from "../i18n";
   import type { PhotoFacets } from "../api";
   import { SCORE_LABELS, type Filters, type Score } from "./filters.svelte";
+  import PeopleInView from "./PeopleInView.svelte";
 
   interface Props {
     filters: Filters;
@@ -253,6 +254,7 @@
         {/each}
       </div>
     </div>
+    <PeopleInView {filters} />
   </section>
 
   <section>

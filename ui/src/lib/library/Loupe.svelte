@@ -32,6 +32,8 @@
     autoAdvance?: boolean;
     /** The library folder, to show files in the file manager. */
     libraryFolder?: string | null;
+    /** Shows only the photos of a person (a face in the info panel). */
+    onperson?: (personId: number) => void;
   }
 
   let {
@@ -43,6 +45,7 @@
     onrate,
     autoAdvance = $bindable(false),
     libraryFolder = null,
+    onperson,
   }: Props = $props();
 
   const zoom = new LoupeZoom();
@@ -288,7 +291,14 @@
   </div>
 
   {#if showInfo}
-    <LoupeInfo {photo} {detail} {detailError} {critic} {libraryFolder} />
+    <LoupeInfo
+      {photo}
+      {detail}
+      {detailError}
+      {critic}
+      {libraryFolder}
+      {onperson}
+    />
   {/if}
 </div>
 

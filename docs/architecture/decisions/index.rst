@@ -27,3 +27,4 @@ reused; superseded decisions stay in place and link to their replacement.
    0018-permanently-deleting-rejects
    0019-hierarchical-series
    0020-interface-translations
+   0021-library-wide-people

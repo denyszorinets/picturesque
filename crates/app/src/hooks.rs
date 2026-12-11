@@ -5,12 +5,14 @@ use std::sync::{Arc, OnceLock};
 use crate::analysis::AnalysisService;
 use crate::embeddings::EmbeddingIndex;
 use crate::models::ModelState;
+use crate::people::PeopleService;
 use crate::ports::events::{AppEvent, EventSink};
 use crate::series::SeriesService;
 
 /// Forwards events to the UI and starts follow-up work:
 ///
-/// - a photo was analyzed: recompute series (debounced), reload embeddings;
+/// - a photo was analyzed: recompute series and group faces into people
+///   (both debounced), reload embeddings;
 /// - a model was downloaded or removed: analyzers using it start or stop.
 ///
 /// Services are set after construction because they emit through this
@@ -19,6 +21,7 @@ pub struct EventHooks {
     pub inner: Arc<dyn EventSink>,
     pub analysis: OnceLock<Arc<AnalysisService>>,
     pub series: OnceLock<Arc<SeriesService>>,
+    pub people: OnceLock<Arc<PeopleService>>,
     pub embeddings: OnceLock<Arc<EmbeddingIndex>>,
 }
 
@@ -28,6 +31,7 @@ impl EventHooks {
             inner,
             analysis: OnceLock::new(),
             series: OnceLock::new(),
+            people: OnceLock::new(),
             embeddings: OnceLock::new(),
         }
     }
@@ -46,6 +50,9 @@ impl EventSink for EventHooks {
             AppEvent::AnalysisProgress(_) => {
                 if let Some(series) = self.series.get() {
                     series.notify();
+                }
+                if let Some(people) = self.people.get() {
+                    people.notify();
                 }
                 if let Some(embeddings) = self.embeddings.get() {
                     embeddings.invalidate();

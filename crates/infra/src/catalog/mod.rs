@@ -2,6 +2,7 @@
 
 mod analysis;
 mod migrations;
+mod people;
 mod photos;
 mod pipeline;
 mod query;

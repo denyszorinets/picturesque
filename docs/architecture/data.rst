@@ -47,6 +47,8 @@ task that introduces them. The rest is in the schema today
      PHOTO ||--o| SERIES_MEMBER : "member of"
      PHOTO ||--o| SERIES_EDIT : "corrected by"
      PHOTO ||--o| DECISION : has
+     PHOTO ||--o{ PERSON_FACE : "shows"
+     PERSON ||--|{ PERSON_FACE : "is"
      IMPORT_SOURCE ||--o{ IMPORT_JOB : "photos found"
      IMPORT_JOB }o--o| PHOTO : "becomes"
 
@@ -91,6 +93,18 @@ task that introduces them. The rest is in the schema today
    leaf, pose, view, settings tag, group start and subject, ``series_edit``
    is keyed by ``(photo_id, level)`` with level ``group`` or ``pose``, and
    pose results live in ``analysis`` as analyzer ``pose`` v1.
+
+``person`` / ``person_face`` / ``person_scan``
+   People across the library
+   (:doc:`ADR-0021 </architecture/decisions/0021-library-wide-people>`,
+   migration 0025), derived from the ``faces`` analysis. ``person`` has
+   only an ``AUTOINCREMENT`` id, so ids are never reused. ``person_face``
+   maps a face (photo and its index in the faces result) to its person and
+   marks seed faces (``seed``), which shape the person's centroid.
+   ``person_scan`` stores per photo the ``analyzed_at`` stamp of the faces
+   analysis it was grouped from and the grouping version, so grouping
+   resumes where it stopped and a version change regroups everything.
+   Rows go with their photo. Centroids are not stored.
 
 ``decision``
    Pick, reject or unflagged; star rating; timestamp of the

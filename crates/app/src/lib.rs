@@ -20,6 +20,7 @@ pub mod insights;
 pub mod library;
 pub mod models;
 pub mod originals;
+pub mod people;
 pub mod pipeline;
 pub mod ports;
 pub mod reject_delete;
