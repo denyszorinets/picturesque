@@ -76,7 +76,7 @@ fn reason(tone: Tone, text: impl Into<String>) -> ReasonView {
 }
 
 fn eyes_closed(s: &Signals<'_>) -> Option<bool> {
-    s.faces.and_then(signal).and_then(|f| f.eyes_closed)
+    s.faces.and_then(signal).and_then(|f| f.eyes_closed())
 }
 
 /// The reasons for a photo's score, most important first.
@@ -120,7 +120,16 @@ pub fn reasons(photo: Signals<'_>, series: Option<SeriesPlace<'_>>) -> Vec<Reaso
         }
     }
     if let Some(face) = photo.faces.and_then(signal) {
-        match face.eyes_closed {
+        match face.eyes_closed() {
+            Some(true) if face.blinking > 1 => out.push(reason(
+                Tone::Bad,
+                format!(
+                    "Eyes closed ({} of {} people): the score is lowered to {}",
+                    face.blinking,
+                    face.judged,
+                    percent(face.eyes_factor())
+                ),
+            )),
             Some(true) => out.push(reason(Tone::Bad, "Eyes closed: the score is halved")),
             Some(false) => out.push(reason(Tone::Good, "Eyes open")),
             None => {}
@@ -420,6 +429,34 @@ mod tests {
         assert_eq!(
             texts(&chosen),
             [(Tone::Good, "You chose it as the best of its series of 3")]
+        );
+    }
+
+    #[test]
+    fn a_group_with_several_blinks_says_how_many() {
+        // Similar-sized faces: three judged, two blinking, one undecided.
+        let faces = [
+            face(Some(true), 0.8),
+            face(Some(true), 0.8),
+            face(Some(false), 0.8),
+            face(None, 0.8),
+        ];
+        let r = reasons(
+            Signals {
+                faces: Some(&faces),
+                ..Default::default()
+            },
+            None,
+        );
+        assert_eq!(
+            texts(&r),
+            [
+                (
+                    Tone::Bad,
+                    "Eyes closed (2 of 3 people): the score is lowered to 42%"
+                ),
+                (Tone::Good, "Face in focus"),
+            ]
         );
     }
 }

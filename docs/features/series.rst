@@ -96,7 +96,8 @@ aesthetic score and faces (:doc:`/features/ai`):
 
    score = (wₛ · sharpness + wₑ · exposure + wₙ · low noise + wₐ · aesthetic)
            / (wₛ + wₑ + wₙ + wₐ)
-   score × 0.5 when someone important has closed eyes
+   score × 0.5 when someone important has closed eyes,
+         down to × 0.25 as more of them blink
 
 - **Sharpness** is relative to the sharpest photo of the series: 1 for the
   sharpest, 0.25 less for each halving of detail. In a burst every frame
@@ -108,6 +109,10 @@ aesthetic score and faces (:doc:`/features/ai`):
 - **Closed eyes** of the largest face, or of any face at least half its
   size, halve the score: a sharp blink loses to a slightly softer frame
   with open eyes (:ref:`features-ai-faces`).
+- In a **group shot**, each further important face with closed eyes lowers
+  the score more: with *n* faces whose eyes could be judged and *k*
+  blinking, the factor is 0.5 × (1 − 0.5 × (k − 1) / n). When every frame
+  of a group has someone blinking, the one with the fewest blinks wins.
 - The weights default to 0.6 (sharpness), 0.3 (exposure), 0.1 (noise) and
   0.4 (aesthetic) and can be changed in **Settings → Series**
   (:ref:`reference-settings-ranking`). Only their ratios matter; an
@@ -134,7 +139,7 @@ Combined score
 Every photo also gets a combined **score** (0–1) for comparing photos
 across the library: the technical overall score, scaled by the face's
 sharpness when there are faces, averaged with the aesthetic score when
-there is one, and halved for closed eyes. The loupe shows it as
+there is one, and lowered for closed eyes as above. The loupe shows it as
 **Score**, and **Best quality first** sorts by it.
 
 Correcting series
