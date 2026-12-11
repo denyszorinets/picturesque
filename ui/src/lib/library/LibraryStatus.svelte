@@ -156,10 +156,6 @@
     color: var(--muted);
   }
 
-  .link.warn {
-    color: var(--warn);
-  }
-
   .link {
     border: none;
     background: none;
@@ -173,5 +169,10 @@
   .link:hover {
     background: none;
     color: var(--fg);
+  }
+
+  /* After :hover, so warnings keep their colour. */
+  .link.warn {
+    color: var(--warn);
   }
 </style>

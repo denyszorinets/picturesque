@@ -5,12 +5,9 @@
   import { seriesLabel } from "./series-label";
   import { joinPath } from "./sidecars.svelte";
   import {
-    ApiError,
     canReveal,
-    criticStatus,
     critiquePhoto,
     getCritique,
-    getPhoto,
     revealInFolder,
     type CriticStatus,
     type PhotoDetail,
@@ -21,35 +18,17 @@
   /** The loupe's side panel: the photo's details, scores and critique. */
   interface Props {
     photo: PhotoSummary | undefined;
+    /** The photo's details; loaded by the loupe, so they are ready when
+     * the panel opens. */
+    detail: PhotoDetail | null;
+    detailError: string | null;
+    /** Whether critiques are on; checked once per loupe. */
+    critic: CriticStatus | null;
     /** The library folder, to show files in the file manager. */
     libraryFolder: string | null;
   }
 
-  let { photo, libraryFolder }: Props = $props();
-
-  let detail = $state<PhotoDetail | null>(null);
-  let detailError = $state<string | null>(null);
-
-  /** Whether critiques are on; checked once per panel. */
-  let critic = $state<CriticStatus | null>(null);
-  $effect(() => {
-    criticStatus()
-      .then((s) => (critic = s))
-      .catch(() => {});
-  });
-
-  // Details for the info panel.
-  $effect(() => {
-    const id = photo?.id;
-    detail = null;
-    detailError = null;
-    if (id === undefined) return;
-    getPhoto(id)
-      .then((d) => {
-        if (photo?.id === id) detail = d;
-      })
-      .catch((e: unknown) => (detailError = ApiError.from(e).message));
-  });
+  let { photo, detail, detailError, critic, libraryFolder }: Props = $props();
 
   const percent = (score: number) => `${Math.round(score * 100)}%`;
 

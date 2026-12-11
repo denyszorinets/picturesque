@@ -6,7 +6,14 @@
   import { LoupeZoom } from "./loupe-zoom.svelte";
   import SeriesRibbon from "./SeriesRibbon.svelte";
   import { SeriesStrip, stripPrefs } from "./series-strip.svelte";
-  import type { PairView } from "../api";
+  import {
+    ApiError,
+    criticStatus,
+    getPhoto,
+    type CriticStatus,
+    type PairView,
+    type PhotoDetail,
+  } from "../api";
   import { isPair, pairSetting, photoUrl, viewLabel } from "./pair-view.svelte";
   import type { LibraryStore } from "./store.svelte";
 
@@ -42,6 +49,29 @@
   let showInfo = $state(true);
 
   const photo = $derived(store.photos[index]);
+
+  /** Whether critiques are on; checked once per loupe. */
+  let critic = $state<CriticStatus | null>(null);
+  $effect(() => {
+    criticStatus()
+      .then((s) => (critic = s))
+      .catch(() => {});
+  });
+
+  // Details for the info panel, loaded even while it is hidden.
+  let detail = $state<PhotoDetail | null>(null);
+  let detailError = $state<string | null>(null);
+  $effect(() => {
+    const id = photo?.id;
+    detail = null;
+    detailError = null;
+    if (id === undefined) return;
+    getPhoto(id)
+      .then((d) => {
+        if (photo?.id === id) detail = d;
+      })
+      .catch((e: unknown) => (detailError = ApiError.from(e).message));
+  });
 
   // The photo's series: the ribbon, and what to compare with.
   const strip = new SeriesStrip();
@@ -258,7 +288,7 @@
   </div>
 
   {#if showInfo}
-    <LoupeInfo {photo} {libraryFolder} />
+    <LoupeInfo {photo} {detail} {detailError} {critic} {libraryFolder} />
   {/if}
 </div>
 
