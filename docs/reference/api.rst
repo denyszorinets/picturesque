@@ -156,7 +156,10 @@ Commands
    ``days`` (newest first), ``cameras`` (with display labels; spellings
    of one camera are one entry, keyed by the most used), ``lenses``,
    ``places``, ``flags``, ``ratings`` (counts for 0–5 stars), plus
-   ``total``, ``first_day`` and ``last_day``.
+   ``total``, ``first_day`` and ``last_day``. ``series`` counts the
+   series (time groups) with a matching photo and ``series_undecided``
+   those where a matching photo is neither picked nor rejected
+   (auto-picked photos are undecided); both follow the filter.
 
 ``library_stats``
    No arguments. Keepers per camera and lens and focal lengths per camera

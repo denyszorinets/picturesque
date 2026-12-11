@@ -255,3 +255,49 @@ test("S and J correct series from the grid", async ({ page, request }) => {
   await expect(page.getByRole("alert")).toContainText("people or animals");
   expect((await series(b)).pose_edit).toBeNull();
 });
+
+test("counts the series left to decide", async ({ page, request }) => {
+  const at = (s: number) => new Date(`2003-06-06T10:00:0${s}`);
+  // Two bursts an hour apart: two series.
+  await importFiles(request, {
+    "progress/a.JPG": { bytes: jpeg(9711), time: at(0) },
+    "progress/b.JPG": { bytes: jpeg(9712), time: at(1) },
+    "progress/c.JPG": {
+      bytes: jpeg(9713),
+      time: new Date("2003-06-06T11:00:00"),
+    },
+    "progress/d.JPG": {
+      bytes: jpeg(9714),
+      time: new Date("2003-06-06T11:00:01"),
+    },
+  });
+  const day = { from: "2003-06-06", to: "2003-06-06" };
+  type Facets = { series: number; series_undecided: number };
+  const progress = async () => {
+    const f = await call<Facets>(request, "photo_facets", {
+      filter: day,
+    });
+    return [f.series, f.series_undecided];
+  };
+  await expect.poll(progress, { timeout: 60_000 }).toEqual([2, 2]);
+
+  const photos = (
+    await call<Page>(request, "query_photos", {
+      ...day,
+      sort: "captured_asc",
+    })
+  ).photos;
+  // Deciding every photo of the first burst decides that series.
+  await call(request, "set_decisions", {
+    changes: [
+      { photo_id: photos[0]!.id, flag: "pick" },
+      { photo_id: photos[1]!.id, flag: "reject" },
+    ],
+  });
+  expect(await progress()).toEqual([2, 1]);
+
+  await page.goto("/");
+  await expect(page.getByTestId("series-progress")).toHaveText(
+    /^(\d+ of \d+ series left|All \d+ series decided)$/,
+  );
+});

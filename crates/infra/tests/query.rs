@@ -1478,3 +1478,40 @@ fn day_sections_count_photos_by_their_groups_start_day() {
     );
     assert_eq!(order, [2, 3, 5, 1, 6, 4]);
 }
+
+#[test]
+fn facets_count_the_series_left_to_decide() {
+    let c = sample();
+    let (p1, p2, p3, p5) = (PhotoId(1), PhotoId(2), PhotoId(3), PhotoId(5));
+    let before = c.facets(None).unwrap();
+    assert_eq!((before.series, before.series_undecided), (0, 0));
+
+    c.replace_series(&[stored(&[p2, p1]), stored(&[p3, p5])])
+        .unwrap();
+    let f = c.facets(None).unwrap();
+    assert_eq!((f.series, f.series_undecided), (2, 2));
+
+    // A series is decided once none of its photos is unflagged.
+    let pick = Decision {
+        flag: Flag::Pick,
+        rating: Rating::new(0).unwrap(),
+    };
+    let reject = Decision {
+        flag: Flag::Reject,
+        ..pick
+    };
+    c.set_decision(p1, pick).unwrap();
+    let f = c.facets(None).unwrap();
+    assert_eq!((f.series, f.series_undecided), (2, 2));
+    c.set_decision(p2, reject).unwrap();
+    let f = c.facets(None).unwrap();
+    assert_eq!((f.series, f.series_undecided), (2, 1));
+
+    // Only the photos in view count.
+    let picks_only = PhotoQuery {
+        flags: Some(vec![Flag::Pick]),
+        ..Default::default()
+    };
+    let f = c.facets(Some(&picks_only)).unwrap();
+    assert_eq!((f.series, f.series_undecided), (1, 0));
+}

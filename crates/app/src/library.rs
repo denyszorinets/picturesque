@@ -273,6 +273,11 @@ pub struct PhotoFacets {
     pub auto_picked: usize,
     /// Photos per star rating, index 0–5.
     pub ratings: Vec<usize>,
+    /// Series (time groups) with a photo matching the filter.
+    pub series: usize,
+    /// Of those, series where a matching photo is still undecided (neither
+    /// picked nor rejected; auto-picked photos are undecided).
+    pub series_undecided: usize,
 }
 
 /// One file of a photo, for the info panel.

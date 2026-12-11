@@ -77,6 +77,8 @@ vi.mock("./lib/api", async (importOriginal) => {
         flags: [],
         auto_picked: 0,
         ratings: [0, 0, 0, 0, 0, 0],
+        series: 0,
+        series_undecided: 0,
       }),
     queryPhotos: () =>
       Promise.resolve({ photos: [], next_cursor: null, total: 0 }),
