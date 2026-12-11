@@ -15,6 +15,8 @@ pub struct UngroupedPhoto {
     pub photo: PhotoId,
     /// When the faces were analyzed; recorded with the grouping.
     pub stamp: String,
+    /// Grouped before, at an older analysis.
+    pub regrouped: bool,
     /// The faces analysis result.
     pub result: serde_json::Value,
 }
@@ -73,7 +75,8 @@ pub trait PeopleStore: Send + Sync {
     fn person_faces(&self) -> Result<Vec<PersonFace>, CatalogError>;
     /// Replaces the grouping of `photos` in one transaction, giving ids to
     /// new people. Returns the ids of `Assignment::New(k)`, indexed by `k`.
-    /// People left without faces are forgotten.
+    /// People left without faces are kept (ids are never reused) and not
+    /// listed.
     fn record_people(
         &self,
         version: u32,

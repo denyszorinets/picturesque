@@ -7,5 +7,7 @@ import type { PhotoQuery } from "./PhotoQuery";
 export type PeopleArgs = { 
 /**
  * People in the photos matching this filter; all photos when absent.
+ * A `person` in the filter is kept: then only the people seen with
+ * that person are listed.
  */
 filter?: PhotoQuery, };

@@ -45,7 +45,8 @@ impl PeopleStore for SqliteCatalog {
         let conn = self.conn();
         let mut stmt = conn
             .prepare_cached(
-                "SELECT a.photo_id, a.analyzed_at, a.result FROM analysis a
+                "SELECT a.photo_id, a.analyzed_at, a.result, s.photo_id IS NOT NULL
+                 FROM analysis a
                  LEFT JOIN person_scan s ON s.photo_id = a.photo_id
                  WHERE a.analyzer = ?1 AND a.version = ?2
                    AND (s.stamp IS NULL OR s.stamp <> a.analyzed_at)
@@ -58,14 +59,16 @@ impl PeopleStore for SqliteCatalog {
                     PhotoId(r.get(0)?),
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
+                    r.get::<_, bool>(3)?,
                 ))
             })
             .map_err(storage)?;
         rows.map(|r| {
-            let (photo, stamp, json) = r.map_err(storage)?;
+            let (photo, stamp, json, regrouped) = r.map_err(storage)?;
             Ok(UngroupedPhoto {
                 photo,
                 stamp,
+                regrouped,
                 result: serde_json::from_str(&json).map_err(storage)?,
             })
         })
@@ -140,12 +143,6 @@ impl PeopleStore for SqliteCatalog {
                     .map_err(storage)?;
             }
         }
-        tx.execute(
-            "DELETE FROM person WHERE NOT EXISTS
-                 (SELECT 1 FROM person_face pf WHERE pf.person_id = person.id)",
-            [],
-        )
-        .map_err(storage)?;
         tx.commit().map_err(storage)?;
         Ok(created)
     }

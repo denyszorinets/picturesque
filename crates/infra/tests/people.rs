@@ -112,6 +112,7 @@ fn ungrouped_photos_follow_the_analysis() {
         c.store_analysis(id, FACES, &json!({"faces": []})).unwrap();
     }
     let pending = c.ungrouped_photos(FACES, 10).unwrap();
+    assert!(pending.iter().all(|u| !u.regrouped));
     assert_eq!(
         pending.iter().map(|u| u.photo).collect::<Vec<_>>(),
         vec![a, b]
@@ -136,7 +137,7 @@ fn ungrouped_photos_follow_the_analysis() {
 }
 
 #[test]
-fn deleting_photos_forgets_their_faces_and_lonely_people() {
+fn deleting_photos_forgets_their_faces() {
     let c = SqliteCatalog::open_in_memory().unwrap();
     let (a, b) = (photo(&c, 1), photo(&c, 2));
     let ids = c
@@ -150,10 +151,12 @@ fn deleting_photos_forgets_their_faces_and_lonely_people() {
         .unwrap();
     c.remove_photo(b).unwrap();
     assert_eq!(c.person_faces().unwrap().len(), 1);
-    // Regrouping `a` to the other person leaves ids[0] without faces.
+    // The person of `b` stays, so faces can still join it, but is not
+    // listed without photos.
     c.record_people(7, &[grouped(a, &[(0, Assignment::Existing(ids[1]))])])
         .unwrap();
-    assert_eq!(c.people(None, 1).unwrap()[0].id, ids[1]);
+    let listed: Vec<i64> = c.people(None, 1).unwrap().iter().map(|p| p.id).collect();
+    assert_eq!(listed, vec![ids[1]]);
 }
 
 #[test]

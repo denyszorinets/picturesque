@@ -125,6 +125,47 @@ fn a_new_analysis_is_grouped_again() {
 }
 
 #[test]
+fn an_old_analysis_no_longer_shapes_people() {
+    let world = world();
+    let (a, b) = (add_photo(&world, 1), add_photo(&world, 2));
+    set_faces(&world, a, &[(0.0, true)]);
+    // Joins `a`: their centroid points to 25°.
+    set_faces(&world, b, &[(50.0, true)]);
+    let service = service(&world);
+    service.regroup().unwrap();
+    set_faces(&world, b, &[(150.0, true)]);
+    service.regroup().unwrap();
+    // -45° is 45° from `a` alone but 70° from the old centroid.
+    let c = add_photo(&world, 3);
+    set_faces(&world, c, &[(-45.0, true)]);
+    service.regroup().unwrap();
+    let cached = person_of(&service, &[a, c]);
+    assert_eq!(cached[0], cached[1]);
+    // A restart groups the same way.
+    let d = add_photo(&world, 4);
+    set_faces(&world, d, &[(-45.0, true)]);
+    let restarted = PeopleService::new(world.people.clone(), world.catalog.clone());
+    restarted.regroup().unwrap();
+    assert_eq!(person_of(&restarted, &[d])[0], cached[0]);
+}
+
+#[test]
+fn people_whose_photos_were_deleted_can_be_joined_again() {
+    let world = world();
+    let a = add_photo(&world, 1);
+    set_faces(&world, a, &[(0.0, true)]);
+    let service = service(&world);
+    service.regroup().unwrap();
+    let before = person_of(&service, &[a])[0];
+    world.catalog.remove_photo(a).unwrap();
+    world.people.forget_photo(a);
+    let b = add_photo(&world, 2);
+    set_faces(&world, b, &[(5.0, true)]);
+    assert_eq!(service.regroup().unwrap(), 1);
+    assert_eq!(person_of(&service, &[b])[0], before);
+}
+
+#[test]
 fn small_faces_join_but_never_start_a_person() {
     let world = world();
     let ids: Vec<PhotoId> = (0..3).map(|n| add_photo(&world, n)).collect();

@@ -1,7 +1,7 @@
 //! People across the library (ADR-0021): after faces are analyzed, each
 //! new face is grouped with the person it looks like, in the background.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -20,7 +20,8 @@ use crate::series::{DEBOUNCE, MAX_WAIT, settle};
 /// Version of the grouping: the faces analyzer and the grouping rules. A
 /// change regroups the library.
 pub const PEOPLE_VERSION: u32 = FaceAnalyzer::ID.version * 100 + PEOPLE_REVISION;
-/// Photos grouped per transaction; stopping waits for at most one.
+/// Photos grouped per transaction; stopping waits for at most one, or for
+/// a load of the people (every faces result of the library).
 const CHUNK: usize = 500;
 /// A person is listed from this many matching photos on.
 const MIN_PHOTOS: u32 = 2;
@@ -31,6 +32,8 @@ const MIN_PHOTOS: u32 = 2;
 #[ts(export)]
 pub struct PeopleArgs {
     /// People in the photos matching this filter; all photos when absent.
+    /// A `person` in the filter is kept: then only the people seen with
+    /// that person are listed.
     #[ts(optional)]
     pub filter: Option<PhotoQuery>,
 }
@@ -117,16 +120,26 @@ impl PeopleService {
     }
 
     fn regroup_with(&self, cached: &mut Option<People>) -> Result<usize, CatalogError> {
-        let people = match cached {
-            Some(people) => people,
-            None => cached.insert(self.load()?),
-        };
         let mut grouped = 0;
         while !self.stopping.load(Ordering::Relaxed) {
             let batch = self.store.ungrouped_photos(FaceAnalyzer::ID, CHUNK)?;
             if batch.is_empty() {
                 break;
             }
+            // A photo analyzed again leaves the people its old faces shaped:
+            // load them without it, as a restart would.
+            let again: HashSet<PhotoId> = batch
+                .iter()
+                .filter(|u| u.regrouped)
+                .map(|u| u.photo)
+                .collect();
+            if !again.is_empty() {
+                *cached = None;
+            }
+            let people = match cached {
+                Some(people) => people,
+                None => cached.insert(self.load(&again)?),
+            };
             let photos: Vec<GroupedPhoto> = batch.iter().map(|u| group(people, u)).collect();
             let ids = self.store.record_people(PEOPLE_VERSION, &photos)?;
             people.confirm(&ids);
@@ -135,9 +148,10 @@ impl PeopleService {
         Ok(grouped)
     }
 
-    /// The people grouped so far, from their seed faces.
-    fn load(&self) -> Result<People, CatalogError> {
-        let stored = self.store.person_faces()?;
+    /// The people grouped so far, from their seed faces outside `without`.
+    fn load(&self, without: &HashSet<PhotoId>) -> Result<People, CatalogError> {
+        let mut stored = self.store.person_faces()?;
+        stored.retain(|f| !without.contains(&f.photo));
         if stored.is_empty() {
             return Ok(People::default());
         }

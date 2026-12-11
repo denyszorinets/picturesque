@@ -47,6 +47,15 @@ impl MemoryPeople {
     }
 }
 
+impl MemoryPeople {
+    /// Forgets a deleted photo, as the catalog's cascade does.
+    pub fn forget_photo(&self, photo: PhotoId) {
+        let mut s = self.state.lock().unwrap();
+        s.faces.retain(|(p, _), _| *p != photo);
+        s.scans.remove(&photo);
+    }
+}
+
 impl PeopleStore for MemoryPeople {
     fn reset_people(&self, version: u32) -> Result<bool, CatalogError> {
         let mut s = self.state.lock().unwrap();
@@ -71,6 +80,7 @@ impl PeopleStore for MemoryPeople {
             .map(|(photo, result)| UngroupedPhoto {
                 photo,
                 stamp: result.to_string(),
+                regrouped: s.scans.contains_key(&photo),
                 result,
             })
             .filter(|u| {

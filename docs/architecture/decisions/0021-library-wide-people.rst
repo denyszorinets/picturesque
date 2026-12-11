@@ -70,7 +70,11 @@ globally optimal grouping.
 ``AnalysisProgress``, debounced like series. It handles chunks of 500
 photos, may stop between chunks, and resumes from ``person_scan``. It keeps
 the centroids in memory, loaded at the first run from the stored seed faces
-and the faces analysis results. Centroids are not stored.
+and the faces analysis results. Centroids are not stored. When a chunk holds
+a reanalysed photo, the centroids are loaded again without that photo's old
+faces first, so a long session groups as a restart would. A person whose
+photos were all deleted keeps its row: faces can join it again, and it is
+not listed without photos.
 
 Alternatives Considered
 -----------------------
