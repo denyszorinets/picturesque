@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { chunks, openSuggestedRejects, rejectedNote } from "./suggestions";
+import { describe, expect, it, vi } from "vitest";
+import type { PhotoPage, PhotoQuery, PhotoSummary } from "../api";
+import {
+  allPhotos,
+  chunks,
+  openSuggestedRejects,
+  rejectedNote,
+} from "./suggestions";
 
 describe("openSuggestedRejects", () => {
   it("keeps undecided photos with a suggestion", () => {
@@ -31,5 +37,34 @@ describe("rejectedNote", () => {
     [3, "Rejected 3 suggested photos (Ctrl+Z to undo)"],
   ])("%i", (count, text) => {
     expect(rejectedNote(count)).toBe(text);
+  });
+});
+
+describe("allPhotos", () => {
+  it("follows the pages to the end", async () => {
+    const pages: Record<string, PhotoPage> = {
+      start: {
+        photos: [{ id: 1 }, { id: 2 }],
+        next_cursor: "b",
+      } as unknown as PhotoPage,
+      b: { photos: [{ id: 3 }], next_cursor: null } as unknown as PhotoPage,
+    };
+    const queryPhotos = vi.fn(
+      async (q: PhotoQuery) => pages[q.cursor ?? "start"]!,
+    );
+
+    const photos = await allPhotos({ queryPhotos }, { auto_picked: true }, 2);
+
+    expect(photos.map((p: PhotoSummary) => p.id)).toEqual([1, 2, 3]);
+    expect(queryPhotos).toHaveBeenNthCalledWith(1, {
+      auto_picked: true,
+      limit: 2,
+      cursor: undefined,
+    });
+    expect(queryPhotos).toHaveBeenNthCalledWith(2, {
+      auto_picked: true,
+      limit: 2,
+      cursor: "b",
+    });
   });
 });

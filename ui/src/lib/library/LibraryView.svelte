@@ -1,30 +1,28 @@
 <script lang="ts">
   import { t } from "../i18n";
-  import { seriesProgress } from "./progress";
-  import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import { AnalysisProgress } from "./analysis.svelte";
   import { SidecarProgress } from "./sidecars.svelte";
   import { flagForKey } from "./keys";
-  import { chunks, openSuggestedRejects, rejectedNote } from "./suggestions";
+  import { allPhotos } from "./suggestions";
   import Compare from "./Compare.svelte";
   import ExportDialog from "./ExportDialog.svelte";
   import FinishDialog from "../session/FinishDialog.svelte";
   import DarktableNote from "../session/DarktableNote.svelte";
   import ClearDialog from "../session/ClearDialog.svelte";
-  import Reanalyze from "../analysis/Reanalyze.svelte";
-  import { waitingNote } from "../analysis/models";
   import Tour from "../tour/Tour.svelte";
   import { CULLING_TOUR } from "../tour/steps";
-  import RejectsMove from "./RejectsMove.svelte";
-  import RejectsDelete from "./RejectsDelete.svelte";
   import { Culling } from "./culling.svelte";
   import FilterPanel from "./FilterPanel.svelte";
   import { Filters, persistentStorageOrNull } from "./filters.svelte";
-  import { neighbour, type Direction, type Layout } from "./layout";
-  import { nextToReview } from "./series-advance";
+  import type { Layout } from "./layout";
+  import LibraryBar from "./LibraryBar.svelte";
+  import LibraryEmpty from "./LibraryEmpty.svelte";
+  import { LibraryCursor } from "./library-cursor.svelte";
+  import { LibrarySearch } from "./library-search.svelte";
   import Loupe from "./Loupe.svelte";
-  import { Selection, remapIndex } from "./selection.svelte";
+  import { Selection } from "./selection.svelte";
+  import { SeriesActions } from "./series-actions.svelte";
   import { LibraryStore } from "./store.svelte";
   import Timeline from "./Timeline.svelte";
 
@@ -78,41 +76,15 @@
 
   let finishing = $state(false);
   let clearing = $state(false);
+  let exporting = $state(false);
 
   const filters = new Filters(undefined, persistentStorageOrNull());
   const sidecars = new SidecarProgress(api);
   let showFilters = $state(true);
-
-  /** The search box's text; searching starts on Enter. */
-  let searchText = $state(filters.search);
-  let searchInput: HTMLInputElement | undefined = $state();
-  let searchError = $state<string | null>(null);
-  let searching = $state(false);
-  let searchRun = 0;
-
-  /** Shows the photos matching the filters, or the search results. */
-  async function apply(query: api.PhotoQuery, text: string) {
-    const run = ++searchRun;
-    if (!text) {
-      searchError = null;
-      searching = false;
-      return store.setFilter(query);
-    }
-    searching = true;
-    try {
-      const found = await api.searchPhotos(text);
-      if (run !== searchRun) return;
-      searchError = null;
-      await store.setFilter(query, {
-        ids: found.map((f) => f.photo_id),
-        label: t("library.matching", { text }),
-      });
-    } catch (e) {
-      if (run === searchRun) searchError = api.ApiError.from(e).message;
-    } finally {
-      if (run === searchRun) searching = false;
-    }
-  }
+  let searchInput = $state<HTMLInputElement>();
+  const search = $derived(
+    new LibrarySearch(api, store, (text) => t("library.matching", { text })),
+  );
 
   // Reload whenever the filters change; indices change, so selection resets.
   let lastFilter: string | null = null;
@@ -124,9 +96,9 @@
     const first = lastFilter === null;
     lastFilter = key;
     filters.save();
-    searchText = text;
+    search.text = text;
     if (!first) selection.clear();
-    void apply(query, text);
+    void search.apply(query, text);
   });
 
   /** Ids of the selected photos that are loaded. */
@@ -136,24 +108,20 @@
       .filter((id): id is number => id !== undefined),
   );
 
-  /** Index of the photo open in the loupe. */
-  let loupe = $state<number | null>(null);
   let layout = $state<Layout>();
+  const cursor = $derived(
+    new LibraryCursor(store, selection, api, persistentStorageOrNull()),
+  );
   const culling = $derived(new Culling(api, store));
+  const series = $derived(
+    new SeriesActions(api, store, selection, cursor, () => culling),
+  );
   // A refresh can drop decided photos (under a filter on decisions) or
   // reorder series: selection and loupe follow their photos.
   $effect(() => {
-    store.onreorder = (before, after) => {
-      selection.remap(before, after);
-      if (loupe !== null) {
-        const to = remapIndex(before, after, loupe);
-        if (to === null) loupe = null;
-        else if (to !== loupe) loupe = to;
-      }
-    };
+    store.onreorder = (before, after) => cursor.remap(before, after);
     return () => (store.onreorder = null);
   });
-  // Flag and rating counts follow decisions.
   // A decision changes the counts; under a filter on decisions (flags,
   // auto-picked, rating) it also changes which photos match.
   $effect(() =>
@@ -164,98 +132,19 @@
     }),
   );
 
-  const ARROWS: Record<string, Direction> = {
-    ArrowLeft: "left",
-    ArrowRight: "right",
-    ArrowUp: "up",
-    ArrowDown: "down",
-  };
-
-  /** The photos a culling key applies to: the loupe photo, else the selection. */
-  function targets(): number[] {
-    if (loupe !== null) return [loupe];
-    if (selection.size > 0) return [...selection.selected];
-    return selection.focus === null ? [] : [selection.focus];
-  }
-
-  const AUTO_ADVANCE_KEY = "picturesque.autoAdvance";
-  /** In the loupe, move to the next photo after every decision. */
-  let autoAdvance = $state(
-    (() => {
-      try {
-        return localStorage.getItem(AUTO_ADVANCE_KEY) === "true";
-      } catch {
-        return false;
-      }
-    })(),
-  );
-  $effect(() => {
-    try {
-      localStorage.setItem(AUTO_ADVANCE_KEY, String(autoAdvance));
-    } catch {
-      // A convenience only.
-    }
-  });
-
-  /** After a decision: the next photo in the loupe, or the next tile when
-   * one photo is selected. */
-  function advance() {
-    const total = store.total;
-    if (loupe !== null) {
-      const list = store.photos;
-      const from = loupe;
-      const fromId = list[from]?.id;
-      // Series by series: a series' undecided photos best first, then on.
-      // Photos are followed by id: a refresh meanwhile can drop the decided
-      // photo and shift every position.
-      void nextToReview(list, from, { photoSeries: api.photoSeries })
-        .catch(() => (from + 1 < total ? from + 1 : null))
-        .then((to) => {
-          const now = store.photos;
-          if (to === null || loupe === null) return;
-          // The user moved on by themselves.
-          if (now[loupe]?.id !== fromId && now.some((p) => p.id === fromId))
-            return;
-          const target = list[to]?.id;
-          const at = now.findIndex((p) => p.id === target);
-          if (at < 0) return;
-          loupe = at;
-          selection.click(at);
-          void store.ensureLoaded(at);
-        });
-      return;
-    }
-    if (selection.size <= 1 && selection.focus !== null) {
-      const to = Math.min(selection.focus + 1, total - 1);
-      void store.ensureLoaded(to);
-      selection.moveTo(to, total);
-    }
-  }
-
   function decide(change: () => Promise<unknown>, next: boolean) {
     void change();
-    if (next) advance();
+    if (next) void cursor.advance();
   }
 
   /** Turns every auto-picked photo into a pick, as one undoable step. */
   async function acceptAutoPicks() {
-    const photos: api.PhotoSummary[] = [];
-    let cursor: string | null = null;
     try {
-      do {
-        const page: api.PhotoPage = await api.queryPhotos({
-          auto_picked: true,
-          limit: 1000,
-          cursor: cursor ?? undefined,
-        });
-        photos.push(...page.photos);
-        cursor = page.next_cursor;
-      } while (cursor !== null);
+      const photos = await allPhotos(api, { auto_picked: true });
+      await culling.flagPhotos(photos, "pick");
     } catch (e) {
       culling.error = api.ApiError.from(e).message;
-      return;
     }
-    await culling.flagPhotos(photos, "pick");
   }
 
   /** Handles culling keys; returns whether the key was used. */
@@ -271,194 +160,22 @@
       return true;
     }
     if (mod || e.altKey) return false;
+    const inLoupe = cursor.loupe !== null;
     // Shift moves on after the decision; in the loupe, so does
     // Auto-advance.
-    const next = e.shiftKey || (loupe !== null && autoAdvance);
-    const flag = flagForKey(e.key, loupe === null ? "grid" : "loupe");
+    const next = e.shiftKey || (inLoupe && cursor.autoAdvance);
+    const flag = flagForKey(e.key, inLoupe ? "loupe" : "grid");
     if (flag) {
-      const photos = targets();
+      const photos = cursor.targets();
       decide(() => culling.flag(photos, flag), next);
       return true;
     }
     if (/^[0-5]$/.test(e.key)) {
-      const photos = targets();
+      const photos = cursor.targets();
       decide(() => culling.rate(photos, Number(e.key)), next);
       return true;
     }
     return false;
-  }
-
-  /** Moves through the grid; returns whether the key was used. */
-  function navigate(e: KeyboardEvent): boolean {
-    const total = store.total;
-    if (total === 0) return false;
-    const from = selection.focus ?? -1;
-    const direction = ARROWS[e.key];
-    let to: number | null = null;
-    if (direction)
-      to =
-        from < 0
-          ? 0
-          : layout
-            ? neighbour(layout.rows, from, direction, total)
-            : from;
-    else if (e.key === "Home") to = 0;
-    else if (e.key === "End") to = total - 1;
-    else if (e.key === "Escape") {
-      selection.clear();
-      return true;
-    }
-    if (to === null) return false;
-    void store.ensureLoaded(to);
-    selection.moveTo(to, total, e.shiftKey);
-    return true;
-  }
-
-  let seriesError = $state<string | null>(null);
-  /** What the last `a` did; cleared by the next series action. */
-  let seriesNote = $state<string | null>(null);
-  /** The most photo ids one `query_photos` call takes. */
-  const QUERY_IDS = 1000;
-  let exporting = $state(false);
-
-  /** `s` / `j`: splits the series before the target photo, or joins it to
-   * the photo taken before it; again removes the correction. */
-  async function correctSeries(
-    edit: api.SeriesEditView,
-    level: api.SeriesLevelView = "group",
-  ) {
-    const [index] = targets();
-    const photo = index === undefined ? undefined : store.photos[index];
-    if (!photo) return;
-    seriesError = null;
-    seriesNote = null;
-    // Poses exist for people and animals only.
-    if (level === "pose" && (photo.series_id === null || photo.pose === null)) {
-      seriesError = t("library.posesOnly");
-      return;
-    }
-    try {
-      const current = await api.photoSeries(photo.id);
-      const set = level === "pose" ? current.pose_edit : current.edit;
-      await api.editSeries(photo.id, set === edit ? null : edit, level);
-      await store.refresh();
-      // A correction reorders the timeline: keep the focus on the photo.
-      const at = store.photos.findIndex((p) => p?.id === photo.id);
-      if (at >= 0 && at !== index && selection.focus === index)
-        selection.moveTo(at, store.total);
-    } catch (e) {
-      seriesError = api.ApiError.from(e).message;
-    }
-  }
-
-  /** The open comparison. */
-  let compare = $state<{
-    ids: number[];
-    activeId?: number;
-    scores?: Record<number, number | null>;
-  } | null>(null);
-
-  /** `c`: compares the selected photos, or else the series of the target
-   * photo (best first). */
-  async function openCompare() {
-    seriesError = null;
-    seriesNote = null;
-    const focusId =
-      (loupe !== null ? store.photos[loupe]?.id : undefined) ??
-      (selection.focus !== null
-        ? store.photos[selection.focus]?.id
-        : undefined);
-    if (loupe === null && selection.size >= 2) {
-      const ids = [...selection.selected]
-        .sort((a, b) => a - b)
-        .map((i) => store.photos[i]?.id)
-        .filter((id): id is number => id !== undefined);
-      compare = { ids, activeId: focusId };
-      return;
-    }
-    const [index] = targets();
-    const photo = index === undefined ? undefined : store.photos[index];
-    if (!photo || photo.series_id === null) {
-      seriesError = t("library.compareNeeds");
-      return;
-    }
-    try {
-      const series = await api.photoSeries(photo.id);
-      if (series.ranking.length < 2) return;
-      compare = {
-        ids: series.ranking.map((r) => r.photo_id),
-        activeId: photo.id,
-        scores: Object.fromEntries(
-          series.ranking.map((r) => [r.photo_id, r.score]),
-        ),
-      };
-      loupe = null;
-    } catch (e) {
-      seriesError = api.ApiError.from(e).message;
-    }
-  }
-
-  /** Series keys; Shift moves the boundary of the pose, not the series. */
-  const SERIES_KEYS: Record<string, (shift: boolean) => Promise<void>> = {
-    a: acceptSuggestedRejects,
-    b: chooseBest,
-    c: openCompare,
-    s: (shift) => correctSeries("split", shift ? "pose" : "group"),
-    j: (shift) => correctSeries("join", shift ? "pose" : "group"),
-  };
-
-  function closeCompare(activeId: number | undefined) {
-    compare = null;
-    const index = store.photos.findIndex((p) => p.id === activeId);
-    if (index >= 0) selection.click(index);
-  }
-
-  /** `a`: rejects the open suggested rejects of the target photo's
-   * series, as one undoable step. */
-  async function acceptSuggestedRejects() {
-    const [index] = targets();
-    const photo = index === undefined ? undefined : store.photos[index];
-    if (!photo || photo.series_id === null) return;
-    seriesError = null;
-    seriesNote = null;
-    try {
-      const series = await api.photoSeries(photo.id);
-      const rejects = [];
-      for (const ids of chunks(series.photo_ids, QUERY_IDS)) {
-        const page = await api.queryPhotos({
-          photo_ids: ids,
-          limit: ids.length,
-        });
-        rejects.push(...openSuggestedRejects(page.photos));
-      }
-      if (rejects.length > 0) await culling.flagPhotos(rejects, "reject");
-      seriesNote = rejectedNote(rejects.length);
-    } catch (e) {
-      seriesError = api.ApiError.from(e).message;
-    }
-  }
-
-  /** `b`: makes the target photo the best of its series, or withdraws
-   * the choice when it already is. */
-  async function chooseBest() {
-    const [index] = targets();
-    const photo = index === undefined ? undefined : store.photos[index];
-    if (!photo || photo.series_id === null) return;
-    seriesError = null;
-    seriesNote = null;
-    try {
-      const series = await api.chooseBest(photo.id, !photo.best_in_series);
-      // Recomputed synchronously: show it without waiting for the event.
-      if (series.series_id !== null) await store.refresh();
-    } catch (e) {
-      seriesError = api.ApiError.from(e).message;
-      return;
-    }
-  }
-
-  function open(index: number) {
-    selection.click(index);
-    loupe = index;
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -470,25 +187,28 @@
       return;
     // The library is hidden while the Import tab is shown; the compare
     // view handles its own keys.
-    if (!section?.offsetParent || compare || exporting || finishing || clearing)
+    if (
+      !section?.offsetParent ||
+      series.compare ||
+      exporting ||
+      finishing ||
+      clearing
+    )
       return;
-    if (e.key === "/" && loupe === null) {
+    const inLoupe = cursor.loupe !== null;
+    if (e.key === "/" && !inLoupe) {
       e.preventDefault();
       searchInput?.focus();
       return;
     }
-    let used = cull(e);
-    const seriesAction = SERIES_KEYS[e.key.toLowerCase()];
-    if (!used && !e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
-      void seriesAction(e.shiftKey);
-      used = true;
-    }
-    if (!used && loupe === null) {
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    let used = cull(e) || (plain && series.key(e.key, e.shiftKey));
+    if (!used && !inLoupe) {
       if (e.key === "Enter" && selection.focus !== null) {
-        open(selection.focus);
+        cursor.open(selection.focus);
         used = true;
       } else {
-        used = navigate(e);
+        used = cursor.navigate(e.key, e.shiftKey, layout);
       }
     }
     if (used) e.preventDefault();
@@ -535,266 +255,30 @@
   {#if store.error}
     <p class="error-text" role="alert">{store.error}</p>
   {:else if store.facets && store.total === 0 && !filters.active}
-    <div class="empty card" data-testid="library-empty">
-      {#if importing}
-        <h2>{t("library.importing")}</h2>
-        <p class="muted">{t("library.importingHint")}</p>
-        <button onclick={() => onimport?.()}>{t("library.showActivity")}</button
-        >
-      {:else if !hasLibrary}
-        <h2>{t("library.needsLibrary")}</h2>
-        <p class="muted">
-          {t("library.needsLibraryHint")}
-        </p>
-        <button class="primary" onclick={() => onsetup?.()}
-          >{t("activity.setUp")}</button
-        >
-      {:else if inFolder}
-        <h2>{t("library.emptyFolder")}</h2>
-        <p class="muted">
-          {t("library.emptyFolderHint")}
-        </p>
-      {:else}
-        <h2>{t("library.empty")}</h2>
-        <p class="muted">
-          {t("library.emptyHint")}
-        </p>
-        <button class="primary" onclick={() => onimport?.()}
-          >{t("library.addImport")}</button
-        >
-      {/if}
-    </div>
+    <LibraryEmpty {importing} {hasLibrary} {inFolder} {onimport} {onsetup} />
   {:else if store.facets}
     {#if inFolder}<DarktableNote />{/if}
-    <div class="bar">
-      <button
-        class="small"
-        aria-pressed={showFilters}
-        onclick={() => (showFilters = !showFilters)}
-        data-testid="toggle-filters"
-        ><Icon name="funnel" /> {t("library.filters")}</button
-      >
-      <form
-        class="search"
-        role="search"
-        onsubmit={(e) => {
-          e.preventDefault();
-          filters.search = searchText.trim();
-        }}
-      >
-        <Icon name="magnifying-glass" /><input
-          type="search"
-          bind:value={searchText}
-          bind:this={searchInput}
-          placeholder={t("library.searchPlaceholder")}
-          aria-label={t("library.searchLabel")}
-          data-testid="search"
-          oninput={() => {
-            // Clearing the box (also with its ✕) ends the search.
-            if (!searchText) filters.search = "";
-          }}
-          onkeydown={(e) => {
-            if (e.key === "Escape") {
-              searchText = "";
-              filters.search = "";
-              searchInput?.blur();
-            }
-          }}
-        />
-      </form>
-      <span data-testid="library-count"
-        >{searching
-          ? "Searching…"
-          : `${store.total} ${store.total === 1 ? "photo" : "photos"}`}</span
-      >
-      {#if !searching && seriesProgress(store.facets)}
-        <span class="muted" data-testid="series-progress"
-          >{seriesProgress(store.facets)}</span
-        >
-      {/if}
-      {#if searchError}
-        <span class="error-text" role="alert" data-testid="search-error"
-          >{searchError}</span
-        >
-      {/if}
-      {#each filters.chips as chip (chip.label)}
-        <span class="chip"
-          >{chip.label}
-          <button
-            aria-label={t("library.removeFilter", { filter: chip.label })}
-            onclick={chip.clear}><Icon name="x-mark" /></button
-          ></span
-        >
-      {/each}
-      {#if filters.active}
-        <button
-          class="link"
-          onclick={() => filters.clear()}
-          data-testid="clear-filters">{t("library.clearAll")}</button
-        >
-      {/if}
-      {#if selection.size > 0}
-        <span class="muted" data-testid="selection-count"
-          >{t("library.selected", { count: selection.size })}</span
-        >
-      {/if}
-      <div class="group" role="group" aria-label={t("library.view")}>
-        <select
-          class="small"
-          bind:value={filters.sort}
-          aria-label={t("library.sort")}
-          data-testid="sort"
-        >
-          <option value="captured_desc">{t("library.sort.newest")}</option>
-          <option value="captured_asc">{t("library.sort.oldest")}</option>
-          <option value="imported_desc">{t("library.sort.imported")}</option>
-          <option value="quality_desc">{t("library.sort.quality")}</option>
-        </select>
-        <button
-          class="small"
-          aria-pressed={filters.stacked}
-          onclick={() => {
-            filters.stacked = !filters.stacked;
-            filters.expanded.clear();
-          }}
-          title={t("library.stackTitle")}
-          data-testid="toggle-stack"
-          ><Icon name="rectangle-stack" /> {t("library.stack")}</button
-        >
-      </div>
-      <div class="group" role="group" aria-label={t("library.actions")}>
-        <button
-          class="small"
-          onclick={() => openCompare()}
-          disabled={selection.focus === null && selection.size === 0}
-          title={t("library.compareTitle")}
-          data-testid="open-compare"
-          ><Icon name="squares-2x2" /> {t("library.compare")}</button
-        >
-        <button
-          class="small"
-          class:primary={inFolder}
-          onclick={() => (exporting = true)}
-          title={inFolder
-            ? "Copy the keepers to another folder, verified, with their sidecars"
-            : "Copy picks, the photos in view or the selection to a folder"}
-          data-testid="open-export"
-          ><Icon name={inFolder ? "document-duplicate" : "arrow-up-tray"} />
-          {inFolder ? "Copy keepers…" : "Export…"}</button
-        >
-        <Reanalyze
-          reanalyze={api.reanalyzePhotos}
-          photoIds={selectedIds}
-          small
-          label={t("library.reanalyze")}
-          disabled={selectedIds.length === 0}
-          title={t("library.reanalyzeTitle")}
-        />
-        {#if inFolder}
-          <button
-            class="small"
-            onclick={() => (finishing = true)}
-            title={t("library.finishTitle")}
-            data-testid="open-finish"
-            ><Icon name="check-circle" /> {t("library.finish")}</button
-          >
-        {/if}
-        {#if inFolder && canClear && folder}
-          <button
-            class="small danger"
-            onclick={() => (clearing = true)}
-            title={t("library.clearTitle")}
-            data-testid="open-clear"
-            ><Icon name="trash" /> {t("library.clear")}</button
-          >
-        {/if}
-        <RejectsMove
-          rejected={store.facets.flags.find((f) => f.flag === "reject")
-            ?.count ?? 0}
-          onmoved={() => void store.refresh()}
-        />
-        {#if !inFolder}
-          <RejectsDelete
-            rejected={store.facets.flags.find((f) => f.flag === "reject")
-              ?.count ?? 0}
-            ondeleted={() => void store.refresh()}
-          />
-        {/if}
-      </div>
-      <!-- Status and history stay together at the right, even when the bar wraps. -->
-      <div class="trailing">
-        {#if sidecars.label}
-          {@const folder = sidecars.status?.folder}
-          {#if api.canReveal() && folder}
-            <button
-              class="link sidecars {sidecars.label.tone}"
-              onclick={() => void api.revealInFolder(folder)}
-              title={`${sidecars.label.title}. Click to open the folder.`}
-              data-testid="sidecar-status">{sidecars.label.text}</button
-            >
-          {:else}
-            <span
-              class="sidecars {sidecars.label.tone}"
-              title={sidecars.label.title}
-              data-testid="sidecar-status">{sidecars.label.text}</span
-            >
-          {/if}
-        {/if}
-        {#if analysis.status?.ai_unavailable}
-          <!-- #154: the AI runtime cannot run on this processor. -->
-          <button
-            class="link warn"
-            onclick={() => onsettings?.()}
-            title={analysis.status.ai_unavailable}
-            data-testid="analysis-ai-unavailable"
-            ><Icon name="exclamation-triangle" />
-            {t("library.aiUnavailable")}</button
-          >
-        {:else if analysis.status && analysis.status.waiting_for_models.length > 0}
-          <button
-            class="link warn"
-            onclick={() => onsettings?.()}
-            title={waitingNote(analysis.status.waiting_for_models)}
-            data-testid="analysis-needs-models"
-            ><Icon name="exclamation-triangle" />
-            {t("library.needsModels")}</button
-          >
-        {/if}
-        {#if seriesError}
-          <span class="error-text" role="alert">{seriesError}</span>
-        {/if}
-        {#if seriesNote}
-          <span class="note" role="status" data-testid="series-note"
-            >{seriesNote}</span
-          >
-        {/if}
-        {#if culling.error}
-          <span class="error-text" role="alert">{culling.error}</span>
-        {/if}
-        <div
-          class="group history"
-          role="group"
-          aria-label={t("library.history")}
-        >
-          <button
-            class="small"
-            onclick={() => culling.undo()}
-            disabled={!culling.canUndo}
-            title={t("library.undoTitle")}
-            aria-label={t("library.undo")}
-            ><Icon name="arrow-uturn-left" /></button
-          >
-          <button
-            class="small"
-            onclick={() => culling.redo()}
-            disabled={!culling.canRedo}
-            title={t("library.redoTitle")}
-            aria-label={t("library.redo")}
-            ><Icon name="arrow-uturn-right" /></button
-          >
-        </div>
-      </div>
-    </div>
+    <LibraryBar
+      {store}
+      facets={store.facets}
+      {filters}
+      {search}
+      {selection}
+      {culling}
+      {series}
+      {sidecars}
+      {analysis}
+      {selectedIds}
+      {inFolder}
+      {folder}
+      {canClear}
+      bind:showFilters
+      bind:searchInput
+      onexport={() => (exporting = true)}
+      onfinish={() => (finishing = true)}
+      onclear={() => (clearing = true)}
+      {onsettings}
+    />
     <div class="body">
       {#if showFilters}
         <aside class="filters">
@@ -824,7 +308,7 @@
           <Timeline
             {store}
             {selection}
-            onopen={open}
+            onopen={(i) => cursor.open(i)}
             onlayout={(l) => (layout = l)}
             onvisible={(ids) => analysis.visible(ids)}
             stacked={filters.stacked}
@@ -835,7 +319,7 @@
         {/if}
       </div>
     </div>
-    {#if tour && store.total > 0 && loupe === null && !compare && !exporting}
+    {#if tour && store.total > 0 && cursor.loupe === null && !series.compare && !exporting}
       <Tour steps={CULLING_TOUR} onend={() => ontourend?.()} />
     {/if}
     {#if clearing && folder}
@@ -869,34 +353,34 @@
         onclose={() => (exporting = false)}
       />
     {/if}
-    {#if compare}
+    {#if series.compare}
       <Compare
-        ids={compare.ids}
-        activeId={compare.activeId}
-        scores={compare.scores}
+        ids={series.compare.ids}
+        activeId={series.compare.activeId}
+        scores={series.compare.scores}
         {culling}
-        onclose={closeCompare}
+        onclose={(id) => series.closeCompare(id)}
       />
     {/if}
-    {#if loupe !== null}
+    {#if cursor.loupe !== null}
       <Loupe
         {store}
         libraryFolder={sidecars.status?.folder ?? null}
-        index={loupe}
+        index={cursor.loupe}
         onnavigate={(i) => {
-          loupe = i;
+          cursor.loupe = i;
           selection.click(i);
         }}
-        onclose={() => (loupe = null)}
+        onclose={() => (cursor.loupe = null)}
         onflag={(flag) => {
-          const photos = targets();
-          decide(() => culling.flag(photos, flag), autoAdvance);
+          const photos = cursor.targets();
+          decide(() => culling.flag(photos, flag), cursor.autoAdvance);
         }}
         onrate={(rating) => {
-          const photos = targets();
-          decide(() => culling.rate(photos, rating), autoAdvance);
+          const photos = cursor.targets();
+          decide(() => culling.rate(photos, rating), cursor.autoAdvance);
         }}
-        bind:autoAdvance
+        bind:autoAdvance={cursor.autoAdvance}
       />
     {/if}
   {/if}
@@ -908,84 +392,6 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-  }
-
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-    padding-bottom: 0.6rem;
-    font-size: 0.9rem;
-  }
-
-  .group {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  /* Undo and Redo read as one control. */
-  .history {
-    gap: 0;
-  }
-
-  .history > :first-child {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-
-  .history > :last-child {
-    margin-left: -1px;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-  }
-
-  .trailing {
-    margin-left: auto;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-  }
-
-  /* The magnifier sits inside the box, on the left. */
-  .search {
-    position: relative;
-    display: flex;
-    align-items: center;
-    color: var(--muted);
-    --icon-size: 1rem;
-  }
-
-  .search :global(.icon) {
-    position: absolute;
-    left: 0.55rem;
-    pointer-events: none;
-  }
-
-  .search input {
-    width: 14rem;
-    height: 2rem;
-    padding: 0.25rem 0.6rem 0.25rem 1.9rem;
-    font-size: 0.88rem;
-  }
-
-  .small {
-    height: 2rem;
-    padding: 0.2rem 0.7rem;
-    font-size: 0.85rem;
-  }
-
-  /* Clear folder deletes originals (after asking). */
-  .danger {
-    color: var(--danger);
-  }
-
-  .danger:hover:not(:disabled) {
-    border-color: var(--danger);
-    background: color-mix(in srgb, var(--danger) 10%, var(--surface));
   }
 
   .body {
@@ -1008,91 +414,11 @@
     min-height: 0;
   }
 
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.1rem 0.2rem 0.1rem 0.6rem;
-    border-radius: 999px;
-    background: var(--surface-2);
-    font-size: 0.82rem;
-  }
-
-  .chip button,
-  .link {
-    border: none;
-    background: none;
-    padding: 0.1rem 0.35rem;
-    color: var(--muted);
-    font-size: 0.82rem;
-  }
-
-  .chip button {
-    display: inline-flex;
-    padding: 0.2rem;
-    border-radius: 999px;
-    --icon-size: 0.9rem;
-  }
-
-  .chip button:hover,
-  .link:hover {
-    background: none;
-    color: var(--fg);
-  }
-
-  .link {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .history .small {
-    padding: 0.2rem 0.55rem;
-  }
-
-  .link.warn {
-    color: var(--warn);
-  }
-
   .no-match {
     margin-top: 3rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.6rem;
-  }
-
-  .sidecars {
-    font-size: 0.85rem;
-    white-space: nowrap;
-  }
-
-  .sidecars.ok {
-    color: var(--accent);
-  }
-
-  .sidecars.busy {
-    color: var(--muted);
-  }
-
-  .sidecars.error {
-    color: var(--danger);
-    font-weight: 600;
-  }
-
-  .empty {
-    max-width: 28rem;
-    margin: 3rem auto;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    gap: 0.8rem;
-    align-items: center;
-  }
-
-  .empty p {
-    margin: 0;
-  }
-  .note {
-    color: var(--muted);
   }
 </style>

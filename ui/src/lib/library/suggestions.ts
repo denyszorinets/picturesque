@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import type { PhotoSummary } from "../api";
+import type { PhotoPage, PhotoQuery, PhotoSummary } from "../api";
 
 /** The photos whose suggested reject is still open: suggested and not
  * yet picked or rejected. */
@@ -23,4 +23,24 @@ export function chunks<T>(ids: T[], size: number): T[][] {
 export function rejectedNote(count: number): string {
   if (count === 0) return t("suggest.none");
   return t("suggest.rejected", { count });
+}
+
+/** Every photo matching `query`, page by page (auto-picks to accept). */
+export async function allPhotos(
+  api: { queryPhotos(query: PhotoQuery): Promise<PhotoPage> },
+  query: PhotoQuery,
+  pageSize = 1000,
+): Promise<PhotoSummary[]> {
+  const photos: PhotoSummary[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: PhotoPage = await api.queryPhotos({
+      ...query,
+      limit: pageSize,
+      cursor: cursor ?? undefined,
+    });
+    photos.push(...page.photos);
+    cursor = page.next_cursor;
+  } while (cursor !== null);
+  return photos;
 }
