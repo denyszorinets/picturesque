@@ -107,7 +107,7 @@ describe("CriticFields background critique", () => {
   it("shows progress with the time left", () => {
     setup();
     expect(screen.getByTestId("critic-progress")).toHaveTextContent(
-      "120 of 1000 photos critiqued. about 4 h left.",
+      "120 of 1,000 photos critiqued. about 4 h left.",
     );
   });
 

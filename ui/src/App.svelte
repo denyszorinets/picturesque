@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { i18n, t } from "./lib/i18n";
   import * as api from "./lib/api";
   import type { AppInfo, Settings } from "./lib/api";
-  import { i18n } from "./lib/i18n";
+
   import ActivityView from "./lib/activity/ActivityView.svelte";
   import ActivityRing from "./lib/activity/ActivityRing.svelte";
   import { Pipeline } from "./lib/activity/pipeline.svelte";
@@ -22,12 +23,12 @@
   import { tourWanted } from "./lib/tour/policy";
 
   type Tab = "library" | "activity" | "statistics" | "insights" | "settings";
-  const TABS: { id: Tab; label: string; icon: IconName }[] = [
-    { id: "library", label: "Library", icon: "photo" },
-    { id: "activity", label: "Activity", icon: "arrow-path" },
-    { id: "statistics", label: "Statistics", icon: "chart-bar" },
-    { id: "insights", label: "Insights", icon: "light-bulb" },
-    { id: "settings", label: "Settings", icon: "cog-6-tooth" },
+  const TABS: { id: Tab; label: `app.tab.${Tab}`; icon: IconName }[] = [
+    { id: "library", label: "app.tab.library", icon: "photo" },
+    { id: "activity", label: "app.tab.activity", icon: "arrow-path" },
+    { id: "statistics", label: "app.tab.statistics", icon: "chart-bar" },
+    { id: "insights", label: "app.tab.insights", icon: "light-bulb" },
+    { id: "settings", label: "app.tab.settings", icon: "cog-6-tooth" },
   ];
 
   let info = $state<AppInfo | null>(null);
@@ -168,20 +169,20 @@
 
 <div class="app">
   <header>
-    <h1>Picturesque</h1>
+    <h1>{t("app.name")}</h1>
     {#if info && settings}
       <FolderSwitcher {settings} onswitch={switched} bind:open={switcherOpen} />
     {/if}
     {#if info}
-      <nav aria-label="Main">
-        {#each TABS as t (t.id)}
+      <nav aria-label={t("app.nav")}>
+        {#each TABS as item (item.id)}
           <button
-            class:active={tab === t.id}
-            aria-current={tab === t.id ? "page" : undefined}
-            onclick={() => (tab = t.id)}
+            class:active={tab === item.id}
+            aria-current={tab === item.id ? "page" : undefined}
+            onclick={() => (tab = item.id)}
           >
-            <Icon name={t.icon} />
-            {t.label}
+            <Icon name={item.icon} />
+            {t(item.label)}
           </button>
         {/each}
       </nav>
@@ -195,9 +196,9 @@
         <button
           class="help"
           onclick={() => (help = true)}
-          title="Keyboard shortcuts and guides (?)"
+          title={t("app.helpTitle")}
           data-testid="open-help"
-          ><Icon name="question-mark-circle" /> Help</button
+          ><Icon name="question-mark-circle" /> {t("app.help")}</button
         >
         <p
           class="version"
@@ -208,7 +209,7 @@
         </p>
       </div>
     {:else if error}
-      <p class="error" role="alert">Backend unavailable: {error}</p>
+      <p class="error" role="alert">{t("app.backendUnavailable", { error })}</p>
     {/if}
   </header>
 

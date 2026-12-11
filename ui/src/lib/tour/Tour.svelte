@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import type { TourStep } from "./steps";
 
   interface Props {
@@ -103,23 +104,28 @@
   <div
     class="card tour"
     role="dialog"
-    aria-label={step.title}
+    aria-label={t(step.title)}
     data-testid="tour"
     style={position}
     style:width={`${CARD_WIDTH}px`}
     bind:offsetHeight={cardHeight}
   >
-    <p class="count muted">{index + 1} of {steps.length}</p>
-    <h3>{step.title}</h3>
-    <p>{step.text}</p>
+    <p class="count muted">
+      {t("tour.count", {
+        step: String(index + 1),
+        total: String(steps.length),
+      })}
+    </p>
+    <h3>{t(step.title)}</h3>
+    <p>{t(step.text)}</p>
     <footer>
-      <button class="link" onclick={onend}>Skip tour</button>
+      <button class="link" onclick={onend}>{t("tour.skip")}</button>
       <span class="spacer"></span>
       {#if index > 0}
-        <button onclick={back}>Back</button>
+        <button onclick={back}>{t("tour.back")}</button>
       {/if}
       <button class="primary" onclick={next} data-testid="tour-next"
-        >{last ? "Done" : "Next"}</button
+        >{last ? t("common.done") : t("tour.next")}</button
       >
     </footer>
   </div>

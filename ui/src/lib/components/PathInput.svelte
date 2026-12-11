@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import { canPickFolders, pickFolders } from "../api";
 
   interface Props {
@@ -51,7 +52,7 @@
     data-testid={testid}
   />
   {#if canPickFolders()}
-    <button type="button" onclick={browse}>Browse…</button>
+    <button type="button" onclick={browse}>{t("path.browse")}</button>
   {/if}
 </div>
 
