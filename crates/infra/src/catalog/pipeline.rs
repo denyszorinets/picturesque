@@ -294,17 +294,18 @@ impl PipelineStore for SqliteCatalog {
             );
         }
         values.push(rusqlite::types::Value::Integer(limit as i64));
-        let conn = self.conn();
-        let mut stmt = conn
-            .prepare(&format!(
-                "SELECT {JOB_COLUMNS} FROM import_job WHERE {} ORDER BY id DESC LIMIT ?",
-                clauses.join(" AND ")
-            ))
-            .map_err(storage)?;
-        stmt.query_map(params_from_iter(values.iter()), job)
-            .map_err(storage)?
-            .collect::<Result<_, _>>()
-            .map_err(storage)
+        self.read(|conn| {
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT {JOB_COLUMNS} FROM import_job WHERE {} ORDER BY id DESC LIMIT ?",
+                    clauses.join(" AND ")
+                ))
+                .map_err(storage)?;
+            stmt.query_map(params_from_iter(values.iter()), job)
+                .map_err(storage)?
+                .collect::<Result<_, _>>()
+                .map_err(storage)
+        })
     }
 
     fn cleanup_candidates(
@@ -350,19 +351,20 @@ impl PipelineStore for SqliteCatalog {
     }
 
     fn job_counts(&self) -> Result<Vec<(JobStage, usize)>, CatalogError> {
-        let conn = self.conn();
-        let mut stmt = conn
-            .prepare("SELECT stage, count(*) FROM import_job GROUP BY stage")
-            .map_err(storage)?;
-        let rows = stmt
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
-            .map_err(storage)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(storage)?;
-        Ok(rows
-            .into_iter()
-            .filter_map(|(s, n)| Some((JobStage::from_name(&s)?, n as usize)))
-            .collect())
+        self.read(|conn| {
+            let mut stmt = conn
+                .prepare("SELECT stage, count(*) FROM import_job GROUP BY stage")
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+                .map_err(storage)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(storage)?;
+            Ok(rows
+                .into_iter()
+                .filter_map(|(s, n)| Some((JobStage::from_name(&s)?, n as usize)))
+                .collect())
+        })
     }
 
     fn append_log(
@@ -392,32 +394,33 @@ impl PipelineStore for SqliteCatalog {
             .filter(|l| rank(*l) >= rank(min_level))
             .map(LogLevel::as_str)
             .collect();
-        let conn = self.conn();
-        let mut stmt = conn
-            .prepare(&format!(
-                "SELECT id, at, level, job_id, photo_id, message FROM pipeline_log
-                 WHERE id < ?1 AND level IN ({}) ORDER BY id DESC LIMIT ?2",
-                levels
-                    .iter()
-                    .map(|l| format!("'{l}'"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ))
-            .map_err(storage)?;
-        stmt.query_map(params![before_id.unwrap_or(i64::MAX), limit as i64], |r| {
-            let level: String = r.get(2)?;
-            Ok(LogEntry {
-                id: r.get(0)?,
-                at: r.get(1)?,
-                level: LogLevel::from_name(&level).unwrap_or(LogLevel::Info),
-                job_id: r.get(3)?,
-                photo_id: r.get(4)?,
-                message: r.get(5)?,
+        self.read(|conn| {
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT id, at, level, job_id, photo_id, message FROM pipeline_log
+                     WHERE id < ?1 AND level IN ({}) ORDER BY id DESC LIMIT ?2",
+                    levels
+                        .iter()
+                        .map(|l| format!("'{l}'"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))
+                .map_err(storage)?;
+            stmt.query_map(params![before_id.unwrap_or(i64::MAX), limit as i64], |r| {
+                let level: String = r.get(2)?;
+                Ok(LogEntry {
+                    id: r.get(0)?,
+                    at: r.get(1)?,
+                    level: LogLevel::from_name(&level).unwrap_or(LogLevel::Info),
+                    job_id: r.get(3)?,
+                    photo_id: r.get(4)?,
+                    message: r.get(5)?,
+                })
             })
+            .map_err(storage)?
+            .collect::<Result<_, _>>()
+            .map_err(storage)
         })
-        .map_err(storage)?
-        .collect::<Result<_, _>>()
-        .map_err(storage)
     }
 
     fn prune_log(&self, keep: usize) -> Result<(), CatalogError> {

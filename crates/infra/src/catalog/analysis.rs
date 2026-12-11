@@ -144,26 +144,27 @@ impl SqliteCatalog {
         &self,
         id: PhotoId,
     ) -> Result<Vec<(String, u32, serde_json::Value)>, CatalogError> {
-        let conn = self.conn();
-        let mut stmt = conn
-            .prepare(
-                "SELECT analyzer, version, result FROM analysis WHERE photo_id = ?1 ORDER BY analyzer",
-            )
-            .map_err(storage)?;
-        let rows = stmt
-            .query_map(params![id.0], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, u32>(1)?,
-                    row.get::<_, String>(2)?,
-                ))
+        self.read(|conn| {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT analyzer, version, result FROM analysis WHERE photo_id = ?1 ORDER BY analyzer",
+                )
+                .map_err(storage)?;
+            let rows = stmt
+                .query_map(params![id.0], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, u32>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                })
+                .map_err(storage)?;
+            rows.map(|r| {
+                let (name, version, json) = r.map_err(storage)?;
+                let value = serde_json::from_str(&json).map_err(storage)?;
+                Ok((name, version, value))
             })
-            .map_err(storage)?;
-        rows.map(|r| {
-            let (name, version, json) = r.map_err(storage)?;
-            let value = serde_json::from_str(&json).map_err(storage)?;
-            Ok((name, version, value))
+            .collect()
         })
-        .collect()
     }
 }
