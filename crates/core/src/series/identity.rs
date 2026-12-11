@@ -35,15 +35,27 @@ pub fn cluster_people(members: &[&SeriesFacts<'_>], min_similarity: f32) -> Vec<
         }
         i
     }
+    // Unit-length signatures, so similarity is one dot product; `None`
+    // without a usable signature.
+    let units: Vec<Option<Vec<f32>>> = members
+        .iter()
+        .map(|m| {
+            let face = m.face?;
+            let norm = face.iter().map(|x| x * x).sum::<f32>().sqrt();
+            (norm > f32::EPSILON).then(|| face.iter().map(|x| x / norm).collect())
+        })
+        .collect();
     for i in 0..members.len() {
-        let Some(a) = members[i].face else { continue };
-        for (j, earlier) in members.iter().enumerate().take(i) {
-            let alike = earlier
-                .face
-                .and_then(|b| face_similarity(a, b))
-                .is_some_and(|s| s >= min_similarity);
-            if alike {
-                let (ri, rj) = (find(&mut root, i), find(&mut root, j));
+        let Some(a) = &units[i] else { continue };
+        for (j, b) in units.iter().enumerate().take(i) {
+            let Some(b) = b else { continue };
+            let (ri, rj) = (find(&mut root, i), find(&mut root, j));
+            // Already one person (through other photos): nothing to learn.
+            if ri == rj || a.len() != b.len() {
+                continue;
+            }
+            let similarity: f32 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+            if similarity >= min_similarity {
                 // The earlier photo's root wins, so numbering follows time.
                 root[ri.max(rj)] = ri.min(rj);
             }
