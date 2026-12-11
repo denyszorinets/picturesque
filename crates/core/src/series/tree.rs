@@ -483,3 +483,54 @@ mod tests {
         assert_eq!(tree[0].leaves[0].members.len(), 3);
     }
 }
+
+/// Performance budget (#314): a long time group of people, as at an event
+/// shot without a pause.
+#[cfg(test)]
+mod budget {
+    use super::test_support::facts_at;
+    use super::*;
+
+    #[test]
+    fn a_thousand_photo_group_of_people_builds_quickly() {
+        const PHOTOS: usize = 1_000;
+        // Twelve people with unrelated faces, each varying a little from
+        // photo to photo.
+        let signatures: Vec<Vec<f32>> = (0..PHOTOS)
+            .map(|i| {
+                let person = i % 12;
+                (0..128)
+                    .map(|k| {
+                        let own = if k / 10 == person { 1.0 } else { 0.0 };
+                        own + ((i * 7 + k * 13) % 17) as f32 * 0.002
+                    })
+                    .collect()
+            })
+            .collect();
+        let photos: Vec<SeriesFacts<'_>> = signatures
+            .iter()
+            .enumerate()
+            .map(|(i, face)| SeriesFacts {
+                subject: Subject::Person,
+                face: Some(face.as_slice()),
+                ..facts_at(i as i64 + 1, i as i64 * 2)
+            })
+            .collect();
+        // Best of three runs: shared CI machines pause processes at random.
+        let elapsed = (0..3)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                let groups = build_tree(&photos, &Edits::default(), HierarchySettings::default());
+                assert_eq!(groups.len(), 12);
+                start.elapsed()
+            })
+            .min()
+            .unwrap_or_default();
+        // People are clustered by comparing faces pairwise, so time grows
+        // with the square of the group. Unoptimized on a laptop this takes
+        // about 0.75 s (5,000 photos optimized: 0.66 s, 2.1 s before
+        // signatures were normalized once and known pairs skipped). The
+        // budget catches large regressions, not noise.
+        assert!(elapsed.as_secs_f32() < 4.0, "{elapsed:?}");
+    }
+}
