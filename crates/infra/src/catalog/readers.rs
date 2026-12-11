@@ -72,10 +72,10 @@ pub(super) fn in_snapshot<T>(
     f: impl FnOnce(&Connection) -> Result<T, CatalogError>,
 ) -> Result<T, CatalogError> {
     let tx = conn.unchecked_transaction().map_err(storage)?;
-    let result = f(&tx);
+    let result = f(&tx)?;
     // Nothing was written; ending the transaction only releases the snapshot.
-    drop(tx);
-    result
+    tx.rollback().map_err(storage)?;
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -125,6 +125,21 @@ mod tests {
         writer.execute_batch("COMMIT").unwrap();
         drop(writer);
         assert_eq!(messages(&catalog), ["pending", "committed"]);
+    }
+
+    #[test]
+    fn closing_the_catalog_removes_the_wal_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("catalog.sqlite");
+        let catalog = SqliteCatalog::open(&db).unwrap();
+        catalog
+            .append_log(LogLevel::Info, None, None, "written")
+            .unwrap();
+        assert_eq!(messages(&catalog), ["written"]);
+        drop(catalog);
+        assert!(!dir.path().join("catalog.sqlite-wal").exists());
+        assert!(!dir.path().join("catalog.sqlite-shm").exists());
+        assert_eq!(messages(&SqliteCatalog::open(&db).unwrap()), ["written"]);
     }
 
     #[test]

@@ -25,8 +25,10 @@ pub use migrations::LATEST_VERSION as SCHEMA_VERSION;
 /// queue behind background writes.
 #[derive(Debug)]
 pub struct SqliteCatalog {
-    conn: Mutex<Connection>,
+    // Declared before `conn` so the readers close first: the writer, as the
+    // last connection, then checkpoints and removes the WAL files.
     readers: Option<readers::Readers>,
+    conn: Mutex<Connection>,
 }
 
 impl SqliteCatalog {
@@ -57,8 +59,8 @@ impl SqliteCatalog {
             .map_err(storage)?;
         migrations::migrate(&mut conn).map_err(CatalogError::Storage)?;
         Ok(Self {
-            conn: Mutex::new(conn),
             readers: None,
+            conn: Mutex::new(conn),
         })
     }
 

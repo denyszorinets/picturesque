@@ -126,7 +126,9 @@ how many have run. Each migration runs in its own transaction.
   (timeline, facets, statistics, photo details, the activity log) use a
   few read-only connections instead. Each such read runs in one snapshot
   transaction, so it never waits for import, analysis or critique writes and
-  never sees a half-finished write.
+  never sees a half-finished write. The read connections open after
+  migration and close before the writer, which then removes the WAL files.
+  The in-memory catalog used in tests reads through the writer.
 
 .. list-table::
    :header-rows: 1
