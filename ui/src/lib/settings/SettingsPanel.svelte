@@ -15,7 +15,6 @@
     type CriticIntensity,
     type CriticPreset,
     type CriticStatus,
-    type Provider,
     type ProviderChoice,
     type Settings,
     type SettingsUpdate,
@@ -24,9 +23,10 @@
     type TemplatePreview,
   } from "../api";
   import { validPercent } from "./percent";
+  import AiFields from "./AiFields.svelte";
+  import SeriesFields from "./SeriesFields.svelte";
   import TasteFields from "./TasteFields.svelte";
   import CriticFields from "../ai/CriticFields.svelte";
-  import ModelList from "../ai/ModelList.svelte";
   import Reanalyze from "../analysis/Reanalyze.svelte";
   import PathInput from "../components/PathInput.svelte";
   import ForgetDeletedRejects from "./ForgetDeletedRejects.svelte";
@@ -95,12 +95,6 @@
     noise: 0.1,
     aesthetic: 0.4,
   });
-  const WEIGHT_LABELS = {
-    sharpness: "Sharpness",
-    exposure: "Exposure",
-    noise: "Low noise",
-    aesthetic: "Aesthetic",
-  } as const;
   /** Share of the personal taste score in the aesthetic score, in percent. */
   let tastePercent = $state<number | null>(50);
   let tasteShared = $state(true);
@@ -125,13 +119,6 @@
   let provider = $state<ProviderChoice>("auto");
   let detectPoses = $state(true);
   let ai = $state<AiStatus | null>(null);
-  const PROVIDER_LABELS: Record<Provider, string> = {
-    cpu: "CPU",
-    directml: "DirectML",
-    coreml: "Core ML",
-    webgpu: "WebGPU",
-  };
-  const providers = $derived<Provider[]>(ai?.available ?? ["cpu"]);
   let preview = $state<TemplatePreview | null>(null);
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
@@ -582,111 +569,16 @@
     <ForgetDeletedRejects />
   </div>
 
-  <fieldset class="field series">
-    <legend class="label">Series</legend>
-    <label class="inline">
-      Longest pause between shots of a series
-      <input
-        type="number"
-        min="1"
-        max="86400"
-        bind:value={maxGap}
-        data-testid="series-max-gap"
-      />
-      seconds
-    </label>
-    <label class="inline">
-      Similarity limit
-      <input
-        type="number"
-        min="0"
-        max="32"
-        bind:value={maxDistance}
-        data-testid="series-max-distance"
-      />
-      bits (lower is stricter)
-    </label>
-    <label class="inline">
-      Moving this far starts a new series
-      <input
-        type="number"
-        min="10"
-        max="100000"
-        bind:value={gpsJump}
-        data-testid="series-gps-jump"
-      />
-      metres
-    </label>
-    <label class="inline">
-      Same pose within
-      <input
-        type="number"
-        min="1"
-        max="90"
-        bind:value={poseDeg}
-        data-testid="series-pose-deg"
-      />
-      degrees of joint angle
-    </label>
-    <label class="inline">
-      Same view angle within
-      <input
-        type="number"
-        min="1"
-        max="90"
-        bind:value={viewDeg}
-        data-testid="series-view-deg"
-      />
-      degrees of head turn
-    </label>
-    <p class="hint muted">
-      Photos taken at one spot within this pause form a series, split by pose,
-      view angle and camera settings.
-    </p>
-    <span class="label">Best photo of a series</span>
-    <div class="weights">
-      {#each ["sharpness", "exposure", "noise", "aesthetic"] as const as key (key)}
-        <label class="inline">
-          {WEIGHT_LABELS[key]}
-          <input
-            type="number"
-            min="0"
-            step="0.1"
-            bind:value={weights[key]}
-            data-testid={`ranking-${key}`}
-          />
-        </label>
-      {/each}
-    </div>
-    <p class="hint muted">
-      How much each score counts when choosing the best photo; only the ratios
-      matter.
-    </p>
-    <span class="label">Auto-pick</span>
-    <label class="inline">
-      <input
-        type="checkbox"
-        bind:checked={autoPick}
-        data-testid="auto-pick-enabled"
-      />
-      Mark keepers with quality of at least
-      <input
-        type="number"
-        min="0"
-        max="100"
-        step="5"
-        bind:value={autoPickPercent}
-        disabled={!autoPick}
-        data-testid="auto-pick-quality"
-      />
-      %
-    </label>
-    <p class="hint muted">
-      The best photo of each series (or a photo in none) with nobody's eyes
-      closed is shown as <em>Auto-picked</em> until you pick or reject it. It is only
-      a suggestion: it is not written to sidecars or exported as a pick.
-    </p>
-  </fieldset>
+  <SeriesFields
+    bind:maxGap
+    bind:maxDistance
+    bind:gpsJump
+    bind:poseDeg
+    bind:viewDeg
+    bind:weights
+    bind:autoPick
+    bind:autoPickPercent
+  />
 
   <div class="field">
     <span class="label">Analysis</span>
@@ -702,51 +594,7 @@
     />
   </div>
 
-  <div class="field">
-    <label class="label" for="ai-provider">AI acceleration</label>
-    <select id="ai-provider" bind:value={provider} data-testid="ai-provider">
-      <option value="auto">Automatic</option>
-      {#each providers as p (p)}
-        <option value={p}
-          >{p === "cpu" ? "CPU only" : PROVIDER_LABELS[p]}</option
-        >
-      {/each}
-    </select>
-    {#if ai}
-      <p class="hint muted" data-testid="ai-status">
-        {#if ai.provider}
-          Models run on {PROVIDER_LABELS[ai.provider]}.
-        {:else}
-          Local AI is not working on this computer.
-        {/if}
-        {#if ai.problem}
-          <span class="problem" title={ai.problem}>{ai.problem}</span>
-        {/if}
-      </p>
-    {:else}
-      <p class="hint muted">Checking…</p>
-    {/if}
-  </div>
-
-  <div class="field">
-    <label class="inline">
-      <input type="checkbox" bind:checked={detectPoses} data-testid="ai-pose" />
-      Find people and poses
-    </label>
-    <p class="hint muted">
-      Splits a series by pose. Needs the pose model below; turn it off to skip
-      the extra analysis time.
-    </p>
-  </div>
-
-  <div class="field">
-    <span class="label">AI models</span>
-    <p class="hint muted">
-      Downloaded once when you ask, then used offline. Each model's license is
-      linked.
-    </p>
-    <ModelList />
-  </div>
+  <AiFields bind:provider bind:detectPoses {ai} />
 
   <div class="field">
     <TasteFields
@@ -850,12 +698,6 @@
     font-size: 0.85rem;
   }
 
-  .problem {
-    display: block;
-    margin-top: 0.2rem;
-    overflow-wrap: anywhere;
-  }
-
   .examples {
     list-style: none;
     margin: 0;
@@ -875,23 +717,11 @@
     overflow-wrap: anywhere;
   }
 
-  .series {
-    border: none;
-    margin: 0;
-    padding: 0;
-  }
-
   .inline {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     font-size: 0.9rem;
-  }
-
-  .weights {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 1rem;
   }
 
   .inline input {
