@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { PhotoFacets } from "../api";
 
 /**
@@ -9,8 +10,9 @@ export function seriesProgress(
 ): string | null {
   const { series, series_undecided: left } = facets;
   if (series === 0) return null;
-  // "series" is the same in the singular and the plural.
   if (left === 0)
-    return series === 1 ? "Series decided" : `All ${series} series decided`;
-  return `${left} of ${series} series left`;
+    return series === 1
+      ? t("progress.decidedOne")
+      : t("progress.decidedAll", { count: series });
+  return t("progress.left", { left, total: series });
 }

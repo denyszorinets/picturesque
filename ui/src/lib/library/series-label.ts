@@ -1,10 +1,11 @@
+import { t, type MessageKey } from "../i18n";
 import type { PhotoSummary, SubjectView } from "../api";
 
-const BRANCH: Record<SubjectView, string> = {
-  person: "People",
-  animal: "Animals",
-  other: "Scene",
-};
+const BRANCH = {
+  person: "series.person",
+  animal: "series.animal",
+  other: "series.other",
+} as const satisfies Record<SubjectView, MessageKey>;
 
 /** What a series photo's tile says about where it sits in its series. */
 export interface SeriesLabel {
@@ -26,13 +27,15 @@ export function seriesLabel(
   if (photo.series_id === null || photo.series_size < 2 || !photo.subject)
     return null;
   const head = [
-    BRANCH[photo.subject],
-    photo.pose === null ? null : `Pose ${photo.pose}`,
+    t(BRANCH[photo.subject]),
+    photo.pose === null ? null : t("series.pose", { pose: photo.pose }),
   ]
     .filter(Boolean)
     .join(" · ");
   const tag = [
-    photo.view !== null && photo.view > 1 ? `View ${photo.view}` : null,
+    photo.view !== null && photo.view > 1
+      ? t("series.view", { view: photo.view })
+      : null,
     photo.settings_tag || null,
   ]
     .filter(Boolean)

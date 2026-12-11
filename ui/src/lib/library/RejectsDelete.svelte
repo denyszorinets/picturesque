@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import type { RejectDeletePlan, RejectDeleteStatus } from "../api";
@@ -75,10 +76,6 @@
     }
   }
 
-  function plural(n: number, word: string): string {
-    return `${n} ${word}${n === 1 ? "" : "s"}`;
-  }
-
   function onkeydown(e: KeyboardEvent) {
     if (open && e.key === "Escape" && !running && !busy) {
       e.preventDefault();
@@ -94,9 +91,9 @@
   <button
     class="small danger-text"
     onclick={() => void ask()}
-    title="Delete rejected photos from the library and the disk, for good, to free space"
+    title={t("rejectsDelete.openTitle")}
     data-testid="rejects-delete-open"
-    ><Icon name="trash" /> Delete rejects…</button
+    ><Icon name="trash" /> {t("rejectsDelete.open")}</button
   >
 {/if}
 
@@ -106,80 +103,97 @@
       class="dialog card"
       role="dialog"
       aria-modal="true"
-      aria-label="Delete rejects"
+      aria-label={t("rejectsDelete.title")}
       data-testid="rejects-delete-dialog"
     >
-      <h2>Delete rejects</h2>
+      <h2>{t("rejectsDelete.title")}</h2>
       {#if finished && status}
         <p data-testid="rejects-delete-result">
-          {status.state === "cancelled" ? "Stopped. " : ""}Deleted
-          {plural(status.deleted, "photo")} ({plural(status.files, "file")},
-          {formatSize(status.bytes)} freed).
+          {t(
+            status.state === "cancelled"
+              ? "rejectsDelete.resultStopped"
+              : "rejectsDelete.result",
+            {
+              photos: t("count.photos", { count: status.deleted }),
+              files: t("count.files", { count: status.files }),
+              size: formatSize(status.bytes),
+            },
+          )}
           {#if status.gone > 0}
-            {plural(status.gone, "photo")} had no files left and
-            {status.gone === 1 ? "was" : "were"} removed from the library.
+            {t("rejectsDelete.gone", { count: status.gone })}
           {/if}
         </p>
         {#if status.kept.length > 0}
           <div class="error-text" data-testid="rejects-delete-kept">
-            <p>{plural(status.kept.length, "photo")} kept:</p>
+            <p>
+              {t("rejectsDelete.kept", {
+                photos: t("count.photos", { count: status.kept.length }),
+              })}
+            </p>
             <ul>
               {#each status.kept.slice(0, 5) as kept (kept.photo_id)}
                 <li>{kept.reason}</li>
               {/each}
               {#if status.kept.length > 5}
-                <li>and {status.kept.length - 5} more</li>
+                <li>
+                  {t("common.andMore", { count: status.kept.length - 5 })}
+                </li>
               {/if}
             </ul>
           </div>
         {/if}
         <div class="actions">
-          <button class="primary" onclick={close}>Done</button>
+          <button class="primary" onclick={close}>{t("common.done")}</button>
         </div>
       {:else if running && status}
         <p data-testid="rejects-delete-progress">
-          Checking and deleting… {status.done} of {status.total}
+          {t("originals.progress", { done: status.done, total: status.total })}
         </p>
         <progress max={Math.max(status.total, 1)} value={status.done}
         ></progress>
         <div class="actions">
           <button onclick={() => void stop()} data-testid="rejects-delete-stop"
-            >Stop</button
+            >{t("common.stop")}</button
           >
         </div>
       {:else if plan}
         {#if plan.photos === 0}
-          <p data-testid="rejects-delete-nothing">No rejected photos.</p>
+          <p data-testid="rejects-delete-nothing">
+            {t("rejectsDelete.nothing")}
+          </p>
         {:else}
           <p data-testid="rejects-delete-summary">
-            Deletes {plural(plan.photos, "rejected photo")} ({plural(
-              plan.files,
-              "file",
-            )}, {formatSize(plan.bytes)}) from your library and your disk:
+            {t("rejectsDelete.summary", {
+              photos: t("count.rejectedPhotos", { count: plan.photos }),
+              files: t("count.files", { count: plan.files }),
+              size: formatSize(plan.bytes),
+            })}
           </p>
           <ul>
             <li>
-              <strong>Deleting is permanent</strong>: the files do not go to the
-              trash, and this cannot be undone.
+              <T key="rejectsDelete.permanent" />
             </li>
             <li>
-              Each photo is checked first: it must still be a reject and its
-              files unchanged since the import. Otherwise it stays.
+              {t("rejectsDelete.checked")}
             </li>
             <li>
-              Pictures, scores and sidecars go with it. Only a fingerprint of
-              each file is kept, so importing the same file again is skipped
-              (Settings can forget them).
+              {t("rejectsDelete.fingerprint")}
             </li>
             {#if plan.in_rejected > 0}
               <li>
-                {plural(plan.in_rejected, "photo")} are in
-                <code>_Rejected</code>.
+                <T
+                  key="rejectsDelete.inRejected"
+                  params={{
+                    photos: t("count.photos", { count: plan.in_rejected }),
+                  }}
+                />
               </li>
             {/if}
             {#if plan.missing_files > 0}
               <li>
-                {plural(plan.missing_files, "file")} are missing already.
+                {t("rejectsDelete.missing", {
+                  files: t("count.files", { count: plan.missing_files }),
+                })}
               </li>
             {/if}
           </ul>
@@ -188,7 +202,7 @@
           <button
             onclick={close}
             disabled={busy}
-            data-testid="rejects-delete-cancel">Cancel</button
+            data-testid="rejects-delete-cancel">{t("common.cancel")}</button
           >
           {#if plan.photos > 0}
             <button
@@ -197,18 +211,22 @@
               disabled={busy}
               data-testid="rejects-delete-go"
               >{busy
-                ? "Starting…"
-                : `Delete ${plural(plan.photos, "photo")} permanently`}</button
+                ? t("common.starting")
+                : t("rejectsDelete.go", {
+                    photos: t("count.photos", { count: plan.photos }),
+                  })}</button
             >
           {/if}
         </div>
       {:else if !error}
-        <p class="muted">Loading…</p>
+        <p class="muted">{t("common.loading")}</p>
       {/if}
       {#if error}
         <p class="error-text" role="alert">{error}</p>
         {#if !plan}
-          <div class="actions"><button onclick={close}>Close</button></div>
+          <div class="actions">
+            <button onclick={close}>{t("common.close")}</button>
+          </div>
         {/if}
       {/if}
     </div>

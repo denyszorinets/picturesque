@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import { imageUrl, type PhotoSummary } from "../api";
 
   interface Props {
@@ -25,13 +26,9 @@
   });
 </script>
 
-<nav
-  class="ribbon"
-  aria-label="Photos of this series"
-  data-testid="series-ribbon"
->
+<nav class="ribbon" aria-label={t("ribbon.label")} data-testid="series-ribbon">
   <span class="count" data-testid="series-ribbon-count"
-    >{position} of {members.length}</span
+    >{t("ribbon.position", { position, total: members.length })}</span
   >
   <div class="strip" bind:this={strip}>
     {#each members as p (p.id)}
@@ -43,8 +40,10 @@
         aria-current={p.id === currentId}
         disabled={!open}
         title={open
-          ? `${p.file_name}${p.id === bestId ? " (best)" : ""}`
-          : `${p.file_name}: not in the current view (stacked or filtered out)`}
+          ? p.id === bestId
+            ? t("ribbon.bestTitle", { file: p.file_name })
+            : p.file_name
+          : t("ribbon.hiddenTitle", { file: p.file_name })}
         onclick={(e) => {
           e.currentTarget.blur();
           onselect(p.id);
@@ -54,9 +53,11 @@
         <img src={imageUrl(p.id, "grid")} alt={p.file_name} draggable="false" />
         {#if p.id === bestId}<span
             class="badge"
-            data-testid="series-ribbon-best">Best</span
+            data-testid="series-ribbon-best">{t("ribbon.best")}</span
           >{/if}
-        {#if p.flag === "pick"}<span class="mark pick" aria-label="Pick">✓</span
+        {#if p.flag === "pick"}<span
+            class="mark pick"
+            aria-label={t("ribbon.pick")}>✓</span
           >{/if}
       </button>
     {/each}

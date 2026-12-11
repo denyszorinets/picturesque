@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import type { RejectMovePlan, RejectMoveResult } from "../api";
@@ -59,43 +60,55 @@
 {#if plan}
   <span class="confirm" data-testid="rejects-confirm">
     {#if plan.photos === 0}
-      No rejected photos to move.
-      <button class="small" onclick={() => (plan = null)}>OK</button>
+      {t("move.none")}
+      <button class="small" onclick={() => (plan = null)}
+        >{t("common.ok")}</button
+      >
     {:else}
-      Move {plan.photos} rejected {plan.photos === 1 ? "photo" : "photos"}
-      ({plan.files} files, {formatSize(plan.bytes)}) to <code>_Rejected</code>?
+      <T
+        key="move.ask"
+        params={{
+          photos: t("count.rejectedPhotos", { count: plan.photos }),
+          files: plan.files,
+          size: formatSize(plan.bytes),
+        }}
+      />
       <button
         class="small primary"
         onclick={move}
         disabled={busy}
-        data-testid="rejects-move">Move</button
+        data-testid="rejects-move">{t("move.go")}</button
       >
-      <button class="small" onclick={() => (plan = null)}>Cancel</button>
+      <button class="small" onclick={() => (plan = null)}
+        >{t("common.cancel")}</button
+      >
     {/if}
   </span>
 {:else if result}
   <span class="confirm" data-testid="rejects-result">
     {#if undone}
-      Moved {result.moved} back.
+      {t("move.undone", { count: result.moved })}
     {:else}
-      Moved {result.moved}
-      {result.moved === 1 ? "photo" : "photos"} to
-      <code>_Rejected</code>{result.failed.length > 0
-        ? `; ${result.failed.length} could not be moved and stayed in place`
-        : ""}.
+      <T
+        key={result.failed.length > 0 ? "move.movedFailed" : "move.moved"}
+        params={{
+          photos: t("count.photos", { count: result.moved }),
+          failed: result.failed.length,
+        }}
+      />
       {#if result.batch !== null}
         <button
           class="small"
           onclick={undo}
           disabled={busy}
-          data-testid="rejects-undo">Undo</button
+          data-testid="rejects-undo">{t("common.undo")}</button
         >
       {/if}
     {/if}
     <button
       class="small link"
       onclick={() => (result = null)}
-      aria-label="Dismiss"><Icon name="x-mark" /></button
+      aria-label={t("common.dismiss")}><Icon name="x-mark" /></button
     >
   </span>
 {:else if rejected > 0}
@@ -103,8 +116,9 @@
     class="small"
     onclick={ask}
     disabled={busy}
-    title="Move rejected photos into the library's _Rejected folder"
-    data-testid="rejects-open"><Icon name="archive-box" /> Move rejects…</button
+    title={t("move.title")}
+    data-testid="rejects-open"
+    ><Icon name="archive-box" /> {t("move.open")}</button
   >
 {/if}
 {#if error}

@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { t, type MessageKey } from "../i18n";
   import Icon from "../components/Icon.svelte";
-  import type { PhotoSummary } from "../api";
+  import type { PhotoSummary, SuggestedReject } from "../api";
   import type { SeriesLabel } from "./series-label";
   import { isPair, pairSetting, photoUrl, viewLabel } from "./pair-view.svelte";
 
@@ -57,9 +58,9 @@
 
   /** Why the app suggests rejecting a photo, in words. */
   const REJECT_REASONS = {
-    blurred: "much blurrier than the best photo of its series",
-    duplicate: "nearly the same as the best photo of its series",
-  } as const;
+    blurred: "reject.inText.blurred",
+    duplicate: "reject.inText.duplicate",
+  } as const satisfies Record<SuggestedReject, MessageKey>;
 
   /** Picks get a green ring, the app's suggestions a light-green one. */
   const ring = $derived(
@@ -76,7 +77,7 @@
       photo.captured_at?.replace("T", " "),
       photo.camera,
       photo.city,
-      quality && `Quality ${quality}`,
+      quality && t("tile.quality", { quality }),
     ]
       .filter(Boolean)
       .join(" · "),
@@ -99,7 +100,8 @@
     {ondblclick}
   >
     {#if failed}
-      <span class="broken">Can't show {photo.file_name}</span>
+      <span class="broken">{t("tile.cantShow", { file: photo.file_name })}</span
+      >
     {:else}
       <img
         src={photoUrl(photo, "grid", rawFailed ? "image" : undefined)}
@@ -111,38 +113,45 @@
       />
     {/if}
     <span class="badges">
-      {#if photo.flag === "pick"}<span class="badge pick" title="Pick"
+      {#if photo.flag === "pick"}<span class="badge pick" title={t("tile.pick")}
           ><Icon name="check" /></span
         >{/if}
       {#if photo.keeper && photo.flag === "unflagged"}<span
           class="badge auto"
-          title="Auto-picked: the app suggests keeping this photo. P makes it a pick, X rejects it."
-          data-testid="tile-auto-picked"><Icon name="check" /> Auto</span
+          title={t("tile.autoTitle")}
+          data-testid="tile-auto-picked"
+          ><Icon name="check" /> {t("tile.auto")}</span
         >{/if}
       {#if photo.suggested_reject && photo.flag === "unflagged"}<span
           class="badge suggest"
-          title={`Suggested reject: ${REJECT_REASONS[photo.suggested_reject]}. A rejects the suggestions of this series, X this photo, P keeps it.`}
+          title={t("tile.suggestTitle", {
+            reason: t(REJECT_REASONS[photo.suggested_reject]),
+          })}
           data-testid="tile-suggested-reject"
-          ><Icon name="x-mark" /> Reject?</span
+          ><Icon name="x-mark" /> {t("tile.suggest")}</span
         >{/if}
-      {#if photo.flag === "reject"}<span class="badge reject" title="Rejected"
-          ><Icon name="x-mark" /></span
+      {#if photo.flag === "reject"}<span
+          class="badge reject"
+          title={t("tile.rejected")}><Icon name="x-mark" /></span
         >{/if}
       {#if photo.has_raw}<span
           class="badge raw"
           title={isPair(photo)
-            ? `RAW and ${viewLabel(photo, "image")}; showing the ${viewLabel(photo, pairSetting.view)}`
+            ? t("tile.pairTitle", {
+                image: viewLabel(photo, "image"),
+                shown: viewLabel(photo, pairSetting.view),
+              })
             : "RAW"}
           data-testid="tile-raw">RAW</span
         >{/if}
       {#if photo.eyes_closed}<span
           class="badge eyes"
-          title="Someone has closed eyes"
-          data-testid="tile-eyes-closed">Eyes closed</span
+          title={t("tile.eyesTitle")}
+          data-testid="tile-eyes-closed">{t("tile.eyes")}</span
         >{/if}
       {#if showQuality && quality}<span
           class="badge"
-          title="Overall technical quality"
+          title={t("tile.qualityTitle")}
           data-testid="tile-quality">{quality}</span
         >{/if}
     </span>
@@ -155,7 +164,7 @@
       ></span>
     {/if}
     {#if photo.best_in_series}
-      <span class="best-mark" title="Best of the series" data-testid="best-mark"
+      <span class="best-mark" title={t("tile.best")} data-testid="best-mark"
         ><Icon name="star" /></span
       >
     {/if}
@@ -170,7 +179,10 @@
       </span>
     {/if}
     {#if photo.rating > 0}
-      <span class="stars" role="img" aria-label={`${photo.rating} stars`}
+      <span
+        class="stars"
+        role="img"
+        aria-label={t("count.stars", { count: photo.rating })}
         >{#each { length: photo.rating }, i (i)}<Icon
             name="star"
           />{/each}</span
@@ -184,8 +196,8 @@
       class:shifted={photo.best_in_series}
       role="checkbox"
       aria-checked={selected}
-      aria-label={`Select ${photo.file_name}`}
-      title={selected ? "Remove from the selection" : "Add to the selection"}
+      aria-label={t("tile.select", { file: photo.file_name })}
+      title={selected ? t("tile.deselectTitle") : t("tile.selectTitle")}
       onclick={() => ontoggle()}
       data-testid="tile-check"><Icon name="check" /></button
     >
@@ -196,11 +208,11 @@
       data-testid="stack-toggle"
       aria-expanded={stack.expanded}
       title={stack.expanded
-        ? "Stack this series"
-        : `Show all ${stack.count} photos of this series`}
+        ? t("tile.stack")
+        : t("tile.unstack", { count: stack.count })}
       aria-label={stack.expanded
-        ? "Stack this series"
-        : `Show all ${stack.count} photos of this series`}
+        ? t("tile.stack")
+        : t("tile.unstack", { count: stack.count })}
       onclick={() => onstack?.()}
       ><Icon name="rectangle-stack" />{stack.expanded
         ? ""

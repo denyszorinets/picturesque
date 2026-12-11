@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t, type MessageKey } from "../i18n";
   import * as api from "../api";
   import type { ExportStatus, PhotoQuery } from "../api";
   import PathInput from "../components/PathInput.svelte";
@@ -31,10 +32,13 @@
   }: Props = $props();
 
   const STORAGE_KEY = "picturesque.export";
-  const NAMING = [
-    { template: "{name}.{ext}", label: "Original names" },
-    { template: "{date}_{seq}.{ext}", label: "Date and number" },
-    { template: "{year}/{date}/{name}.{ext}", label: "Folders by date" },
+  const NAMING: {
+    template: string;
+    label: MessageKey & `export.naming.${string}`;
+  }[] = [
+    { template: "{name}.{ext}", label: "export.naming.original" },
+    { template: "{date}_{seq}.{ext}", label: "export.naming.date" },
+    { template: "{year}/{date}/{name}.{ext}", label: "export.naming.folders" },
   ];
   const SIZES = [0, 4096, 2048, 1024];
 
@@ -157,14 +161,13 @@
     class="dialog card"
     role="dialog"
     aria-modal="true"
-    aria-label="Export photos"
+    aria-label={t("export.label")}
     data-testid="export-dialog"
   >
-    <h2>{inFolder ? "Copy keepers" : "Export"}</h2>
+    <h2>{inFolder ? t("export.copyKeepers") : t("export.title")}</h2>
     {#if inFolder && !status}
       <p class="muted hint">
-        Copies the photos you keep to another folder, each copy verified, with
-        XMP sidecars holding your decisions. The originals stay here.
+        {t("export.copyHint")}
       </p>
     {/if}
     {#if status && status.state !== "idle"}
@@ -172,35 +175,45 @@
         <progress max={status.total || 1} value={status.done}></progress>
         <p>
           {#if status.state === "running"}
-            Exporting {status.done} of {status.total}…
+            {t("export.running", { done: status.done, total: status.total })}
           {:else if status.state === "cancelled"}
-            Cancelled after {status.done} of {status.total} photos.
+            {t("export.cancelled", { done: status.done, total: status.total })}
           {:else}
-            Exported {status.done - status.failed.length}
-            {status.done - status.failed.length === 1 ? "photo" : "photos"}
-            ({status.files} files, all verified) to
-            <code>{status.destination}</code>.
+            <T
+              key="export.done"
+              params={{
+                photos: t("count.photos", {
+                  count: status.done - status.failed.length,
+                }),
+                files: status.files,
+                destination: status.destination ?? "",
+              }}
+            />
           {/if}
         </p>
         {#if status.failed.length > 0}
           <p class="error-text" data-testid="export-failed">
-            {status.failed.length} could not be exported: {status.failed[0]!
-              .error}
+            {t("export.failed", {
+              count: status.failed.length,
+              error: status.failed[0]!.error,
+            })}
           </p>
         {/if}
         <div class="actions">
           {#if running}
-            <button onclick={() => api.cancelExport()}>Cancel</button>
+            <button onclick={() => api.cancelExport()}
+              >{t("common.cancel")}</button
+            >
           {:else}
             <button class="primary" onclick={onclose} data-testid="export-done"
-              >Done</button
+              >{t("common.done")}</button
             >
           {/if}
         </div>
       </div>
     {:else}
       <fieldset>
-        <legend class="label">Photos</legend>
+        <legend class="label">{t("export.photos")}</legend>
         <label class="radio"
           ><input
             type="radio"
@@ -208,10 +221,11 @@
             value="keepers"
             data-testid="export-keepers"
           />
-          Keepers: picks and auto-picked ({picks + autoPicked})</label
+          {t("export.keepers", { count: picks + autoPicked })}</label
         >
         <label class="radio"
-          ><input type="radio" bind:group={which} value="picks" /> Picks ({picks})</label
+          ><input type="radio" bind:group={which} value="picks" />
+          {t("export.picks", { count: picks })}</label
         >
         <label class="radio"
           ><input
@@ -220,11 +234,11 @@
             value="kept"
             data-testid="export-not-rejected"
           />
-          Everything except rejects ({notRejected})</label
+          {t("export.notRejected", { count: notRejected })}</label
         >
         <label class="radio"
-          ><input type="radio" bind:group={which} value="view" /> Photos in view
-          ({viewCount})</label
+          ><input type="radio" bind:group={which} value="view" />
+          {t("export.view", { count: viewCount })}</label
         >
         <label class="radio"
           ><input
@@ -233,30 +247,32 @@
             value="selected"
             disabled={selected.length === 0}
           />
-          Selected ({selected.length})</label
+          {t("export.selected", { count: selected.length })}</label
         >
       </fieldset>
       <div class="field">
-        <span class="label">Folder</span>
+        <span class="label">{t("export.folder")}</span>
         <PathInput
-          label="Export folder"
+          label={t("export.folderInput")}
           bind:value={destination}
           testid="export-destination"
         />
       </div>
       <fieldset>
-        <legend class="label">Files</legend>
+        <legend class="label">{t("export.files")}</legend>
         <label class="radio"
-          ><input type="radio" bind:group={format} value="original" /> Originals,
-          unchanged</label
+          ><input type="radio" bind:group={format} value="original" />
+          {t("export.originals")}</label
         >
         {#if format === "original"}
           <div class="sub">
             <label class="radio"
-              ><input type="checkbox" bind:checked={includeRaw} /> RAW files too</label
+              ><input type="checkbox" bind:checked={includeRaw} />
+              {t("export.raw")}</label
             >
             <label class="radio"
-              ><input type="checkbox" bind:checked={includeSidecars} /> XMP sidecars</label
+              ><input type="checkbox" bind:checked={includeSidecars} />
+              {t("export.sidecars")}</label
             >
           </div>
         {/if}
@@ -266,22 +282,25 @@
             bind:group={format}
             value="jpeg"
             data-testid="export-jpeg"
-          /> JPEG</label
+          />
+          {t("export.jpeg")}</label
         >
         {#if format === "jpeg"}
           <div class="sub">
             <label class="radio"
-              >Size
+              >{t("export.size")}
               <select bind:value={maxEdge} data-testid="export-size">
                 {#each SIZES as size (size)}
                   <option value={size}
-                    >{size === 0 ? "Full size" : `${size} px`}</option
+                    >{size === 0
+                      ? t("export.fullSize")
+                      : t("export.px", { size: String(size) })}</option
                   >
                 {/each}
               </select></label
             >
             <label class="radio"
-              >Quality
+              >{t("export.quality")}
               <input
                 type="number"
                 min="1"
@@ -293,7 +312,7 @@
         {/if}
       </fieldset>
       <div class="field">
-        <span class="label">Names</span>
+        <span class="label">{t("export.names")}</span>
         <select
           value={NAMING.some((n) => n.template === naming) ? naming : ""}
           onchange={(e) => {
@@ -302,13 +321,13 @@
           }}
         >
           {#each NAMING as n (n.template)}
-            <option value={n.template}>{n.label}</option>
+            <option value={n.template}>{t(n.label)}</option>
           {/each}
-          <option value="">Custom</option>
+          <option value="">{t("export.custom")}</option>
         </select>
         <input
           bind:value={naming}
-          aria-label="Name template"
+          aria-label={t("export.template")}
           data-testid="export-naming"
         />
       </div>
@@ -318,13 +337,13 @@
         </p>
       {/if}
       <div class="actions">
-        <button onclick={onclose}>Cancel</button>
+        <button onclick={onclose}>{t("common.cancel")}</button>
         <button
           class="primary"
           onclick={start}
           disabled={count === 0 || !destination.trim()}
           data-testid="export-start"
-          >Export {count} {count === 1 ? "photo" : "photos"}</button
+          >{t("export.go", { photos: t("count.photos", { count }) })}</button
         >
       </div>
     {/if}

@@ -1,3 +1,4 @@
+import { t, type MessageKey } from "../i18n";
 import { SvelteSet } from "svelte/reactivity";
 import type { CameraKey, PhotoQuery, PhotoSort, PhotoSummary } from "../api";
 
@@ -19,23 +20,23 @@ export interface Chip {
 const STORAGE_KEY = "picturesque.library.filters";
 /** The timeline order, kept across runs and folders. */
 const SORT_KEY = "picturesque.library.sort";
-const FLAG_LABELS: Record<Flag, string> = {
-  pick: "Picks",
-  unflagged: "Unflagged",
-  reject: "Rejects",
-};
+const FLAG_LABELS = {
+  pick: "filter.flag.pick",
+  unflagged: "filter.flag.unflagged",
+  reject: "filter.flag.reject",
+} as const satisfies Record<Flag, MessageKey>;
 
 /** A technical score that can be filtered on. */
 export type Score =
   "sharpness" | "exposure" | "noise" | "aesthetic" | "critique";
 
-export const SCORE_LABELS: Record<Score, string> = {
-  sharpness: "Sharpness",
-  exposure: "Exposure",
-  noise: "Low noise",
-  aesthetic: "Aesthetic",
-  critique: "Critique score",
-};
+export const SCORE_LABELS = {
+  sharpness: "filter.score.sharpness",
+  exposure: "filter.score.exposure",
+  noise: "filter.score.noise",
+  aesthetic: "filter.score.aesthetic",
+  critique: "filter.score.critique",
+} as const satisfies Record<Score, MessageKey>;
 
 interface Saved {
   from: string;
@@ -177,26 +178,26 @@ export class Filters {
     if (this.from || this.to) {
       const label =
         this.from && this.to
-          ? `${this.from} – ${this.to}`
+          ? t("filter.chip.range", { from: this.from, to: this.to })
           : this.from
-            ? `From ${this.from}`
-            : `Until ${this.to}`;
+            ? t("filter.chip.from", { from: this.from })
+            : t("filter.chip.until", { to: this.to });
       chips.push({ label, clear: () => ((this.from = ""), (this.to = "")) });
     }
     for (const flag of this.flags) {
       chips.push({
-        label: FLAG_LABELS[flag],
+        label: t(FLAG_LABELS[flag]),
         clear: () => this.toggleFlag(flag),
       });
     }
     if (this.autoPicked)
       chips.push({
-        label: "Auto-picked",
+        label: t("filter.chip.auto"),
         clear: () => (this.autoPicked = false),
       });
     if (this.minRating > 0)
       chips.push({
-        label: `${"★".repeat(this.minRating)} or more`,
+        label: t("filter.chip.rating", { stars: "★".repeat(this.minRating) }),
         clear: () => (this.minRating = 0),
       });
     if (this.camera)
@@ -212,25 +213,33 @@ export class Filters {
       const min = this.minScores[score];
       if (min > 0)
         chips.push({
-          label: `${SCORE_LABELS[score]} ≥ ${Math.round(min * 100)}%`,
+          label: t("filter.chip.score", {
+            score: t(SCORE_LABELS[score]),
+            percent: Math.round(min * 100),
+          }),
           clear: () => (this.minScores = { ...this.minScores, [score]: 0 }),
         });
     }
     if (this.bestOnly)
-      chips.push({ label: "Best only", clear: () => (this.bestOnly = false) });
+      chips.push({
+        label: t("filter.chip.best"),
+        clear: () => (this.bestOnly = false),
+      });
     if (this.hideClosedEyes)
       chips.push({
-        label: "No closed eyes",
+        label: t("filter.chip.eyes"),
         clear: () => (this.hideClosedEyes = false),
       });
     if (this.people !== null)
       chips.push({
-        label: this.people ? "With people" : "Without people",
+        label: this.people
+          ? t("filter.chip.people")
+          : t("filter.chip.noPeople"),
         clear: () => (this.people = null),
       });
     if (this.search)
       chips.push({
-        label: `“${this.search}”`,
+        label: t("filter.chip.search", { search: this.search }),
         clear: () => (this.search = ""),
       });
     return chips;
