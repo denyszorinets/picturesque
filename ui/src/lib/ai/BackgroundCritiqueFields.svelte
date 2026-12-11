@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import type { BackgroundCritiqueStatus, CriticIntensity } from "../api";
   import { formatTimeLeft } from "./duration";
   import { validPercent } from "../settings/percent";
@@ -25,18 +26,19 @@
     unsaved,
   }: Props = $props();
 
-  const INTENSITIES: { id: CriticIntensity; label: string }[] = [
+  const INTENSITIES: {
+    id: CriticIntensity;
+    label: "background.gentle" | "background.whenIdle" | "background.full";
+  }[] = [
     {
       id: "gentle",
-      label:
-        "Gentle: low priority, half the processor, waits while importing, analyzing or on battery",
+      label: "background.gentle",
     },
     {
       id: "when_idle",
-      label:
-        "When idle: full speed after a few minutes without using Picturesque",
+      label: "background.whenIdle",
     },
-    { id: "full", label: "Full speed" },
+    { id: "full", label: "background.full" },
   ];
 
   const done = $derived(
@@ -51,24 +53,25 @@
       bind:checked={background}
       data-testid="critic-background"
     />
-    Critique the whole library in the background
+    {t("background.enable")}
   </label>
   <p class="hint muted">
-    Slow on purpose: about 10-20 s per photo, so thousands of photos take days.
-    It works through your best photos first; rejects are skipped.
+    {t("background.hint")}
   </p>
   {#if background}
     <label class="inline">
-      How hard may it work
+      {t("background.intensity")}
+
       <select bind:value={intensity} data-testid="critic-intensity">
         {#each INTENSITIES as option (option.id)}
-          <option value={option.id}>{option.label}</option>
+          <option value={option.id}>{t(option.label)}</option>
         {/each}
       </select>
     </label>
   {/if}
   <label class="inline">
-    Critique counts for
+    {t("background.scoreWeight")}
+
     <input
       type="number"
       min="0"
@@ -77,19 +80,19 @@
       bind:value={scorePercent}
       data-testid="critic-score-weight"
     />
-    % of the aesthetic score
+    {t("background.ofAesthetic")}
   </label>
   {#if !validPercent(scorePercent)}
     <p class="hint error-text" data-testid="critic-score-weight-error">
-      Enter a percentage from 0 to 100.
+      {t("settings.taste.invalid")}
     </p>
   {/if}
   <p class="hint muted">
-    The model's ratings are compared within your library, so a 7 means better
-    than most of your critiqued photos.
+    {t("background.scoreHint")}
   </p>
   <label class="inline">
-    RAW potential counts for
+    {t("background.potentialWeight")}
+
     <input
       type="number"
       min="0"
@@ -98,35 +101,39 @@
       bind:value={potentialPercent}
       data-testid="critic-potential-weight"
     />
-    % of the critique rating
+    {t("background.ofCritique")}
   </label>
   {#if !validPercent(potentialPercent)}
     <p class="hint error-text" data-testid="critic-potential-weight-error">
-      Enter a percentage from 0 to 100.
+      {t("settings.taste.invalid")}
     </p>
   {/if}
   <p class="hint muted">
-    Only for RAW files. The model judges from a small preview, so this is a
-    rough guess; 0 turns it off.
+    {t("background.potentialHint")}
   </p>
   {#if background}
     <p class="hint muted" data-testid="critic-progress">
       {#if unsaved}
-        Save to use these settings.
+        {t("critic.saveFirst")}
       {:else if progress && progress.enabled}
-        {progress.critiqued} of {progress.total} photos critiqued.
+        {t("background.progress", {
+          done: progress.critiqued,
+          total: progress.total,
+        })}
         {#if progress.stale > 0}
-          {progress.stale} to redo with the new model or rubric.
+          {t("background.stale", { count: progress.stale })}
         {/if}
         {#if progress.seconds_left !== null && !done}
-          {formatTimeLeft(progress.seconds_left)} left.
+          {t("background.left", {
+            time: formatTimeLeft(progress.seconds_left),
+          })}
         {/if}
         {#if done}
-          Done: nothing left to critique.
+          {t("background.done")}
         {:else if progress.paused}
-          Paused: {progress.paused}
+          {t("background.paused", { reason: progress.paused })}
         {:else if progress.running}
-          Critiquing now…
+          {t("background.running")}
         {/if}
       {/if}
     </p>

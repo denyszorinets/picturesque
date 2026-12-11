@@ -1,15 +1,28 @@
+import type { MessageKey } from "../i18n";
+
+type HelpKey = MessageKey & `help.${string}`;
+
 /** One keyboard shortcut: keys pressed together, and what they do. */
 export interface Shortcut {
+  /** Key caps; "key" and "arrow" are placeholders shown translated. */
   keys: string[];
-  action: string;
+  action: HelpKey;
 }
 
 export interface ShortcutGroup {
-  title: string;
+  /** Stable id for tests, the same in every language. */
+  id: string;
+  title: HelpKey;
   /** Where the keys work, when not everywhere. */
-  note?: string;
+  note?: HelpKey;
   items: Shortcut[];
 }
+
+/** Placeholder key caps, shown in the interface language. */
+export const KEY_PLACEHOLDERS: Partial<Record<string, HelpKey>> = {
+  key: "help.key.any",
+  arrow: "help.key.arrow",
+};
 
 /**
  * Every keyboard shortcut, as handled by LibraryView, Loupe and Compare.
@@ -17,71 +30,77 @@ export interface ShortcutGroup {
  */
 export const SHORTCUTS: ShortcutGroup[] = [
   {
-    title: "Culling",
-    note: "On the selected photos, or the photo in the loupe.",
+    id: "Culling",
+    title: "help.group.culling",
+    note: "help.culling.note",
     items: [
-      { keys: ["P"], action: "Pick" },
-      { keys: ["X"], action: "Reject" },
-      { keys: ["U"], action: "Unflag" },
-      { keys: ["↑", "↓"], action: "Pick, reject (loupe and compare)" },
-      { keys: ["1–5"], action: "Rate 1 to 5 stars" },
-      { keys: ["0"], action: "Clear the rating" },
-      { keys: ["Shift", "key"], action: "Decide, then go to the next photo" },
-      { keys: ["Ctrl", "Z"], action: "Undo" },
-      { keys: ["Ctrl", "Shift", "Z"], action: "Redo (also Ctrl+Y)" },
+      { keys: ["P"], action: "help.culling.pick" },
+      { keys: ["X"], action: "help.culling.reject" },
+      { keys: ["U"], action: "help.culling.unflag" },
+      { keys: ["↑", "↓"], action: "help.culling.pickRejectLoupeAnd" },
+      { keys: ["1–5"], action: "help.culling.rate1To5" },
+      { keys: ["0"], action: "help.culling.clearTheRating" },
+      { keys: ["Shift", "key"], action: "help.culling.decideThenGoTo" },
+      { keys: ["Ctrl", "Z"], action: "help.culling.undo" },
+      { keys: ["Ctrl", "Shift", "Z"], action: "help.culling.redoAlsoCtrly" },
     ],
   },
   {
-    title: "Moving around",
+    id: "Moving",
+    title: "help.group.moving",
     items: [
-      { keys: ["←", "→", "↑", "↓"], action: "Move through the photos" },
-      { keys: ["Shift", "arrow"], action: "Extend the selection" },
-      { keys: ["Home"], action: "First photo (End: last)" },
-      { keys: ["Enter"], action: "Open the photo in the loupe" },
-      { keys: ["Esc"], action: "Clear the selection" },
-      { keys: ["/"], action: "Search photos" },
-    ],
-  },
-  {
-    title: "Series",
-    items: [
-      { keys: ["C"], action: "Compare the selection, or the photo's series" },
-      { keys: ["B"], action: "Make this the best photo of its series" },
       {
-        keys: ["A"],
-        action: "Reject the suggested rejects of this series",
+        keys: ["←", "→", "↑", "↓"],
+        action: "help.moving.moveThroughThePhotos",
       },
-      { keys: ["S"], action: "Split the series before this photo" },
-      { keys: ["J"], action: "Join this photo to the one before it" },
-      { keys: ["Shift", "S"], action: "Split the pose before this photo" },
-      { keys: ["Shift", "J"], action: "Join this photo to the pose before it" },
+      { keys: ["Shift", "arrow"], action: "help.moving.extendTheSelection" },
+      { keys: ["Home"], action: "help.moving.firstPhotoEndLast" },
+      { keys: ["Enter"], action: "help.moving.openThePhotoIn" },
+      { keys: ["Esc"], action: "help.moving.clearTheSelection" },
+      { keys: ["/"], action: "help.moving.searchPhotos" },
     ],
   },
   {
-    title: "Photo (loupe)",
+    id: "Series",
+    title: "help.group.series",
     items: [
-      { keys: ["←", "→"], action: "Previous or next photo" },
-      { keys: ["Z"], action: "Zoom to 100%" },
-      { keys: ["I"], action: "Show or hide the photo's details" },
-      { keys: ["R"], action: "Switch between the RAW and the JPEG" },
-      { keys: ["Esc"], action: "Back to the timeline" },
+      { keys: ["C"], action: "help.series.compareTheSelectionOr" },
+      { keys: ["B"], action: "help.series.makeThisTheBest" },
+      { keys: ["A"], action: "help.series.rejectTheSuggestedRejects" },
+      { keys: ["S"], action: "help.series.split" },
+      { keys: ["J"], action: "help.series.join" },
+      { keys: ["Shift", "S"], action: "help.series.splitPose" },
+      { keys: ["Shift", "J"], action: "help.series.joinPose" },
     ],
   },
   {
-    title: "Compare",
+    id: "Loupe",
+    title: "help.group.loupe",
     items: [
-      { keys: ["←", "→"], action: "Previous or next photo" },
-      { keys: ["L"], action: "Show 2 or 4 photos" },
-      { keys: ["Z"], action: "Zoom all photos together" },
-      { keys: ["Shift", "arrow"], action: "Pan while zoomed" },
-      { keys: ["P", "X", "B"], action: "Pick, reject, or choose the best" },
-      { keys: ["↑", "↓"], action: "Pick or reject" },
-      { keys: ["Esc"], action: "Back to the timeline" },
+      { keys: ["←", "→"], action: "help.loupe.previousOrNextPhoto" },
+      { keys: ["Z"], action: "help.loupe.zoomTo100" },
+      { keys: ["I"], action: "help.loupe.showOrHideThe" },
+      { keys: ["R"], action: "help.loupe.switchBetweenTheRaw" },
+      { keys: ["Esc"], action: "help.loupe.backToTheTimeline" },
     ],
   },
   {
-    title: "Anywhere",
-    items: [{ keys: ["?"], action: "Show these shortcuts and help" }],
+    id: "Compare",
+    title: "help.group.compare",
+    items: [
+      { keys: ["←", "→"], action: "help.compare.previousOrNextPhoto" },
+      { keys: ["L"], action: "help.compare.show2Or4" },
+      { keys: ["Z"], action: "help.compare.zoomAllPhotosTogether" },
+      { keys: ["Shift", "arrow"], action: "help.compare.panWhileZoomed" },
+      { keys: ["P", "X", "B"], action: "help.compare.pickRejectOrChoose" },
+      { keys: ["↑", "↓"], action: "help.compare.pickOrReject" },
+      { keys: ["Esc"], action: "help.compare.backToTheTimeline" },
+    ],
+  },
+  {
+    id: "Anywhere",
+    title: "help.group.anywhere",
+    items: [{ keys: ["?"], action: "help.anywhere.showTheseShortcutsAnd" }],
   },
 ];
 
@@ -91,19 +110,22 @@ const DOCS = "https://denyszorinets.github.io/picturesque/docs";
 export const DARKTABLE_GUIDE = `${DOCS}/getting-started/darktable.html`;
 
 /** Guides opened in the browser from Help. */
-export const GUIDES: { label: string; url: string }[] = [
+export const GUIDES: { label: HelpKey; url: string }[] = [
   {
-    label: "Your first import",
+    label: "help.guide.firstImport",
     url: `${DOCS}/getting-started/first-import.html`,
   },
-  { label: "Your first cull", url: `${DOCS}/getting-started/first-cull.html` },
   {
-    label: "Using Picturesque with darktable",
+    label: "help.guide.firstCull",
+    url: `${DOCS}/getting-started/first-cull.html`,
+  },
+  {
+    label: "help.guide.darktable",
     url: DARKTABLE_GUIDE,
   },
-  { label: "Documentation", url: `${DOCS}/` },
+  { label: "help.guide.docs", url: `${DOCS}/` },
   {
-    label: "Report a problem",
+    label: "help.guide.report",
     url: "https://github.com/denyszorinets/picturesque/issues",
   },
 ];

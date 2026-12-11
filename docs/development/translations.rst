@@ -91,6 +91,17 @@ What not to translate
 Where a sentence surrounds an input, it is split into a message before and
 one after the input; keep that split in translations.
 
+No hard-coded text
+------------------
+
+``ui/src/lib/i18n/hardcoded.test.ts`` scans every component and fails on
+English written straight into the markup: text between tags and the
+``title``, ``aria-label``, ``placeholder``, ``alt`` and ``label``
+attributes. Text in ``{…}`` expressions and in ``<script>`` is not checked,
+so keep messages out of script string literals too. Names that read the
+same in every language (``RAW``, ``Ollama``) are listed in ``ALLOWED`` in
+that test.
+
 Adding a language
 -----------------
 

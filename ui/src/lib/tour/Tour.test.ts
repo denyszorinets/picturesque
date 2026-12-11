@@ -4,9 +4,9 @@ import Tour from "./Tour.svelte";
 import type { TourStep } from "./steps";
 
 const STEPS: TourStep[] = [
-  { target: "#first", title: "First", text: "The first control." },
-  { target: "#missing", title: "Second", text: "Not on screen." },
-  { target: "#third", title: "Third", text: "The last one." },
+  { target: "#first", title: "tour.photos.title", text: "tour.photos.text" },
+  { target: "#missing", title: "tour.decide.title", text: "tour.decide.text" },
+  { target: "#third", title: "tour.closer.title", text: "tour.closer.text" },
 ];
 
 afterEach(() => {
@@ -39,23 +39,27 @@ describe("Tour", () => {
   it("goes through the steps and ends", async () => {
     const onend = setup();
 
-    expect(screen.getByRole("dialog", { name: "First" })).toHaveTextContent(
-      "1 of 3",
-    );
+    expect(
+      screen.getByRole("dialog", { name: "Your photos" }),
+    ).toHaveTextContent("1 of 3");
     expect(screen.getByTestId("tour-highlight")).toBeInTheDocument();
     await fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     // A control that is not on screen: the step is shown without a highlight.
-    expect(screen.getByRole("dialog", { name: "Second" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Pick, reject, rate" }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("tour-highlight")).toBeNull();
     await fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("dialog", { name: "First" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Your photos" }),
+    ).toBeInTheDocument();
 
     await fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("dialog", { name: "Third" })).toHaveTextContent(
-      "3 of 3",
-    );
+    expect(
+      screen.getByRole("dialog", { name: "Look closer" }),
+    ).toHaveTextContent("3 of 3");
     await fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(onend).toHaveBeenCalledOnce();
   });
@@ -73,8 +77,12 @@ describe("Tour", () => {
     setup();
 
     await fireEvent.keyDown(window, { key: "ArrowRight" });
-    expect(screen.getByRole("dialog", { name: "Second" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Pick, reject, rate" }),
+    ).toBeInTheDocument();
     await fireEvent.keyDown(window, { key: "ArrowLeft" });
-    expect(screen.getByRole("dialog", { name: "First" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Your photos" }),
+    ).toBeInTheDocument();
   });
 });

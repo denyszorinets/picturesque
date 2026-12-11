@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, T, t } from "../i18n";
   import { ApiError, type GearStats, type LibraryStats } from "../api";
 
   interface Props {
@@ -31,8 +32,6 @@
     whole === 0 ? "0%" : `${Math.round((part / whole) * 100)}%`;
   const share = (part: number, whole: number) =>
     whole === 0 ? 0 : (part / whole) * 100;
-  const plural = (n: number, word: string) =>
-    `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
   /** The most successful of a list, unless all have few photos. */
   const leader = (gear: GearStats[]) =>
@@ -47,7 +46,10 @@
 {#snippet rate(g: GearStats)}
   <div
     class="rate"
-    title={`${percent(g.counts.picks, g.counts.photos)} picked, ${percent(g.counts.auto_picked, g.counts.photos)} auto-picked`}
+    title={t("stats.rateTitle", {
+      picked: percent(g.counts.picks, g.counts.photos),
+      auto: percent(g.counts.auto_picked, g.counts.photos),
+    })}
   >
     <div class="track" aria-hidden="true">
       {#if g.counts.picks > 0}
@@ -69,16 +71,20 @@
   </div>
 {/snippet}
 
-{#snippet table(gear: GearStats[], kind: string, testid: string)}
+{#snippet table(
+  gear: GearStats[],
+  kind: "stats.camera" | "stats.lens",
+  testid: string,
+)}
   <table data-testid={testid}>
     <thead>
       <tr>
-        <th scope="col">{kind}</th>
-        <th scope="col" class="num">Photos</th>
-        <th scope="col" class="rate-col">Keepers</th>
-        <th scope="col" class="num">Picked</th>
-        <th scope="col" class="num">Auto-picked</th>
-        <th scope="col" class="num">Rejected</th>
+        <th scope="col">{t(kind)}</th>
+        <th scope="col" class="num">{t("stats.photos")}</th>
+        <th scope="col" class="rate-col">{t("stats.keepers")}</th>
+        <th scope="col" class="num">{t("stats.picked")}</th>
+        <th scope="col" class="num">{t("stats.autoPicked")}</th>
+        <th scope="col" class="num">{t("stats.rejected")}</th>
       </tr>
     </thead>
     <tbody>
@@ -86,17 +92,19 @@
         {#if g.few_photos && (i === 0 || !gear[i - 1]!.few_photos)}
           <tr class="divider">
             <td colspan="6"
-              >Fewer than {stats!.min_photos} photos: too few to compare</td
+              >{t("stats.tooFew", { count: stats!.min_photos })}</td
             >
           </tr>
         {/if}
         <tr class:few={g.few_photos} data-testid="gear-row">
           <th scope="row" class="name">{g.label}</th>
-          <td class="num">{g.counts.photos.toLocaleString()}</td>
+          <td class="num">{g.counts.photos.toLocaleString(i18n.language)}</td>
           <td>{@render rate(g)}</td>
-          <td class="num">{g.counts.picks.toLocaleString()}</td>
-          <td class="num">{g.counts.auto_picked.toLocaleString()}</td>
-          <td class="num">{g.counts.rejects.toLocaleString()}</td>
+          <td class="num">{g.counts.picks.toLocaleString(i18n.language)}</td>
+          <td class="num"
+            >{g.counts.auto_picked.toLocaleString(i18n.language)}</td
+          >
+          <td class="num">{g.counts.rejects.toLocaleString(i18n.language)}</td>
         </tr>
       {/each}
     </tbody>
@@ -104,31 +112,36 @@
 {/snippet}
 
 <div class="stats" data-testid="stats">
-  <h2>Statistics</h2>
+  <h2>{t("stats.title")}</h2>
   <!-- A failure while drawing shows instead of a page stuck loading. -->
   <svelte:boundary>
     {#if error}
       <p class="error-text" role="alert">{error}</p>
     {:else if !stats}
-      <p class="muted">Loading…</p>
+      <p class="muted">{t("common.loading")}</p>
     {:else if stats.all.photos === 0}
       <div class="empty" data-testid="stats-empty">
         <p class="muted">
-          No photos yet. Statistics appear once photos are imported.
+          {t("stats.empty")}
         </p>
         {#if onimport}
-          <button class="primary" onclick={onimport}>Import photos</button>
+          <button class="primary" onclick={onimport}>{t("stats.import")}</button
+          >
         {/if}
       </div>
     {:else}
       <div class="tiles">
         <div class="tile">
-          <span class="label">Photos</span>
-          <span class="big">{stats.all.photos.toLocaleString()}</span>
-          <span class="muted">{plural(stats.all.rejects, "reject")}</span>
+          <span class="label">{t("stats.photos")}</span>
+          <span class="big"
+            >{stats.all.photos.toLocaleString(i18n.language)}</span
+          >
+          <span class="muted"
+            >{t("count.rejects", { count: stats.all.rejects })}</span
+          >
         </div>
         <div class="tile">
-          <span class="label">Keepers</span>
+          <span class="label">{t("stats.keepers")}</span>
           <span class="big" data-testid="overall-rate"
             >{percent(
               stats.all.picks + stats.all.auto_picked,
@@ -136,76 +149,81 @@
             )}</span
           >
           <span class="muted"
-            >{stats.all.picks.toLocaleString()} picked, {stats.all.auto_picked.toLocaleString()}
-            auto-picked</span
+            >{t("stats.pickedAuto", {
+              picked: stats.all.picks,
+              auto: stats.all.auto_picked,
+            })}</span
           >
         </div>
         <div class="tile">
-          <span class="label">Most successful camera</span>
+          <span class="label">{t("stats.bestCamera")}</span>
           {#if bestCamera}
             <span class="big name" data-testid="best-camera"
               >{bestCamera.label}</span
             >
             <span class="muted"
-              >{percent(
-                bestCamera.counts.picks + bestCamera.counts.auto_picked,
-                bestCamera.counts.photos,
-              )} keepers of {plural(bestCamera.counts.photos, "photo")}</span
+              >{t("stats.keepersOf", {
+                percent: percent(
+                  bestCamera.counts.picks + bestCamera.counts.auto_picked,
+                  bestCamera.counts.photos,
+                ),
+                photos: t("count.photos", { count: bestCamera.counts.photos }),
+              })}</span
             >
           {:else}
-            <span class="muted">Not enough photos with camera information.</span
-            >
+            <span class="muted">{t("stats.noCameraInfo")}</span>
           {/if}
         </div>
         <div class="tile">
-          <span class="label">Most successful lens</span>
+          <span class="label">{t("stats.bestLens")}</span>
           {#if bestLens}
             <span class="big name" data-testid="best-lens"
               >{bestLens.label}</span
             >
             <span class="muted"
-              >{percent(
-                bestLens.counts.picks + bestLens.counts.auto_picked,
-                bestLens.counts.photos,
-              )} keepers of {plural(bestLens.counts.photos, "photo")}</span
+              >{t("stats.keepersOf", {
+                percent: percent(
+                  bestLens.counts.picks + bestLens.counts.auto_picked,
+                  bestLens.counts.photos,
+                ),
+                photos: t("count.photos", { count: bestLens.counts.photos }),
+              })}</span
             >
           {:else}
-            <span class="muted">Not enough photos with lens information.</span>
+            <span class="muted">{t("stats.noLensInfo")}</span>
           {/if}
         </div>
       </div>
 
       <p class="muted note">
-        <strong>Keepers</strong> are photos you picked and photos auto-pick
-        suggests keeping (not yet decided). Gear is ranked by the share of its
-        photos that are keepers.
+        <T key="stats.note" />
         <span class="legend">
-          <span class="swatch picked"></span>Picked
-          <span class="swatch auto"></span>Auto-picked
+          <span class="swatch picked"></span>{t("stats.picked")}
+          <span class="swatch auto"></span>{t("stats.autoPicked")}
         </span>
       </p>
 
       <section>
-        <h3>Cameras</h3>
+        <h3>{t("stats.cameras")}</h3>
         {#if stats.cameras.length === 0}
-          <p class="muted">No photos record their camera.</p>
+          <p class="muted">{t("stats.noCameras")}</p>
         {:else}
-          {@render table(stats.cameras, "Camera", "camera-stats")}
+          {@render table(stats.cameras, "stats.camera", "camera-stats")}
         {/if}
       </section>
 
       <section>
-        <h3>Lenses</h3>
+        <h3>{t("stats.lenses")}</h3>
         {#if stats.lenses.length === 0}
-          <p class="muted">No photos record their lens.</p>
+          <p class="muted">{t("stats.noLenses")}</p>
         {:else}
-          {@render table(stats.lenses, "Lens", "lens-stats")}
+          {@render table(stats.lenses, "stats.lens", "lens-stats")}
         {/if}
       </section>
 
       {#if withFocal.length > 0}
         <section>
-          <h3>Most used focal lengths</h3>
+          <h3>{t("stats.focal")}</h3>
           <div class="focal-grid">
             {#each withFocal as c (c.label)}
               {@const recorded = c.focal_lengths.reduce(
@@ -217,9 +235,13 @@
                 <ol>
                   {#each c.focal_lengths.slice(0, FOCAL_SHOWN) as f (f.value)}
                     <li
-                      title={`${plural(f.count, "photo")} at ${f.value} mm (${percent(f.count, recorded)})`}
+                      title={t("stats.focalTitle", {
+                        photos: t("count.photos", { count: f.count }),
+                        mm: f.value,
+                        percent: percent(f.count, recorded),
+                      })}
                     >
-                      <span class="mm">{f.value} mm</span>
+                      <span class="mm">{t("stats.mm", { mm: f.value })}</span>
                       <span class="track" aria-hidden="true"
                         ><span
                           class="bar focal-bar"
@@ -232,7 +254,9 @@
                 </ol>
                 {#if c.focal_lengths.length > FOCAL_SHOWN}
                   <p class="muted more">
-                    and {plural(c.focal_lengths.length - FOCAL_SHOWN, "other")}
+                    {t("count.others", {
+                      count: c.focal_lengths.length - FOCAL_SHOWN,
+                    })}
                   </p>
                 {/if}
               </div>
@@ -243,9 +267,9 @@
     {/if}
     {#snippet failed(e)}
       <p class="error-text" role="alert" data-testid="stats-failed">
-        Statistics could not be shown: {e instanceof Error
-          ? e.message
-          : String(e)}
+        {t("stats.failed", {
+          error: e instanceof Error ? e.message : String(e),
+        })}
       </p>
     {/snippet}
   </svelte:boundary>

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { ApiError, type AppEvent, type ModelView } from "../api";
 
 /** Backend calls the model list needs (injectable for tests). */
@@ -64,7 +65,7 @@ export class Models {
 
 /** `1234567` → `1.2 MB`. */
 export function formatSize(bytes: number): string {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
-  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+  if (bytes >= 1e9) return t("size.gb", { size: (bytes / 1e9).toFixed(1) });
+  if (bytes >= 1e6) return t("size.mb", { size: (bytes / 1e6).toFixed(1) });
+  return t("size.kb", { size: Math.max(1, Math.round(bytes / 1e3)) });
 }

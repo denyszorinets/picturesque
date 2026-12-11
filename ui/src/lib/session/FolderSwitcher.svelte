@@ -72,7 +72,7 @@
   async function chooseFolder() {
     const picked = await api.pickFolders({
       multiple: false,
-      title: "Folder to cull in place",
+      title: t("session.pickTitle"),
     });
     if (picked === null) {
       typing = true;

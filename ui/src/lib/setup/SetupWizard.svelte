@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import type {
@@ -37,13 +38,17 @@
   async function chooseInPlace() {
     const picked = await api.pickFolders({
       multiple: false,
-      title: "Folder to cull in place",
+      title: t("session.folderInput"),
     });
     if (picked === null) inPlace = true;
     else if (picked[0]) await openInPlace(picked[0]);
   }
 
-  const STEPS = ["Output folder", "Your photos", "AI models"] as const;
+  const STEPS = [
+    "setup.step.output",
+    "setup.step.photos",
+    "setup.step.models",
+  ] as const;
   let step = $state(0);
 
   let saved = $state<Settings | null>(null);
@@ -156,37 +161,35 @@
   >
     <header>
       <div>
-        <h2 id="setup-title">Welcome to Picturesque</h2>
-        <p class="muted step">Step {step + 1} of {STEPS.length}</p>
+        <h2 id="setup-title">{t("setup.title")}</h2>
+        <p class="muted step">
+          {t("setup.stepOf", { step: step + 1, total: STEPS.length })}
+        </p>
       </div>
-      <button class="close" aria-label="Close" onclick={onclose}
+      <button class="close" aria-label={t("common.close")} onclick={onclose}
         ><Icon name="x-mark" /></button
       >
     </header>
 
-    <ol class="progress" aria-label="Setup steps">
+    <ol class="progress" aria-label={t("setup.steps")}>
       {#each STEPS as label, i (label)}
-        <li class:done={i < step} class:current={i === step}>{label}</li>
+        <li class:done={i < step} class:current={i === step}>{t(label)}</li>
       {/each}
     </ol>
 
     {#if !saved}
-      {#if !error}<p class="muted">Loading…</p>{/if}
+      {#if !error}<p class="muted">{t("common.loading")}</p>{/if}
     {:else if step === 0}
-      <section aria-label="Output folder">
-        <h3>Choose the output folder for your library</h3>
+      <section aria-label={t("setup.step.output")}>
+        <h3>{t("setup.outputTitle")}</h3>
         <p class="muted">
-          Picturesque <strong>copies</strong> your photos into this folder and organizes
-          the copies here. Culling, sorting and exporting work on these copies. Choose
-          an empty folder with enough free space.
+          <T key="setup.outputHint" />
         </p>
         <p class="safe" data-testid="setup-copy-only">
-          Importing never moves, renames or edits your originals: Picturesque
-          only reads them. Deleting them is a separate step that you can switch
-          on later, and that always asks first.
+          {t("setup.copyOnly")}
         </p>
         <PathInput
-          label="Output folder"
+          label={t("setup.step.output")}
           bind:value={libraryRoot}
           testid="setup-library-root"
           onsubmit={() => canGoOn && void next()}
@@ -194,7 +197,7 @@
         <div class="in-place" data-testid="setup-in-place">
           {#if inPlace}
             <PathInput
-              label="Folder to cull in place"
+              label={t("session.folderInput")}
               bind:value={folderDraft}
               onsubmit={(p) => void openInPlace(p)}
               testid="setup-in-place-path"
@@ -202,24 +205,21 @@
             <button
               class="small"
               disabled={busy || !folderDraft.trim()}
-              onclick={() => void openInPlace(folderDraft)}>Open</button
+              onclick={() => void openInPlace(folderDraft)}
+              >{t("session.open")}</button
             >
           {:else}
             <button
               class="link"
               disabled={busy}
               onclick={() => void chooseInPlace()}
-              data-testid="setup-open-folder"
-              >Or cull a folder where it is, without a library…</button
+              data-testid="setup-open-folder">{t("setup.inPlace")}</button
             >
-            <span class="muted small-note"
-              >Nothing is copied; ratings go to XMP sidecars next to the photos
-              (for example a darktable folder or a memory card).</span
-            >
+            <span class="muted small-note">{t("setup.inPlaceHint")}</span>
           {/if}
         </div>
         <fieldset>
-          <legend>Sort photos into</legend>
+          <legend>{t("setup.sortInto")}</legend>
           {#each presets as preset (preset.id)}
             <label class="preset">
               <input
@@ -237,20 +237,16 @@
         </fieldset>
       </section>
     {:else if step === 1}
-      <section aria-label="Your photos">
-        <h3>Where are your photos now?</h3>
+      <section aria-label={t("setup.step.photos")}>
+        <h3>{t("setup.photosTitle")}</h3>
         <p class="muted">
-          Add the folders to import from, such as a memory card or an old photo
-          folder, outside the output folder. Their photos are
-          <strong>copied</strong> into the output folder, and new photos in them are
-          copied automatically.
+          <T key="setup.photosHint" />
         </p>
         <p class="safe">
-          Importing only reads these folders. Nothing in them is changed, moved
-          or deleted unless you choose so below.
+          {t("setup.readOnly")}
         </p>
         <div class="originals">
-          <label for="setup-originals">After importing</label>
+          <label for="setup-originals">{t("settings.afterImport")}</label>
           <select
             id="setup-originals"
             value={confirmingImmediate
@@ -264,27 +260,19 @@
             disabled={busy || saved === null}
             data-testid="setup-delete-originals"
           >
-            <option value="never">Keep my originals</option>
-            <option value="ask"
-              >Offer to delete originals that are safely copied</option
-            >
+            <option value="never">{t("settings.afterImport.never")}</option>
+            <option value="ask">{t("settings.afterImport.ask")}</option>
             <option value="immediately"
-              >Delete each original right after it is safely copied</option
+              >{t("settings.afterImport.immediately")}</option
             >
           </select>
           <p class="muted">
-            With the offer, you are asked after a folder has been imported. Each
-            original is deleted only if it matches the verified copy in your
-            library, and only after you confirm. Deleting is permanent. You can
-            change this per folder in Activity and in Settings. To import more
-            photos than fit on your disk, choose to delete each original right
-            after it is copied: the space is freed as you go.
+            {t("setup.originalsHint")}
           </p>
         </div>
         {#if !hasLibrary}
           <p class="notice" data-testid="setup-needs-library">
-            No output folder is set yet: photos wait until you choose one (go
-            back, or later in Settings → Library folder).
+            {t("setup.needsLibrary")}
           </p>
         {/if}
         {#if sources.length > 0}
@@ -296,7 +284,7 @@
         {/if}
         <div class="add">
           <PathInput
-            label="Folder to import from"
+            label={t("activity.folderToImport")}
             bind:value={draft}
             multiple
             onpick={(paths) => void addSources(paths)}
@@ -306,18 +294,15 @@
           <button
             onclick={() => void addSources([draft])}
             disabled={busy || draft.trim() === ""}
-            data-testid="setup-add-source">Add</button
+            data-testid="setup-add-source">{t("setup.add")}</button
           >
         </div>
       </section>
     {:else}
-      <section aria-label="AI models">
-        <h3>Download AI models? (optional)</h3>
+      <section aria-label={t("setup.step.models")}>
+        <h3>{t("setup.modelsTitle")}</h3>
         <p class="muted">
-          Aesthetic scores, similar photos, text search and closed-eye detection
-          need AI models. They are downloaded once, then run on this computer
-          offline. Downloads continue in the background; you can also get them
-          later in Settings → AI models.
+          {t("setup.modelsHint")}
         </p>
         <ModelList />
       </section>
@@ -329,19 +314,22 @@
 
     <footer>
       {#if step > 0}
-        <button onclick={() => (step -= 1)} disabled={busy}>Back</button>
+        <button onclick={() => (step -= 1)} disabled={busy}
+          >{t("setup.back")}</button
+        >
       {/if}
       <span class="spacer"></span>
       {#if !last}
         <button onclick={skip} disabled={busy} data-testid="setup-skip"
-          >Skip</button
+          >{t("setup.skip")}</button
         >
       {/if}
       <button
         class="primary"
         onclick={() => void next()}
         disabled={busy || !canGoOn}
-        data-testid="setup-next">{last ? "Done" : "Next"}</button
+        data-testid="setup-next"
+        >{last ? t("common.done") : t("setup.next")}</button
       >
     </footer>
   </div>
