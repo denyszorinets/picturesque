@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   import * as api from "../api";
   import type { OriginalsOffer } from "../api";
   import OriginalsDialog from "./OriginalsDialog.svelte";
@@ -32,10 +33,6 @@
     open = null;
     void load();
   }
-
-  function plural(n: number, word: string): string {
-    return `${n} ${word}${n === 1 ? "" : "s"}`;
-  }
 </script>
 
 {#if offers.length > 0}
@@ -43,13 +40,18 @@
     {#each offers as offer (offer.source_id)}
       <li class="notice">
         <span>
-          <code>{offer.path}</code>: {plural(offer.photos, "photo")} imported. Their
-          originals can be deleted after a check.
+          <T
+            key="offers.imported"
+            params={{
+              path: offer.path,
+              photos: t("count.photos", { count: offer.photos }),
+            }}
+          />
         </span>
         <button
           onclick={() => (open = offer)}
           data-testid={`originals-offer-${offer.source_id}`}
-          >Delete originals…</button
+          >{t("offers.delete")}</button
         >
       </li>
     {/each}

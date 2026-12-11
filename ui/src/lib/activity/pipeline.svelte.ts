@@ -1,3 +1,4 @@
+import { t, type MessageKey } from "../i18n";
 import {
   ApiError,
   type AppEvent,
@@ -59,14 +60,14 @@ export interface Step {
 }
 
 export const STEP_LABELS = [
-  "Found",
-  "Read",
-  "Copied",
-  "Verified",
-  "Catalogued",
-  "Thumbnail",
-  "Analyzed",
-] as const;
+  "activity.step.found",
+  "activity.step.read",
+  "activity.step.copied",
+  "activity.step.verified",
+  "activity.step.catalogued",
+  "activity.step.thumbnail",
+  "activity.step.analyzed",
+] as const satisfies readonly MessageKey[];
 
 /** Where a photo is, step by step, as the activity view shows it. */
 export function steps(job: JobView): Step[] {
@@ -80,11 +81,11 @@ export function steps(job: JobView): Step[] {
   };
   const done = reached[job.stage];
   const result: Step[] = STEP_LABELS.map((label, i) => ({
-    label,
+    label: t(label),
     state: i < done ? "done" : "pending",
   }));
   const set = (i: number, state: StepState, detail?: string) => {
-    result[i] = { label: STEP_LABELS[i] ?? "", state, detail };
+    result[i] = { label: t(STEP_LABELS[i]!), state, detail };
   };
   switch (job.stage) {
     case "reading":
@@ -107,7 +108,7 @@ export function steps(job: JobView): Step[] {
     case "imported": {
       set(5, job.thumbnail ? "done" : "active");
       const [analyzed, total] = job.analysis ?? [0, 0];
-      if (total === 0) set(6, "skipped", "no analyzers");
+      if (total === 0) set(6, "skipped", t("activity.step.noAnalyzers"));
       else if (analyzed >= total) set(6, "done");
       else set(6, "active", `${analyzed}/${total}`);
       break;
