@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import type { Ring } from "./ring";
 
   interface Props {
@@ -68,14 +69,14 @@
       </svg>
       <span class="label" data-testid="{testid}-label">{ring.label}</span>
       {#if ring.failed > 0}
-        <span class="failed">{ring.failed} failed</span>
+        <span class="failed">{t("ring.failed", { count: ring.failed })}</span>
       {/if}
     </button>
     {#if open}
       <div
         class="popover"
         role="dialog"
-        aria-label="Background work"
+        aria-label={t("ring.background")}
         tabindex="-1"
         {onkeydown}
         data-testid="activity-popover"
@@ -90,7 +91,7 @@
           onclick={() => {
             open = false;
             onactivity?.();
-          }}>Open Activity</button
+          }}>{t("ring.openActivity")}</button
         >
       </div>
     {/if}

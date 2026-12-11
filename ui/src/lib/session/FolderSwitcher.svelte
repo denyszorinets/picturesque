@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import type { Settings } from "../api";
@@ -96,10 +97,10 @@
     onclick={() => (open = !open)}
     aria-expanded={open}
     aria-haspopup="menu"
-    aria-label={`Culling: ${sessionLabel(settings)}. Open another folder or the library`}
+    aria-label={t("session.switcher", { name: sessionLabel(settings) })}
     title={settings.open_folder
-      ? `Culling ${settings.open_folder} in place`
-      : "Culling the library"}
+      ? t("session.cullingFolder", { folder: settings.open_folder })
+      : t("session.cullingLibrary")}
     data-testid="session-switcher"
   >
     <Icon name={settings.open_folder ? "folder-open" : "photo"} />
@@ -119,8 +120,8 @@
           >{#if !settings.open_folder}<Icon name="check" />{/if}</span
         >
         <span>
-          Library
-          <span class="muted small">Photos copied into your library</span>
+          {t("session.library")}
+          <span class="muted small">{t("session.libraryHint")}</span>
         </span>
       </button>
       {#if settings.open_folder}
@@ -137,7 +138,7 @@
         </div>
       {/if}
       {#if recent.length > 0}
-        <p class="group muted">Recent folders</p>
+        <p class="group muted">{t("session.recent")}</p>
         {#each recent as folder (folder.path)}
           <button
             role="menuitemradio"
@@ -159,7 +160,7 @@
       {#if typing}
         <div class="typing">
           <PathInput
-            label="Folder to cull in place"
+            label={t("session.folderInput")}
             bind:value={draft}
             onsubmit={(path) =>
               path.trim() && void leave(() => api.openFolder(path.trim()))}
@@ -169,7 +170,7 @@
             class="primary small"
             disabled={busy || !draft.trim()}
             onclick={() => void leave(() => api.openFolder(draft.trim()))}
-            data-testid="open-folder-go">Open</button
+            data-testid="open-folder-go">{t("session.open")}</button
           >
         </div>
       {:else}
@@ -181,11 +182,8 @@
         >
           <span class="check">＋</span>
           <span>
-            Open folder…
-            <span class="muted small"
-              >Cull photos where they are; ratings go to XMP sidecars next to
-              them</span
-            >
+            {t("session.openFolder")}
+            <span class="muted small">{t("session.openFolderHint")}</span>
           </span>
         </button>
       {/if}
@@ -193,33 +191,30 @@
         {@const pending = confirming}
         <div class="confirm" role="alert" data-testid="switch-confirm">
           <p>
-            {pending.labels}
-            {pending.labels === 1 ? "photo" : "photos"} in this folder
-            {pending.labels === 1 ? "has" : "have"} not got
-            {pending.labels === 1 ? "its" : "their"} auto-pick label yet.
+            {t("session.unlabelled", { count: pending.labels })}
           </p>
           <div class="confirm-actions">
             <button
               class="primary small"
               disabled={busy}
               onclick={() => void run(pending.change, true)}
-              data-testid="switch-finish">Write labels, then switch</button
+              data-testid="switch-finish">{t("session.writeLabels")}</button
             >
             <button
               class="small"
               disabled={busy}
               onclick={() => void run(pending.change)}
-              data-testid="switch-anyway">Switch without</button
+              data-testid="switch-anyway">{t("session.switchAnyway")}</button
             >
             <button
               class="small"
               disabled={busy}
-              onclick={() => (confirming = null)}>Cancel</button
+              onclick={() => (confirming = null)}>{t("common.cancel")}</button
             >
           </div>
         </div>
       {/if}
-      {#if busy}<p class="muted small status">Opening…</p>{/if}
+      {#if busy}<p class="muted small status">{t("session.opening")}</p>{/if}
       {#if error}<p class="error-text small status" role="alert">
           {error}
         </p>{/if}

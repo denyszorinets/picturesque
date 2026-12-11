@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   interface Props {
     /** Where it applies, for the text: a folder path, or all folders. */
     scope?: string | null;
@@ -20,35 +21,33 @@
     class="dialog card"
     role="dialog"
     aria-modal="true"
-    aria-label="Delete originals right after importing"
+    aria-label={t("immediate.label")}
     data-testid="immediate-dialog"
   >
-    <h2>Delete originals right after importing?</h2>
+    <h2>{t("immediate.title")}</h2>
     <p>
-      {#if scope}Photos imported from <strong>{scope}</strong>{:else}Photos
-        imported from any folder that follows this setting{/if}
-      are deleted from there as soon as their copy in your library is verified, one
-      by one, while the import is still running. This frees the space as you go. Photos
-      imported earlier whose originals are still there are cleared as well, right
-      after you confirm.
+      {#if scope}<T
+          key="immediate.scope"
+          params={{ folder: scope }}
+        />{:else}{t("immediate.anyFolder")}{/if}
     </p>
     <ul>
       <li>
-        Deleting is <strong>permanent</strong>: there is no trash and no undo.
+        <T key="immediate.permanent" />
       </li>
       <li>
-        Each original is deleted only if it still matches the verified library
-        copy byte for byte, and it has not changed since it was imported.
-        Anything else stays and is listed in the import log.
+        {t("immediate.checked")}
       </li>
       <li>
-        Your library disk is the only copy afterwards. Keep a backup of it.
+        {t("immediate.backup")}
       </li>
     </ul>
     <div class="actions">
-      <button onclick={oncancel} data-testid="immediate-cancel">Cancel</button>
+      <button onclick={oncancel} data-testid="immediate-cancel"
+        >{t("common.cancel")}</button
+      >
       <button class="danger" onclick={onconfirm} data-testid="immediate-confirm"
-        >Delete originals right away</button
+        >{t("immediate.confirm")}</button
       >
     </div>
   </div>

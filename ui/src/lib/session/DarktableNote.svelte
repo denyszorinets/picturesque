@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   import ExternalLink from "../components/ExternalLink.svelte";
   import { DARKTABLE_GUIDE } from "../help/shortcuts";
 
@@ -27,17 +28,14 @@
 {#if !hidden}
   <aside class="note" data-testid="darktable-note">
     <p>
-      <strong>Using darktable?</strong> If it already knows this folder, close
-      it while you cull, and turn on
-      <em>look for updated XMP files on startup</em>
-      in its preferences so it takes your picks.
-      <ExternalLink href={DARKTABLE_GUIDE}>How it works</ExternalLink>
+      <T key="darktable.note" />
+      <ExternalLink href={DARKTABLE_GUIDE}>{t("darktable.how")}</ExternalLink>
     </p>
     <button
       class="link"
       onclick={dismiss}
-      aria-label="Hide this note"
-      data-testid="darktable-note-dismiss">Got it</button
+      aria-label={t("darktable.hide")}
+      data-testid="darktable-note-dismiss">{t("darktable.gotIt")}</button
     >
   </aside>
 {/if}
