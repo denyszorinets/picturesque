@@ -130,6 +130,7 @@ fn score(id: i64, score: f32) -> PhotoScore {
         eyes_closed: None,
         faces: 0,
         keeper: false,
+        reject: None,
     }
 }
 
@@ -1514,4 +1515,54 @@ fn facets_count_the_series_left_to_decide() {
     };
     let f = c.facets(Some(&picks_only)).unwrap();
     assert_eq!((f.series, f.series_undecided), (1, 0));
+}
+
+#[test]
+fn suggested_rejects_show_until_the_photo_is_decided() {
+    use picturesque_app::library::SuggestedReject;
+    use picturesque_core::ranking::RejectReason;
+
+    let c = sample();
+    c.replace_scores(&[
+        PhotoScore {
+            reject: Some(RejectReason::Blurred),
+            ..score(1, 0.2)
+        },
+        PhotoScore {
+            reject: Some(RejectReason::Duplicate),
+            ..score(2, 0.4)
+        },
+        score(3, 0.9),
+    ])
+    .unwrap();
+    let suggested = |c: &SqliteCatalog| -> Vec<(i64, Option<SuggestedReject>)> {
+        let mut v: Vec<_> = c
+            .query(&PhotoQuery::default())
+            .unwrap()
+            .photos
+            .iter()
+            .filter(|p| p.id <= 3)
+            .map(|p| (p.id, p.suggested_reject))
+            .collect();
+        v.sort_unstable_by_key(|(id, _)| *id);
+        v
+    };
+    assert_eq!(
+        suggested(&c),
+        [
+            (1, Some(SuggestedReject::Blurred)),
+            (2, Some(SuggestedReject::Duplicate)),
+            (3, None)
+        ]
+    );
+    // The user's decision wins: a decided photo is no longer a suggestion.
+    c.set_decision(
+        PhotoId(2),
+        Decision {
+            flag: Flag::Pick,
+            rating: Rating::new(0).unwrap(),
+        },
+    )
+    .unwrap();
+    assert_eq!(suggested(&c)[1], (2, None));
 }

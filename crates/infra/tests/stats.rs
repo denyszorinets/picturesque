@@ -60,6 +60,7 @@ fn keeper(id: PhotoId) -> PhotoScore {
         eyes_closed: None,
         faces: 0,
         keeper: true,
+        reject: None,
     }
 }
 

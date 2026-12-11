@@ -19,7 +19,7 @@ use picturesque_core::clip::Embedding;
 use picturesque_core::photo::PhotoId;
 use picturesque_core::quality::TechnicalScores;
 use picturesque_core::ranking::{
-    Candidate, FaceSignal, Standing, best, is_keeper, photo_quality, rank,
+    Candidate, Contender, FaceSignal, Standing, best, is_keeper, photo_quality, rank,
 };
 use picturesque_core::series::{
     EditLevel, Edits, SUBJECT_PROMPTS, SeriesEdit, SeriesFacts, SeriesInput, Subject, SubjectCues,
@@ -542,6 +542,16 @@ impl SeriesService {
             );
         }
         let auto_pick = settings.auto_pick;
+        let rejects = if auto_pick.suggest_rejects {
+            suggest::suggested_rejects(&series, |id| Contender {
+                scores: scores.get(&id).copied(),
+                score: None,
+                rejected: rejected.contains(&id),
+                signature: signatures.get(&id).copied(),
+            })
+        } else {
+            HashMap::new()
+        };
         let mut qualities: Vec<PhotoScore> = scores
             .keys()
             .filter_map(|id| {
@@ -561,6 +571,7 @@ impl SeriesService {
                             standing.get(id).copied().unwrap_or(Standing::Alone),
                             auto_pick.min_quality as f32,
                         ),
+                    reject: rejects.get(id).copied(),
                 })
             })
             .collect();
@@ -709,6 +720,7 @@ fn settle(rx: &Receiver<()>, quiet: Duration, max_wait: Duration) -> bool {
 }
 
 mod critique;
+mod suggest;
 
 #[cfg(test)]
 mod tests;

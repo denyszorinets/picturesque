@@ -11,6 +11,7 @@ use picturesque_app::ports::catalog::CatalogError;
 use picturesque_core::decision::{Decision, Flag, Rating};
 use picturesque_core::metadata::{Camera, Orientation};
 use picturesque_core::photo::PhotoId;
+use picturesque_core::ranking::RejectReason;
 use picturesque_core::series::Subject;
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
@@ -479,7 +480,8 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 sm.leaf_id, (SELECT count(*) FROM series_member z WHERE z.leaf_id = sm.leaf_id),
                 sm.subject, sm.pose, sm.view, sm.settings_tag,
                 {GROUP_START_SQL},
-                CASE WHEN {GROUP_START_SQL} IS NULL THEN CAST(p.id AS TEXT) ELSE {LEAF_KEY_SQL} END
+                CASE WHEN {GROUP_START_SQL} IS NULL THEN CAST(p.id AS TEXT) ELSE {LEAF_KEY_SQL} END,
+                CASE WHEN coalesce(d.flag, 'unflagged') = 'unflagged' THEN pss.reject_reason END
          FROM ({page}) pg JOIN photo p ON p.id = pg.id
                 LEFT JOIN decision d ON d.photo_id = p.id
                 LEFT JOIN series_member sm ON sm.photo_id = p.id
@@ -537,6 +539,10 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 eyes_closed: row.get(19)?,
                 faces: row.get(20)?,
                 keeper: row.get(21)?,
+                suggested_reject: row
+                    .get::<_, Option<String>>(31)?
+                    .and_then(|r| RejectReason::parse(&r))
+                    .map(Into::into),
             };
             // The exact stored score and the series position, for the cursor.
             Ok((summary, quality, (row.get(29)?, row.get(30)?)))

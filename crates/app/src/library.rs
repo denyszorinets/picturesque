@@ -209,6 +209,28 @@ pub struct PhotoSummary {
     /// Suggested as a keeper by auto-pick. It shows as *auto-picked* while
     /// the photo is unflagged; the user's pick or reject wins.
     pub keeper: bool,
+    /// Suggested for rejection, and why; only while the photo is unflagged.
+    pub suggested_reject: Option<SuggestedReject>,
+}
+
+/// Why a photo is suggested for rejection (`core::ranking::RejectReason`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SuggestedReject {
+    /// Far less detail than the best photo of its series.
+    Blurred,
+    /// Nearly the same as the best photo of its series, and scored lower.
+    Duplicate,
+}
+
+impl From<picturesque_core::ranking::RejectReason> for SuggestedReject {
+    fn from(r: picturesque_core::ranking::RejectReason) -> Self {
+        match r {
+            picturesque_core::ranking::RejectReason::Blurred => Self::Blurred,
+            picturesque_core::ranking::RejectReason::Duplicate => Self::Duplicate,
+        }
+    }
 }
 
 /// A page of results.

@@ -15,6 +15,9 @@
 
 use serde::{Deserialize, Serialize};
 
+mod rejects;
+pub use rejects::{BLURRED_AT_MOST, Contender, DUPLICATE_MARGIN, RejectReason, suggest_reject};
+
 use crate::photo::PhotoId;
 use crate::quality::TechnicalScores;
 

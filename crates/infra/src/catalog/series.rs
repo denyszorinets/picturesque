@@ -321,8 +321,9 @@ impl SqliteCatalog {
         {
             let mut insert = tx
                 .prepare(
-                    "INSERT INTO photo_score (photo_id, score, aesthetic, eyes_closed, faces, keeper, critique)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    "INSERT INTO photo_score
+                        (photo_id, score, aesthetic, eyes_closed, faces, keeper, critique, reject_reason)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 )
                 .map_err(storage)?;
             for s in scores {
@@ -334,7 +335,8 @@ impl SqliteCatalog {
                         s.eyes_closed,
                         s.faces,
                         s.keeper,
-                        s.critique.map(f64::from)
+                        s.critique.map(f64::from),
+                        s.reject.map(|r| r.as_str())
                     ])
                     .map_err(storage)?;
             }
