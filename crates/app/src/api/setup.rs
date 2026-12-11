@@ -61,6 +61,11 @@ impl Api {
             Arc::clone(&events) as Arc<dyn EventSink>,
         ));
         let _ = events.series.set(Arc::clone(&series));
+        let people = Arc::new(PeopleService::new(
+            Arc::clone(&ctx.people_store),
+            Arc::clone(&ctx.catalog),
+        ));
+        let _ = events.people.set(Arc::clone(&people));
         let embeddings = Arc::new(EmbeddingIndex::new(Arc::clone(&ctx.catalog)));
         let _ = events.embeddings.set(Arc::clone(&embeddings));
         let pipeline = Arc::new(ImportPipeline::new(PipelineDeps {
@@ -170,6 +175,7 @@ impl Api {
             sidecars,
             analysis,
             series,
+            people,
             models,
             embeddings,
         })

@@ -36,6 +36,7 @@ import type { PhotoDetail } from "./generated/PhotoDetail";
 import type { LibraryStats } from "./generated/LibraryStats";
 import type { LibraryInsights } from "./generated/LibraryInsights";
 import type { PhotoFacets } from "./generated/PhotoFacets";
+import type { PersonView } from "./generated/PersonView";
 import type { ReanalyzeResult } from "./generated/ReanalyzeResult";
 import type { PhotoPage } from "./generated/PhotoPage";
 import type { PhotoQuery } from "./generated/PhotoQuery";
@@ -97,6 +98,9 @@ export type { DecisionChange } from "./generated/DecisionChange";
 export type { DecisionView } from "./generated/DecisionView";
 export type { PhotoDetail } from "./generated/PhotoDetail";
 export type { PhotoFacets } from "./generated/PhotoFacets";
+export type { PersonView } from "./generated/PersonView";
+export type { FacePerson } from "./generated/FacePerson";
+export type { FaceBox } from "./generated/FaceBox";
 export type { PhotoPage } from "./generated/PhotoPage";
 export type { PhotoQuery } from "./generated/PhotoQuery";
 export type { PhotoSummary } from "./generated/PhotoSummary";
@@ -363,6 +367,17 @@ export function queryPhotos(query: PhotoQuery = {}): Promise<PhotoPage> {
 export function photoFacets(filter?: PhotoQuery): Promise<PhotoFacets> {
   return transport.call<PhotoFacets>(
     "photo_facets",
+    filter ? { filter } : undefined,
+  );
+}
+
+/**
+ * People in the photos matching `filter` (all photos without one), with at
+ * least two photos each, most photos first, with their best photo there.
+ */
+export function people(filter?: PhotoQuery): Promise<PersonView[]> {
+  return transport.call<PersonView[]>(
+    "people",
     filter ? { filter } : undefined,
   );
 }

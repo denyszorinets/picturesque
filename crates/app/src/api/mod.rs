@@ -29,6 +29,7 @@ use crate::library::{
 };
 use crate::models::{ModelArgs, ModelError, ModelService};
 use crate::originals::OriginalsChoice;
+use crate::people::{PeopleArgs, PeopleService};
 use crate::pipeline::{
     AddSourceArgs, ImportPipeline, JobsArgs, LogArgs, OriginalsArgs, OriginalsPlanArgs,
     PipelineDeps, PipelineError, RetryArgs, ScanArgs, SourceArgs, SourceOriginalsArgs,
@@ -91,6 +92,8 @@ pub struct AppContext {
     pub models: Vec<ModelSpec>,
     /// Where downloaded models are kept.
     pub model_store: Arc<dyn ModelStore>,
+    /// Faces grouped into people (usually the catalog).
+    pub people_store: Arc<dyn crate::ports::people::PeopleStore>,
     /// Import sources, jobs and the pipeline log (usually the catalog).
     pub pipeline_store: Arc<dyn PipelineStore>,
     /// Change notifications for watched import folders.
@@ -145,6 +148,7 @@ pub struct Api {
     sidecars: Arc<SidecarService>,
     analysis: Arc<AnalysisService>,
     series: Arc<SeriesService>,
+    people: Arc<PeopleService>,
     ai: AiService,
     critic: Arc<crate::critic::CritiqueService>,
     background_critic: Arc<crate::critic::background::BackgroundCritic>,
@@ -232,6 +236,7 @@ impl Api {
         self.sidecars.start();
         self.analysis.start(analysis_workers());
         self.series.start();
+        self.people.start();
         self.pipeline.start();
         self.background_critic.start();
     }
@@ -244,6 +249,7 @@ impl Api {
         self.pipeline.stop();
         self.analysis.stop();
         self.series.stop();
+        self.people.stop();
         self.thumbnails.stop();
         self.background_critic.stop();
     }
@@ -291,6 +297,11 @@ impl Api {
     /// Recomputes series now (tests and tools).
     pub fn recompute_series(&self) -> Result<usize, ApiError> {
         self.series.recompute().map_err(catalog_error)
+    }
+
+    /// Groups faces into people now (tests and tools).
+    pub fn regroup_people(&self) -> Result<usize, ApiError> {
+        self.people.regroup().map_err(catalog_error)
     }
 
     /// Runs all pending analysis on the calling thread (tests and tools).

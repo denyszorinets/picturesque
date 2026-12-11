@@ -147,3 +147,13 @@ Photo analysis (scores, hashes, AI models) is a queue of analyzers run over
 every photo's preview, with results stored per analyzer version; photos on
 screen go first
 (:doc:`ADR-0011 </architecture/decisions/0011-resumable-background-analysis>`).
+
+People are grouped after analysis by ``PeopleService`` in ``app``, which
+the analysis hook triggers after ``AnalysisProgress`` (debounced like
+series). It groups photos in chunks of 500, stops between chunks, resumes
+from ``person_scan`` and keeps the person centroids in memory. It reads
+and writes through the ``PeopleStore`` port (``ports/people.rs``:
+``reset_people``, ``ungrouped_photos``, ``person_faces``, ``record_people``,
+``people``, ``photo_people``), implemented by the SQLite catalog in
+``infra``; the grouping rules are pure code in ``core::people``
+(:doc:`ADR-0021 </architecture/decisions/0021-library-wide-people>`).

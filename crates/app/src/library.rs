@@ -94,6 +94,9 @@ pub struct PhotoQuery {
     /// not yet analyzed by the face models).
     #[ts(optional)]
     pub people: Option<bool>,
+    /// Only photos showing this person (`people`).
+    #[ts(optional, type = "number")]
+    pub person: Option<i64>,
     /// Only these photos (at most 1000).
     #[ts(optional, type = "number[]")]
     pub photo_ids: Option<Vec<i64>>,
@@ -357,6 +360,8 @@ pub struct PhotoDetail {
     /// Faces found, largest first; `null` until the face models analyzed
     /// the photo.
     pub faces: Option<Vec<crate::analysis::faces::FaceView>>,
+    /// The person of each face grouped into one (`people`).
+    pub people: Vec<crate::people::FacePerson>,
     /// Combined quality, 0–1, from every analysis so far
     /// (`core::ranking::photo_quality`); `null` before technical analysis.
     pub score: Option<f32>,
@@ -490,6 +495,7 @@ impl PhotoDetail {
             taste: None,
             critique_score: None,
             faces: None,
+            people: Vec::new(),
             score: None,
             reasons: Vec::new(),
             files: photo

@@ -589,6 +589,13 @@ every photo and judges each one:
   of 44 MB). Series use it to keep two people apart
   (:ref:`features-series-hierarchy`). Signatures never leave the device
   and are not shown. Only faces at least 40 pixels tall get one.
+- **People.** After analysis, faces are also grouped into people across
+  the whole library, in the background. Good views of a face (large,
+  frontal, clearly found) start and shape a person; other faces only join
+  one they clearly resemble. A person is listed once they are in at least
+  two photos. People are unnamed for now and are called **Person N**; a
+  regroup after an update of the face models can renumber them. Browse
+  them in the filter panel (:doc:`library`, Filters) and the loupe.
 
 The loupe lists the faces, how many have closed eyes and how sharp the
 sharpest face is. Up to eight faces per photo are examined, largest first.

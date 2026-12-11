@@ -26,9 +26,12 @@
     critic: CriticStatus | null;
     /** The library folder, to show files in the file manager. */
     libraryFolder: string | null;
+    /** Shows only the photos of a person. */
+    onperson?: (personId: number) => void;
   }
 
-  let { photo, detail, detailError, critic, libraryFolder }: Props = $props();
+  let { photo, detail, detailError, critic, libraryFolder, onperson }: Props =
+    $props();
 
   const percent = (score: number) => `${Math.round(score * 100)}%`;
 
@@ -127,6 +130,23 @@
           })}
         </dd>
       {/if}
+      {#if detail.people.length > 0 && onperson}
+        <dt>{t("loupe.people")}</dt>
+        <dd class="people" data-testid="loupe-people">
+          {#each detail.people as person (person.face)}
+            <button
+              class="link"
+              title={t("loupe.personTitle")}
+              data-testid={`loupe-person-${person.person_id}`}
+              onclick={() => onperson(person.person_id)}
+              >{t("loupe.person", {
+                id: String(person.person_id),
+                photos: t("count.photos", { count: person.photos }),
+              })}</button
+            >
+          {/each}
+        </dd>
+      {/if}
       {#if detail.width && detail.height}<dt>{t("loupe.size")}</dt>
         <dd>{detail.width} × {detail.height}</dd>{/if}
       {#if detail.place}<dt>{t("loupe.place")}</dt>
@@ -221,6 +241,22 @@
 
   .file {
     margin-bottom: 0.2rem;
+  }
+
+  .people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.6rem;
+  }
+
+  .people button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
   }
 
   .why {

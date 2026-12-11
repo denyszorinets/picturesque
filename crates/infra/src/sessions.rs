@@ -87,6 +87,7 @@ impl ContextFactory for StandardSessions {
             }
         };
         Ok(AppContext {
+            people_store: catalog.clone(),
             pipeline_store: catalog.clone(),
             settings_store: self.library.clone(),
             catalog,

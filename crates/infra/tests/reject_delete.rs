@@ -81,6 +81,7 @@ fn deletes_rejects_from_disk_and_catalog_and_remembers_them() {
     );
     let c = add(&catalog, &lib, &[("2026/c.JPG", MediaFormat::Jpeg)]);
     let api = Api::new(AppContext {
+        people_store: catalog.clone(),
         pipeline_store: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
         critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),

@@ -52,6 +52,9 @@ struct State {
     sync_fails: bool,
 }
 
+mod people;
+pub use people::MemoryPeople;
+
 /// In-memory file system with failure injection. Paths are absolute.
 #[derive(Default)]
 pub struct MemFs {
@@ -1510,6 +1513,7 @@ impl crate::ports::sidecars::SidecarStore for MemorySidecars {
 
 /// Everything a test needs, with handles to inspect afterwards.
 pub struct TestWorld {
+    pub people: Arc<MemoryPeople>,
     pub fs: Arc<MemFs>,
     pub settings: Arc<MemorySettings>,
     pub catalog: Arc<MemoryCatalog>,
@@ -1672,13 +1676,15 @@ impl TestWorld {
     pub fn with_decoder(fs: MemFs, metadata: FakeMetadata, decoder: FakeDecoder) -> Self {
         let fs = Arc::new(fs);
         let _ = decoder.fs.set(Arc::clone(&fs));
+        let catalog: Arc<MemoryCatalog> = Arc::default();
         Self {
+            people: Arc::new(MemoryPeople::new(Arc::clone(&catalog))),
             decoder: Arc::new(decoder),
             sidecars: Arc::default(),
             pixels: Arc::default(),
             fs,
             settings: Arc::default(),
-            catalog: Arc::default(),
+            catalog,
             metadata: Arc::new(metadata),
             events: Arc::default(),
             pipeline: Arc::default(),
@@ -1721,6 +1727,7 @@ impl TestWorld {
             inference: Arc::new(FakeInference::new(&[])),
             models: Vec::new(),
             model_store: Arc::new(MemoryModelStore::default()),
+            people_store: self.people.clone(),
             pipeline_store: self.pipeline.clone(),
             watcher: self.watcher.clone(),
             critic: self.critic.clone(),

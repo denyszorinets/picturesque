@@ -118,7 +118,19 @@ Commands
    ``suggested_reject`` (``"blurred"``, ``"duplicate"`` or ``null``;
    always ``null`` once the photo is flagged,
    :ref:`features-library-suggested-rejects`).
+   ``person`` (a person id from ``people``) keeps photos showing that
+   person.
    Facets include ``auto_picked``, the number of auto-picked photos.
+
+``people``
+   Optional ``{ "filter": PhotoQuery }``. The people in the photos
+   matching the filter (all photos without one), most photos first. A
+   ``PersonView`` is ``{ "id", "photos", "best_photo_id", "face" }``:
+   ``photos`` counts matching photos showing the person, ``best_photo_id``
+   is the best of them, and ``face`` is the person's face in it
+   (``x``, ``y``, ``width``, ``height`` as fractions of the photo, or
+   ``null``). Only people in at least 2 photos are listed
+   (:doc:`/architecture/decisions/0021-library-wide-people`).
 
 ``get_photo``
    ``{ "photo_id": 7 }``. A ``PhotoDetail``: capture time and UTC offset,
@@ -138,7 +150,9 @@ Commands
    fractions of the photo, detector ``score``, ``eyes_closed`` —
    ``true``, ``false`` or ``null`` when undecided — ``eye_openness`` and
    ``sharpness`` 0–1; ``null`` until the face models analyzed the photo, see
-   :ref:`features-ai-faces`), ``score``, the combined quality 0–1
+   :ref:`features-ai-faces`), ``people`` (one ``FacePerson`` per grouped
+   face: ``face``, the index in ``faces``; ``person_id``; ``photos``, the
+   photos in the library showing the person), ``score``, the combined quality 0–1
    (:ref:`features-series-score`), and ``reasons``: why it scored so,
    most important first, each ``{ "tone": "good" | "bad" | "info",
    "text": "Eyes closed: the score is halved" }``. Unknown photos are ``not_found``.

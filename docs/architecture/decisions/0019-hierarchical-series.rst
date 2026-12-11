@@ -78,7 +78,9 @@ signature (no face, face under 40 px, back turned) stays with the photo
 before it. People are numbered by first appearance. On the four face
 fixtures different people scored 0.03-0.23 and a mirrored, rescaled copy
 of one photo 0.87. There is no user correction for people yet, and the
-photos of one person are not joined across time groups.
+photos of one person are not joined across time groups. Library-wide
+people are :doc:`ADR-0021 <0021-library-wide-people>`; series still use
+their own 0.363 single-link within a branch.
 
 **Pose, person.** RTMO-s body7 (640x640 ONNX, OpenMMLab, Apache-2.0), a
 one-stage multi-person COCO-17 keypoint model. The subject is the largest

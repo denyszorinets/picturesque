@@ -256,6 +256,12 @@ The **Filters** panel beside the timeline (toggle it with the
      - Hides photos that are in a series but are not its best photo
        (:ref:`features-series`); photos in no series stay.
 
+**People in view** (in the Quality section, under People) shows a face for each person in the
+photos currently shown, with a photo count. Click one to show only that
+person's photos; the chip reads **Person N**. People are unnamed for now.
+The loupe info panel has a **People** row with a link for each person in
+the photo (*Person N · K photos*) that applies the same filter.
+
 Filters combine: *Picks* with *3★+* in *Lisbon* shows picked photos of
 three stars or more taken in Lisbon. Every option shows how many photos
 in the library have it. Active filters appear as chips above the

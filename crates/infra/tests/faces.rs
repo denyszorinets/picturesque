@@ -20,6 +20,7 @@ use picturesque_app::ports::settings::SettingsStore;
 use picturesque_app::settings::Settings;
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
+use picturesque_core::people::{Grade, People};
 use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
 use picturesque_core::series::{SAME_PERSON, face_similarity};
 use picturesque_infra::catalog::SqliteCatalog;
@@ -106,6 +107,7 @@ fn closed_eye_fixtures_are_detected() {
         photos.push(((*name).to_owned(), id));
     }
     let api = Api::new(AppContext {
+        people_store: catalog.clone(),
         pipeline_store: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
         critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),
@@ -172,4 +174,11 @@ fn closed_eye_fixtures_are_detected() {
             assert!(s < SAME_PERSON, "{a_name} vs {b_name}: {s}");
         }
     }
+    // Grouped library-wide, the four faces are four people.
+    let mut people = People::default();
+    let grouped: Vec<_> = mains
+        .iter()
+        .map(|(_, s)| people.assign(s, Grade::Seed))
+        .collect();
+    assert_eq!(people.len(), 4, "{grouped:?}");
 }

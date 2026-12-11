@@ -15,6 +15,7 @@ pub(in crate::api) const COMMANDS: &[&str] = &[
     "photo_series",
     "edit_series",
     "choose_best",
+    "people",
 ];
 
 impl Api {
@@ -59,6 +60,7 @@ impl Api {
                 detail.taste = analyzed.taste;
                 detail.critique_score = analyzed.critique;
                 detail.faces = analyzed.faces.clone();
+                detail.people = self.people.photo_people(id).map_err(catalog_error)?;
                 detail.score = analyzed.score;
                 let series = self.series.view(id).map_err(catalog_error)?;
                 let best = match series.best_photo_id {
@@ -88,6 +90,18 @@ impl Api {
                 self.series.notify();
                 self.background_critic.wake();
                 respond(decisions)
+            }
+            "people" => {
+                let args: PeopleArgs = if args.is_null() {
+                    PeopleArgs::default()
+                } else {
+                    parse_args(command, args)?
+                };
+                if let Some(f) = &args.filter {
+                    f.validate()
+                        .map_err(|m| ApiError::new(ApiErrorCode::InvalidArguments, m))?;
+                }
+                respond(self.people.people(&args).map_err(catalog_error)?)
             }
             "photo_facets" => {
                 let FacetsArgs { filter } = if args.is_null() {

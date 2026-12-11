@@ -79,6 +79,7 @@ fn people_and_their_poses_are_found_on_real_photos() {
         photos.push((name, id));
     }
     let api = Api::new(AppContext {
+        people_store: catalog.clone(),
         pipeline_store: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
         critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),

@@ -51,6 +51,7 @@ interface Saved {
   bestOnly: boolean;
   hideClosedEyes: boolean;
   people: boolean | null;
+  person: number | null;
   search: string;
   stacked: boolean;
   sort: PhotoSort;
@@ -84,6 +85,8 @@ export class Filters {
   hideClosedEyes = $state(false);
   /** Only photos with (`true`) or without (`false`) people. */
   people = $state<boolean | null>(null);
+  /** Only photos of this person (`people`). */
+  person = $state<number | null>(null);
   /** A description to search for; results replace the timeline. */
   search = $state("");
   /** Timeline order. Not a filter: kept by `clear`. */
@@ -128,6 +131,7 @@ export class Filters {
         this.search = saved.search ?? "";
         this.hideClosedEyes = saved.hideClosedEyes ?? false;
         this.people = saved.people ?? null;
+        this.person = saved.person ?? null;
         this.stacked = saved.stacked ?? false;
         this.sort = saved.sort ?? "captured_desc";
       }
@@ -159,6 +163,7 @@ export class Filters {
     if (this.minScores.critique > 0) q.min_critique = this.minScores.critique;
     if (this.hideClosedEyes) q.hide_closed_eyes = true;
     if (this.people !== null) q.people = this.people;
+    if (this.person !== null) q.person = this.person;
     if (this.bestOnly) q.best_only = true;
     if (this.sort !== "captured_desc") q.sort = this.sort;
     if (this.stacked) {
@@ -237,6 +242,11 @@ export class Filters {
           : t("filter.chip.noPeople"),
         clear: () => (this.people = null),
       });
+    if (this.person !== null)
+      chips.push({
+        label: t("filter.chip.person", { id: String(this.person) }),
+        clear: () => (this.person = null),
+      });
     if (this.search)
       chips.push({
         label: t("filter.chip.search", { search: this.search }),
@@ -269,6 +279,7 @@ export class Filters {
     this.bestOnly = false;
     this.hideClosedEyes = false;
     this.people = null;
+    this.person = null;
     this.search = "";
   }
 
@@ -287,6 +298,7 @@ export class Filters {
       bestOnly: this.bestOnly,
       hideClosedEyes: this.hideClosedEyes,
       people: this.people,
+      person: this.person,
       search: this.search,
       stacked: this.stacked,
       sort: this.sort,

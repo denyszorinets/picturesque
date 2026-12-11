@@ -704,7 +704,7 @@ fn worker(service: &SeriesService, rx: &Receiver<()>) {
 
 /// After a request, waits until no request came for `quiet`, or `max_wait`
 /// passed. Returns `false` when the sender is gone.
-fn settle(rx: &Receiver<()>, quiet: Duration, max_wait: Duration) -> bool {
+pub(crate) fn settle(rx: &Receiver<()>, quiet: Duration, max_wait: Duration) -> bool {
     let deadline = Instant::now() + max_wait;
     loop {
         let wait = quiet.min(deadline.saturating_duration_since(Instant::now()));

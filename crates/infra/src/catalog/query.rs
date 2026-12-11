@@ -58,7 +58,7 @@ fn camera_spellings(conn: &Connection, camera: &CameraKey) -> Result<Vec<Spellin
 
 /// SQL for the filters of `query`, with their parameters, including
 /// collapsing series.
-fn filters(
+pub(super) fn filters(
     conn: &Connection,
     query: &PhotoQuery,
 ) -> Result<(Vec<String>, Vec<Value>), CatalogError> {
@@ -208,6 +208,12 @@ fn photo_filters(
                 format!("NOT {with}")
             },
             Vec::new(),
+        );
+    }
+    if let Some(person) = query.person {
+        add(
+            "EXISTS (SELECT 1 FROM person_face pf WHERE pf.photo_id = p.id AND pf.person_id = ?)",
+            vec![Value::Integer(person)],
         );
     }
     if query.best_only == Some(true) {
@@ -427,7 +433,7 @@ const PAGE_FROM: &str = "FROM photo p LEFT JOIN decision d ON d.photo_id = p.id
 
 pub(super) const FROM: &str = "FROM photo p LEFT JOIN decision d ON d.photo_id = p.id";
 
-fn where_sql(clauses: &[String]) -> String {
+pub(super) fn where_sql(clauses: &[String]) -> String {
     if clauses.is_empty() {
         String::new()
     } else {
