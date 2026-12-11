@@ -6,6 +6,13 @@ restart is needed. Invalid values are rejected with a message explaining
 what to change, and nothing is saved when any value in a change is
 invalid.
 
+Language
+--------
+
+The interface language follows the system language. It can be chosen in
+Settings, under **Language**, and applies at once. The choice is stored on
+this computer only, not in the settings file.
+
 .. _reference-settings-library-root:
 
 ``library_root``

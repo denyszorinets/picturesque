@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, LANGUAGES, T, t, type MessageKey } from "../i18n";
   import {
     aiStatus,
     ApiError,
@@ -38,13 +39,16 @@
     PairView,
   } from "../api";
 
-  const LABELS: { value: ColorLabel | ""; label: string }[] = [
-    { value: "", label: "No label" },
-    { value: "red", label: "Red" },
-    { value: "yellow", label: "Yellow" },
-    { value: "green", label: "Green" },
-    { value: "blue", label: "Blue" },
-    { value: "purple", label: "Purple" },
+  const LABELS: {
+    value: ColorLabel | "";
+    label: Extract<MessageKey, `settings.colour.${string}`>;
+  }[] = [
+    { value: "", label: "settings.colour.none" },
+    { value: "red", label: "settings.colour.red" },
+    { value: "yellow", label: "settings.colour.yellow" },
+    { value: "green", label: "settings.colour.green" },
+    { value: "blue", label: "settings.colour.blue" },
+    { value: "purple", label: "settings.colour.purple" },
   ];
 
   interface Props {
@@ -122,7 +126,8 @@
   let ai = $state<AiStatus | null>(null);
   let preview = $state<TemplatePreview | null>(null);
   let error = $state<string | null>(null);
-  let notice = $state<string | null>(null);
+  /** Shown after saving; a key, so it follows a change of language. */
+  let notice = $state<"settings.saved" | null>(null);
   let saving = $state(false);
 
   const presetId = $derived(
@@ -345,7 +350,7 @@
       if (template.trim() !== saved.path_template)
         update.path_template = template.trim();
       apply(await updateSettings(update));
-      notice = "Saved.";
+      notice = "settings.saved";
     } catch (e) {
       error = ApiError.from(e).message;
     } finally {
@@ -356,43 +361,61 @@
 
 <section class="card settings" aria-labelledby="settings-title">
   <div class="title">
-    <h2 id="settings-title">Settings</h2>
+    <h2 id="settings-title">{t("settings.title")}</h2>
     <span class="title-actions">
       {#if ontour}
         <button class="small" onclick={ontour} data-testid="open-tour"
-          >Show the culling tour</button
+          >{t("settings.showTour")}</button
         >
       {/if}
       {#if onsetup}
         <button class="small" onclick={onsetup} data-testid="open-setup"
-          >Run setup again</button
+          >{t("settings.runSetup")}</button
         >
       {/if}
     </span>
   </div>
 
+  <div class="field">
+    <label class="label" for="language">{t("settings.language")}</label>
+    <select
+      id="language"
+      value={i18n.chosen ?? ""}
+      onchange={(e) => i18n.choose(e.currentTarget.value || null)}
+      data-testid="language"
+    >
+      <option value=""
+        >{t("language.system", { name: LANGUAGES[i18n.system]!.name })}</option
+      >
+      {#each Object.entries(LANGUAGES) as [code, language] (code)}
+        <option value={code}>{language.name}</option>
+      {/each}
+    </select>
+    <p class="hint muted">{t("settings.languageHint")}</p>
+  </div>
+
   {#if inFolder}
     <p class="notice" data-testid="settings-in-folder">
-      You are culling <code>{saved?.open_folder}</code> in place. The library folder
-      and its folder structure apply when you go back to the library; every other
-      setting applies everywhere.
+      <T
+        key="settings.inFolder"
+        params={{ folder: saved?.open_folder ?? "" }}
+      />
     </p>
   {:else}
     <div class="field">
-      <span class="label">Library folder (output)</span>
+      <span class="label">{t("settings.libraryFolder")}</span>
       <PathInput
-        label="Library folder"
+        label={t("settings.libraryFolderInput")}
         bind:value={libraryRoot}
         testid="library-root"
       />
       <p class="hint muted">
-        Imported photos are <strong>copied</strong> here. Your originals are only
-        read: never moved, renamed, edited or deleted.
+        <T key="settings.libraryFolderHint" />
       </p>
     </div>
 
     <div class="field">
-      <label class="label" for="preset">Folder structure</label>
+      <label class="label" for="preset">{t("settings.folderStructure")}</label>
       <select
         id="preset"
         value={presetId}
@@ -401,11 +424,13 @@
         {#each presets as preset (preset.id)}
           <option value={preset.id}>{preset.label}</option>
         {/each}
-        <option value="custom" disabled={presetId !== "custom"}>Custom</option>
+        <option value="custom" disabled={presetId !== "custom"}
+          >{t("settings.custom")}</option
+        >
       </select>
       <input
         type="text"
-        aria-label="Path template"
+        aria-label={t("settings.pathTemplate")}
         bind:value={template}
         spellcheck="false"
         data-testid="path-template"
@@ -432,7 +457,7 @@
 
   <div class="field">
     <label class="inline">
-      <span class="label">Check watched import folders every</span>
+      <span class="label">{t("settings.rescan")}</span>
       <input
         type="number"
         min="0"
@@ -440,28 +465,26 @@
         bind:value={rescanMinutes}
         data-testid="rescan-minutes"
       />
-      minutes
+      {t("settings.minutes")}
     </label>
     <p class="hint muted">
-      Folders also report new photos as they arrive; this catches what they
-      miss, such as network shares. 0 checks only on changes and at start.
+      {t("settings.rescanHint")}
     </p>
   </div>
 
   <div class="field">
-    <label class="label" for="pair-view">RAW+JPEG pairs</label>
+    <label class="label" for="pair-view">{t("settings.pairs")}</label>
     <select id="pair-view" bind:value={pairView} data-testid="pair-view">
-      <option value="image">Show the camera's JPEG</option>
-      <option value="raw">Show the RAW</option>
+      <option value="image">{t("settings.pairs.image")}</option>
+      <option value="raw">{t("settings.pairs.raw")}</option>
     </select>
     <p class="hint muted">
-      When a camera saves a RAW and a JPEG of each photo, the grid, loupe and
-      compare show this one. In the loupe, <kbd>R</kbd> switches to the other file.
+      <T key="settings.pairsHint" />
     </p>
   </div>
 
   <div class="field">
-    <label class="label" for="sidecar-naming">New XMP sidecars</label>
+    <label class="label" for="sidecar-naming">{t("settings.sidecars")}</label>
     <select
       id="sidecar-naming"
       bind:value={sidecarNaming}
@@ -473,16 +496,16 @@
       <option value="base_name">IMG_0042.xmp (Lightroom, Bridge)</option>
     </select>
     <p class="hint muted">
-      Picks, rejects and ratings are written to sidecars so other photo tools
-      see them.
+      {t("settings.sidecarsHint")}
     </p>
   </div>
 
   <div class="field">
-    <span class="label">Colour labels in sidecars</span>
+    <span class="label">{t("settings.colourLabels")}</span>
     <div class="labels">
       <label>
-        Picks
+        {t("settings.colourLabels.picks")}
+
         <select
           value={pickLabel ?? ""}
           onchange={(e) =>
@@ -490,12 +513,13 @@
           data-testid="pick-label"
         >
           {#each LABELS as option (option.value)}
-            <option value={option.value}>{option.label}</option>
+            <option value={option.value}>{t(option.label)}</option>
           {/each}
         </select>
       </label>
       <label>
-        Auto-picked
+        {t("settings.colourLabels.auto")}
+
         <select
           value={autoLabel ?? ""}
           onchange={(e) =>
@@ -503,21 +527,20 @@
           data-testid="auto-pick-label"
         >
           {#each LABELS as option (option.value)}
-            <option value={option.value}>{option.label}</option>
+            <option value={option.value}>{t(option.label)}</option>
           {/each}
         </select>
       </label>
     </div>
     <p class="hint muted">
-      darktable has no pick flag: it shows picks by this colour label (Lightroom
-      and digiKam show it too). Auto-picked photos get theirs when you finish a
-      folder. Labels you set in another tool are kept; changes apply to sidecars
-      written from now on.
+      {t("settings.colourLabelsHint")}
     </p>
   </div>
 
   <div class="field">
-    <label class="label" for="delete-after-import">After importing</label>
+    <label class="label" for="delete-after-import"
+      >{t("settings.afterImport")}</label
+    >
     <select
       id="delete-after-import"
       value={confirmingImmediate ? "immediately" : deleteAfterImport}
@@ -529,46 +552,34 @@
       }}
       data-testid="delete-after-import"
     >
-      <option value="never">Keep my originals</option>
-      <option value="ask"
-        >Offer to delete originals that are safely copied</option
-      >
+      <option value="never">{t("settings.afterImport.never")}</option>
+      <option value="ask">{t("settings.afterImport.ask")}</option>
       <option value="immediately"
-        >Delete each original right after it is safely copied</option
+        >{t("settings.afterImport.immediately")}</option
       >
     </select>
     <p class="hint muted">
-      With the offer, <strong>Activity</strong> shows
-      <strong>Delete originals…</strong> once a folder has been imported. Each
-      original is deleted only if it matches the verified copy in your library,
-      and only after you confirm. Deleting is permanent. Each import folder can
-      override this in Activity.
-      <strong>Delete each original right after…</strong> does the same checks for
-      every photo as it is imported, without asking, so a library larger than the
-      free disk space can be imported.
+      <T key="settings.afterImportHint" />
     </p>
   </div>
 
   <div class="field">
-    <label class="label" for="delete-after-copy">After copying keepers</label>
+    <label class="label" for="delete-after-copy"
+      >{t("settings.afterCopy")}</label
+    >
     <select
       id="delete-after-copy"
       bind:value={deleteAfterCopy}
       data-testid="delete-after-copy"
     >
-      <option value="verified">Clear folder deletes verified copies only</option
-      >
+      <option value="verified">{t("settings.afterCopy.verified")}</option>
       <option value="verified_and_rejects"
-        >Clear folder deletes verified copies and rejects</option
+        >{t("settings.afterCopy.verifiedAndRejects")}</option
       >
-      <option value="never">Never delete originals</option>
+      <option value="never">{t("settings.afterCopy.never")}</option>
     </select>
     <p class="hint muted">
-      In a folder culled in place (a memory card), <strong>Clear folder…</strong
-      >
-      deletes the originals you copied, after checking each copy again. With rejects,
-      rejected photos are deleted too, without a copy. Deleting is permanent and only
-      happens when you click it.
+      <T key="settings.afterCopyHint" />
     </p>
     <ForgetDeletedRejects />
   </div>
@@ -586,16 +597,14 @@
   />
 
   <div class="field">
-    <span class="label">Analysis</span>
+    <span class="label">{t("settings.analysis")}</span>
     <p class="hint muted">
-      Photos are analyzed once, after import. Analyze them again after a failed
-      analysis, or to get scores from new models. Earlier results are used until
-      the new ones are ready.
+      {t("settings.analysisHint")}
     </p>
     <Reanalyze
       reanalyze={reanalyzePhotos}
-      label="Re-analyze all photos"
-      confirm="Analyze every photo in the library again? This runs in the background and can take a while."
+      label={t("settings.reanalyze")}
+      confirm={t("settings.reanalyzeConfirm")}
     />
   </div>
 
@@ -610,7 +619,7 @@
   </div>
 
   <div class="field">
-    <span class="label">AI critic</span>
+    <span class="label">{t("settings.critic")}</span>
     <CriticFields
       bind:enabled={critic.enabled}
       bind:backend={critic.backend}
@@ -641,14 +650,14 @@
         !tasteValid}
       data-testid="save-settings"
     >
-      Save
+      {t("settings.save")}
     </button>
     {#if error}
       <span class="error-text" role="alert" data-testid="settings-error"
         >{error}</span
       >
     {:else if notice && !dirty}
-      <span class="muted">{notice}</span>
+      <span class="muted">{t(notice)}</span>
     {/if}
   </div>
 </section>

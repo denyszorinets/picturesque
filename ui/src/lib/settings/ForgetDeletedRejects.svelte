@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import * as api from "../api";
 
   /** Deleted rejects whose files are remembered, or null while unknown. */
@@ -26,14 +27,14 @@
 
 {#if remembered !== null && remembered > 0}
   <p class="hint muted" data-testid="forget-deleted-rejects">
-    {remembered} deleted {remembered === 1 ? "file is" : "files are"} remembered,
-    so importing {remembered === 1 ? "it" : "them"} again is skipped.
+    {t("settings.forgetRejects.remembered", { count: remembered })}
     <button
       class="link"
       onclick={() => void forget()}
-      data-testid="forget-deleted-rejects-go">Forget</button
+      data-testid="forget-deleted-rejects-go"
+      >{t("settings.forgetRejects.forget")}</button
     >
-    to import them again.
+    {t("settings.forgetRejects.after")}
   </p>
 {/if}
 {#if error}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import type { TasteStatus } from "../api";
   import { validPercent } from "./percent";
 
@@ -15,7 +16,7 @@
 </script>
 
 <label class="inline">
-  <span class="label">Your taste</span>
+  <span class="label">{t("settings.taste.label")}</span>
   <input
     type="number"
     min="0"
@@ -24,38 +25,37 @@
     bind:value={percent}
     data-testid="taste-weight"
   />
-  % of the aesthetic score
+  {t("settings.taste.ofAesthetic")}
 </label>
 {#if !validPercent(percent)}
   <p class="hint error-text" data-testid="taste-weight-error">
-    Enter a percentage from 0 to 100.
+    {t("settings.taste.invalid")}
   </p>
 {/if}
 <p class="hint muted">
-  Picturesque learns what you like from your picks and rejects, and blends it
-  with the general aesthetic score: 0% uses only the general score, 100% only
-  yours.
+  {t("settings.taste.hint")}
 </p>
 <label class="inline">
   <input type="checkbox" bind:checked={shared} data-testid="taste-shared" />
-  Learn from every folder
+  {t("settings.taste.shared")}
 </label>
 <p class="hint muted">
-  Picks and rejects in every folder you cull and in the library teach the same
-  taste, so a new folder starts already trained. Only a description of each
-  photo's look is kept, not its name or location. Off: only the open folder's
-  decisions count.
+  {t("settings.taste.sharedHint")}
 </p>
 {#if taste}
   <p class="hint muted" data-testid="taste-status">
     {#if taste.learned && taste.agreement !== null}
-      Learned from {taste.picks} picks and {taste.rejects} rejects; it scores your
-      picks above your rejects {Math.round(taste.agreement * 100)}% of the time.
+      {t("settings.taste.learned", {
+        picks: t("settings.taste.picks", { count: taste.picks }),
+        rejects: t("settings.taste.rejects", { count: taste.rejects }),
+        percent: Math.round(taste.agreement * 100),
+      })}
     {:else}
-      Pick and reject at least {taste.needed} analyzed photos each to teach it (now
-      {taste.picks}
-      {taste.picks === 1 ? "pick" : "picks"} and {taste.rejects}
-      {taste.rejects === 1 ? "reject" : "rejects"}).
+      {t("settings.taste.needs", {
+        needed: taste.needed,
+        picks: t("settings.taste.picks", { count: taste.picks }),
+        rejects: t("settings.taste.rejects", { count: taste.rejects }),
+      })}
     {/if}
   </p>
 {/if}
