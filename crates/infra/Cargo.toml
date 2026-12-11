@@ -45,6 +45,10 @@ ort = { workspace = true, features = ["directml"] }
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
 ort = { workspace = true, features = ["coreml", "webgpu"] }
 
+# Power source (on battery or not) on Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Power"] }
+
 [dev-dependencies]
 image.workspace = true
 rusqlite.workspace = true

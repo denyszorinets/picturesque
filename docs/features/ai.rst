@@ -452,8 +452,8 @@ sets how hard it works:
 - **Gentle** (default): runs the built-in helper at low operating-system
   priority and with half the processor's threads. It waits while photos
   are being imported or analyzed, and while the computer runs on battery.
-  Battery is detected on Linux only for now; elsewhere, power counts as
-  mains.
+  Battery is detected on Linux, macOS and Windows; where the power source
+  cannot be read, it counts as mains.
 - **When idle**: full speed, but only after three minutes without using
   the app.
 - **Full**: full speed whenever critiques are on.
