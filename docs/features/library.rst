@@ -196,12 +196,15 @@ two reasons:
   photo yourself (**B**), no score margin is needed.
 
 Photos that are already rejected, photos without analysis, and every photo
-of a series whose best photo is rejected get no suggestion.
+of a series whose best photo is rejected get no suggestion. When you
+reject the best photo, the suggestions of its leaf disappear at once and
+come back measured against the new best once the series is rebuilt.
 
 A suggestion is never a decision. It shows only while the photo is
 unflagged; picking or rejecting hides it. Nothing is moved or deleted.
 Press **A** to reject all suggested rejects of the selected photo's
-series in one step; **Ctrl+Z** undoes it. Turn the suggestions off with
+series in one step; the toolbar says how many it rejected, and **Ctrl+Z**
+undoes it. Turn the suggestions off with
 **Suggest rejects** in **Settings → Series**
 (:ref:`reference-settings-auto-pick`).
 

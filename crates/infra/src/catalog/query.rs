@@ -481,7 +481,12 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 sm.subject, sm.pose, sm.view, sm.settings_tag,
                 {GROUP_START_SQL},
                 CASE WHEN {GROUP_START_SQL} IS NULL THEN CAST(p.id AS TEXT) ELSE {LEAF_KEY_SQL} END,
-                CASE WHEN coalesce(d.flag, 'unflagged') = 'unflagged' THEN pss.reject_reason END
+                CASE WHEN coalesce(d.flag, 'unflagged') = 'unflagged'
+                     AND NOT EXISTS (SELECT 1 FROM series_member b
+                                     JOIN decision bd ON bd.photo_id = b.photo_id
+                                     WHERE b.leaf_id = sm.leaf_id AND b.best IS NOT NULL
+                                       AND bd.flag = 'reject')
+                     THEN pss.reject_reason END
          FROM ({page}) pg JOIN photo p ON p.id = pg.id
                 LEFT JOIN decision d ON d.photo_id = p.id
                 LEFT JOIN series_member sm ON sm.photo_id = p.id

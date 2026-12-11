@@ -5,7 +5,7 @@
   import { AnalysisProgress } from "./analysis.svelte";
   import { SidecarProgress } from "./sidecars.svelte";
   import { flagForKey } from "./keys";
-  import { openSuggestedRejects } from "./suggestions";
+  import { chunks, openSuggestedRejects, rejectedNote } from "./suggestions";
   import Compare from "./Compare.svelte";
   import ExportDialog from "./ExportDialog.svelte";
   import FinishDialog from "../session/FinishDialog.svelte";
@@ -314,6 +314,10 @@
   }
 
   let seriesError = $state<string | null>(null);
+  /** What the last `a` did; cleared by the next series action. */
+  let seriesNote = $state<string | null>(null);
+  /** The most photo ids one `query_photos` call takes. */
+  const QUERY_IDS = 1000;
   let exporting = $state(false);
 
   /** `s` / `j`: splits the series before the target photo, or joins it to
@@ -326,6 +330,7 @@
     const photo = index === undefined ? undefined : store.photos[index];
     if (!photo) return;
     seriesError = null;
+    seriesNote = null;
     // Poses exist for people and animals only.
     if (level === "pose" && (photo.series_id === null || photo.pose === null)) {
       seriesError = "Poses are corrected on photos of people or animals.";
@@ -356,6 +361,7 @@
    * photo (best first). */
   async function openCompare() {
     seriesError = null;
+    seriesNote = null;
     const focusId =
       (loupe !== null ? store.photos[loupe]?.id : undefined) ??
       (selection.focus !== null
@@ -414,14 +420,19 @@
     const photo = index === undefined ? undefined : store.photos[index];
     if (!photo || photo.series_id === null) return;
     seriesError = null;
+    seriesNote = null;
     try {
       const series = await api.photoSeries(photo.id);
-      const page = await api.queryPhotos({
-        photo_ids: series.photo_ids,
-        limit: 1000,
-      });
-      const rejects = openSuggestedRejects(page.photos);
+      const rejects = [];
+      for (const ids of chunks(series.photo_ids, QUERY_IDS)) {
+        const page = await api.queryPhotos({
+          photo_ids: ids,
+          limit: ids.length,
+        });
+        rejects.push(...openSuggestedRejects(page.photos));
+      }
       if (rejects.length > 0) await culling.flagPhotos(rejects, "reject");
+      seriesNote = rejectedNote(rejects.length);
     } catch (e) {
       seriesError = api.ApiError.from(e).message;
     }
@@ -434,6 +445,7 @@
     const photo = index === undefined ? undefined : store.photos[index];
     if (!photo || photo.series_id === null) return;
     seriesError = null;
+    seriesNote = null;
     try {
       const series = await api.chooseBest(photo.id, !photo.best_in_series);
       // Recomputed synchronously: show it without waiting for the event.
@@ -747,6 +759,11 @@
         {/if}
         {#if seriesError}
           <span class="error-text" role="alert">{seriesError}</span>
+        {/if}
+        {#if seriesNote}
+          <span class="note" role="status" data-testid="series-note"
+            >{seriesNote}</span
+          >
         {/if}
         {#if culling.error}
           <span class="error-text" role="alert">{culling.error}</span>
@@ -1065,5 +1082,8 @@
 
   .empty p {
     margin: 0;
+  }
+  .note {
+    color: var(--muted);
   }
 </style>

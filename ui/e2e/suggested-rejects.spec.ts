@@ -56,6 +56,9 @@ test("suggests rejecting the blurred photo of a series and A accepts it", async 
   await page.keyboard.press("a");
   await expect(tiles.locator(".badge.reject")).toHaveCount(1);
   await expect(page.getByTestId("tile-suggested-reject")).toHaveCount(0);
+  await expect(page.getByTestId("series-note")).toHaveText(
+    "Rejected 1 suggested photo (Ctrl+Z to undo)",
+  );
   expect((await photos()).map((p) => p.flag)).toEqual(["unflagged", "reject"]);
 
   // Undo brings the suggestion back.

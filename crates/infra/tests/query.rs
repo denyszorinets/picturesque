@@ -1565,4 +1565,19 @@ fn suggested_rejects_show_until_the_photo_is_decided() {
     )
     .unwrap();
     assert_eq!(suggested(&c)[1], (2, None));
+
+    // Rejecting the best of the leaf hides its suggestions until the
+    // series is rebuilt: they were measured against that best.
+    c.replace_series(&[stored(&[PhotoId(3), PhotoId(1)])])
+        .unwrap();
+    assert_eq!(suggested(&c)[0], (1, Some(SuggestedReject::Blurred)));
+    c.set_decision(
+        PhotoId(3),
+        Decision {
+            flag: Flag::Reject,
+            rating: Rating::new(0).unwrap(),
+        },
+    )
+    .unwrap();
+    assert_eq!(suggested(&c)[0], (1, None));
 }
