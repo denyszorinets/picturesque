@@ -5,6 +5,7 @@
  * rows near the viewport need to be rendered.
  */
 
+import { t } from "../i18n";
 import type { PhotoSort } from "../api";
 
 /** A day (or the undated photos) and where its photos start in the list. */
@@ -46,9 +47,11 @@ export interface Layout {
 }
 
 /** Heading of the single section of sorts that do not group by day. */
-const UNGROUPED: Partial<Record<PhotoSort, string>> = {
-  imported_desc: "Recently imported",
-  quality_desc: "Best quality first",
+const UNGROUPED: Partial<
+  Record<PhotoSort, "timeline.imported" | "timeline.quality">
+> = {
+  imported_desc: "timeline.imported",
+  quality_desc: "timeline.quality",
 };
 
 /**
@@ -61,7 +64,8 @@ export function buildSections(
   total: number,
   sort: PhotoSort = "captured_desc",
 ): Section[] {
-  const label = UNGROUPED[sort];
+  const key = UNGROUPED[sort];
+  const label = key === undefined ? undefined : t(key);
   if (label !== undefined)
     return total > 0 ? [{ day: null, label, start: 0, count: total }] : [];
   const ordered = sort === "captured_asc" ? [...days].reverse() : days;

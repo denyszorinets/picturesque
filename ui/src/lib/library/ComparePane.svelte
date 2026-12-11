@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import type { PhotoSummary } from "../api";
   import { isPair, pairSetting, photoUrl, viewLabel } from "./pair-view.svelte";
@@ -97,7 +98,7 @@
 >
   <div class="view">
     {#if !photo}
-      <p class="muted">Loading…</p>
+      <p class="muted">{t("common.loading")}</p>
     {:else}
       <!-- A new element per photo: a reused <img> keeps showing the previous
            photo until the next one has loaded. -->
@@ -114,7 +115,7 @@
             {onpointerup}
             data-testid="compare-zoomed"
           >
-            {#if !loaded}<p class="muted">Loading full size…</p>{/if}
+            {#if !loaded}<p class="muted">{t("compare.loadingFull")}</p>{/if}
             <img
               class="full"
               class:hidden={!loaded}
@@ -144,32 +145,36 @@
       <span class="position">{position}</span>
       <span class="name" title={photo.file_name}>{photo.file_name}</span>
       {#if score !== null}
-        <span class="muted" title="Ranking score in the series"
+        <span class="muted" title={t("compare.scoreTitle")}
           >{Math.round(score * 100)}%</span
         >
       {/if}
       {#if photo.rating > 0}<span
           class="stars"
           role="img"
-          aria-label={`${photo.rating} stars`}
+          aria-label={t("count.stars", { count: photo.rating })}
           >{#each { length: photo.rating }, i (i)}<Icon
               name="star"
             />{/each}</span
         >{/if}
       {#if isPair(photo)}<span
           class="badge"
-          title={`Showing the ${viewLabel(photo, pairSetting.view)}; Settings choose which file of a pair is shown`}
-          data-testid="compare-pair">RAW+{viewLabel(photo, "image")}</span
+          title={t("compare.pairTitle", {
+            shown: viewLabel(photo, pairSetting.view),
+          })}
+          data-testid="compare-pair"
+          >{t("compare.pair", { image: viewLabel(photo, "image") })}</span
         >{/if}
       {#if photo.flag === "pick"}<span class="badge pick"
-          ><Icon name="check" /> Pick</span
+          ><Icon name="check" /> {t("compare.pick")}</span
         >{/if}
       {#if photo.flag === "reject"}<span class="badge reject"
-          ><Icon name="x-mark" /> Rejected</span
+          ><Icon name="x-mark" /> {t("compare.rejected")}</span
         >{/if}
       {#if photo.best_in_series}<span
           class="badge best"
-          data-testid="compare-best"><Icon name="star" /> Best</span
+          data-testid="compare-best"
+          ><Icon name="star" /> {t("compare.best")}</span
         >{/if}
     </div>
   {/if}

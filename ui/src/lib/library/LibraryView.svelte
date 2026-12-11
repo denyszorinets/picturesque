@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import { seriesProgress } from "./progress";
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
@@ -104,7 +105,7 @@
       searchError = null;
       await store.setFilter(query, {
         ids: found.map((f) => f.photo_id),
-        label: `Matching “${text}”`,
+        label: t("library.matching", { text }),
       });
     } catch (e) {
       if (run === searchRun) searchError = api.ApiError.from(e).message;
@@ -333,7 +334,7 @@
     seriesNote = null;
     // Poses exist for people and animals only.
     if (level === "pose" && (photo.series_id === null || photo.pose === null)) {
-      seriesError = "Poses are corrected on photos of people or animals.";
+      seriesError = t("library.posesOnly");
       return;
     }
     try {
@@ -378,8 +379,7 @@
     const [index] = targets();
     const photo = index === undefined ? undefined : store.photos[index];
     if (!photo || photo.series_id === null) {
-      seriesError =
-        "Select two or more photos, or a photo in a series, to compare.";
+      seriesError = t("library.compareNeeds");
       return;
     }
     try {
@@ -531,38 +531,36 @@
 
 <svelte:window {onkeydown} />
 
-<section class="library" aria-label="Library" bind:this={section}>
+<section class="library" aria-label={t("library.label")} bind:this={section}>
   {#if store.error}
     <p class="error-text" role="alert">{store.error}</p>
   {:else if store.facets && store.total === 0 && !filters.active}
     <div class="empty card" data-testid="library-empty">
       {#if importing}
-        <h2>Importing…</h2>
-        <p class="muted">Photos appear here as soon as they are imported.</p>
-        <button onclick={() => onimport?.()}>Show activity</button>
+        <h2>{t("library.importing")}</h2>
+        <p class="muted">{t("library.importingHint")}</p>
+        <button onclick={() => onimport?.()}>{t("library.showActivity")}</button
+        >
       {:else if !hasLibrary}
-        <h2>Choose an output folder first</h2>
+        <h2>{t("library.needsLibrary")}</h2>
         <p class="muted">
-          Picturesque copies your photos into a library folder and never changes
-          the originals. Choose that folder, then the folders to import from.
+          {t("library.needsLibraryHint")}
         </p>
         <button class="primary" onclick={() => onsetup?.()}
-          >Set up Picturesque</button
+          >{t("activity.setUp")}</button
         >
       {:else if inFolder}
-        <h2>No photos in this folder</h2>
+        <h2>{t("library.emptyFolder")}</h2>
         <p class="muted">
-          Photos in this folder and its subfolders appear here; new ones too, as
-          they arrive. Open another folder from the folder menu at the top left.
+          {t("library.emptyFolderHint")}
         </p>
       {:else}
-        <h2>No photos yet</h2>
+        <h2>{t("library.empty")}</h2>
         <p class="muted">
-          Add a folder to import from. New photos in it are imported
-          automatically.
+          {t("library.emptyHint")}
         </p>
         <button class="primary" onclick={() => onimport?.()}
-          >Add import folder</button
+          >{t("library.addImport")}</button
         >
       {/if}
     </div>
@@ -573,7 +571,8 @@
         class="small"
         aria-pressed={showFilters}
         onclick={() => (showFilters = !showFilters)}
-        data-testid="toggle-filters"><Icon name="funnel" /> Filters</button
+        data-testid="toggle-filters"
+        ><Icon name="funnel" /> {t("library.filters")}</button
       >
       <form
         class="search"
@@ -587,8 +586,8 @@
           type="search"
           bind:value={searchText}
           bind:this={searchInput}
-          placeholder="Search photos… (/)"
-          aria-label="Search photos by description"
+          placeholder={t("library.searchPlaceholder")}
+          aria-label={t("library.searchLabel")}
           data-testid="search"
           oninput={() => {
             // Clearing the box (also with its ✕) ends the search.
@@ -622,7 +621,7 @@
         <span class="chip"
           >{chip.label}
           <button
-            aria-label={`Remove filter ${chip.label}`}
+            aria-label={t("library.removeFilter", { filter: chip.label })}
             onclick={chip.clear}><Icon name="x-mark" /></button
           ></span
         >
@@ -631,25 +630,25 @@
         <button
           class="link"
           onclick={() => filters.clear()}
-          data-testid="clear-filters">Clear all</button
+          data-testid="clear-filters">{t("library.clearAll")}</button
         >
       {/if}
       {#if selection.size > 0}
         <span class="muted" data-testid="selection-count"
-          >{selection.size} selected</span
+          >{t("library.selected", { count: selection.size })}</span
         >
       {/if}
-      <div class="group" role="group" aria-label="View">
+      <div class="group" role="group" aria-label={t("library.view")}>
         <select
           class="small"
           bind:value={filters.sort}
-          aria-label="Sort"
+          aria-label={t("library.sort")}
           data-testid="sort"
         >
-          <option value="captured_desc">Newest first</option>
-          <option value="captured_asc">Oldest first</option>
-          <option value="imported_desc">Recently imported</option>
-          <option value="quality_desc">Best quality first</option>
+          <option value="captured_desc">{t("library.sort.newest")}</option>
+          <option value="captured_asc">{t("library.sort.oldest")}</option>
+          <option value="imported_desc">{t("library.sort.imported")}</option>
+          <option value="quality_desc">{t("library.sort.quality")}</option>
         </select>
         <button
           class="small"
@@ -658,18 +657,19 @@
             filters.stacked = !filters.stacked;
             filters.expanded.clear();
           }}
-          title="Show each series as its best photo"
+          title={t("library.stackTitle")}
           data-testid="toggle-stack"
-          ><Icon name="rectangle-stack" /> Stack series</button
+          ><Icon name="rectangle-stack" /> {t("library.stack")}</button
         >
       </div>
-      <div class="group" role="group" aria-label="Actions">
+      <div class="group" role="group" aria-label={t("library.actions")}>
         <button
           class="small"
           onclick={() => openCompare()}
           disabled={selection.focus === null && selection.size === 0}
-          title="Compare the selected photos, or the selected photo's series (C)"
-          data-testid="open-compare"><Icon name="squares-2x2" /> Compare</button
+          title={t("library.compareTitle")}
+          data-testid="open-compare"
+          ><Icon name="squares-2x2" /> {t("library.compare")}</button
         >
         <button
           class="small"
@@ -686,25 +686,26 @@
           reanalyze={api.reanalyzePhotos}
           photoIds={selectedIds}
           small
-          label="Re-analyze"
+          label={t("library.reanalyze")}
           disabled={selectedIds.length === 0}
-          title="Analyze the selected photos again (quality, series, faces and AI scores)"
+          title={t("library.reanalyzeTitle")}
         />
         {#if inFolder}
           <button
             class="small"
             onclick={() => (finishing = true)}
-            title="Label the auto-picked photos and write every sidecar"
+            title={t("library.finishTitle")}
             data-testid="open-finish"
-            ><Icon name="check-circle" /> Finish folder…</button
+            ><Icon name="check-circle" /> {t("library.finish")}</button
           >
         {/if}
         {#if inFolder && canClear && folder}
           <button
             class="small danger"
             onclick={() => (clearing = true)}
-            title="Delete the originals you copied (each copy is checked again first)"
-            data-testid="open-clear"><Icon name="trash" /> Clear folder…</button
+            title={t("library.clearTitle")}
+            data-testid="open-clear"
+            ><Icon name="trash" /> {t("library.clear")}</button
           >
         {/if}
         <RejectsMove
@@ -746,7 +747,8 @@
             onclick={() => onsettings?.()}
             title={analysis.status.ai_unavailable}
             data-testid="analysis-ai-unavailable"
-            ><Icon name="exclamation-triangle" /> AI analysis unavailable</button
+            ><Icon name="exclamation-triangle" />
+            {t("library.aiUnavailable")}</button
           >
         {:else if analysis.status && analysis.status.waiting_for_models.length > 0}
           <button
@@ -754,7 +756,8 @@
             onclick={() => onsettings?.()}
             title={waitingNote(analysis.status.waiting_for_models)}
             data-testid="analysis-needs-models"
-            ><Icon name="exclamation-triangle" /> AI analysis needs models</button
+            ><Icon name="exclamation-triangle" />
+            {t("library.needsModels")}</button
           >
         {/if}
         {#if seriesError}
@@ -768,20 +771,26 @@
         {#if culling.error}
           <span class="error-text" role="alert">{culling.error}</span>
         {/if}
-        <div class="group history" role="group" aria-label="History">
+        <div
+          class="group history"
+          role="group"
+          aria-label={t("library.history")}
+        >
           <button
             class="small"
             onclick={() => culling.undo()}
             disabled={!culling.canUndo}
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"><Icon name="arrow-uturn-left" /></button
+            title={t("library.undoTitle")}
+            aria-label={t("library.undo")}
+            ><Icon name="arrow-uturn-left" /></button
           >
           <button
             class="small"
             onclick={() => culling.redo()}
             disabled={!culling.canRedo}
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"><Icon name="arrow-uturn-right" /></button
+            title={t("library.redoTitle")}
+            aria-label={t("library.redo")}
+            ><Icon name="arrow-uturn-right" /></button
           >
         </div>
       </div>
@@ -801,13 +810,13 @@
           <div class="no-match">
             <p class="muted" data-testid="no-match">
               {filters.search
-                ? `No photos match “${filters.search}”.`
-                : "No photos match these filters."}
+                ? t("library.noMatchSearch", { search: filters.search })
+                : t("library.noMatch")}
             </p>
             {#if filters.active}
               <button
                 onclick={() => filters.clear()}
-                data-testid="no-match-clear">Clear filters</button
+                data-testid="no-match-clear">{t("library.clearFilters")}</button
               >
             {/if}
           </div>

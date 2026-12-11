@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, t } from "../i18n";
   import {
     computeLayout,
     rowTopOf,
@@ -122,16 +123,18 @@
     frame = requestAnimationFrame(() => (scrollTop = viewport?.scrollTop ?? 0));
   }
 
-  const dayFormat = new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const dayFormat = $derived(
+    new Intl.DateTimeFormat(i18n.language, {
+      weekday: "short",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }),
+  );
 
   function dayLabel(section: Section): string {
     if (section.label) return section.label;
-    if (section.day === null) return "No date";
+    if (section.day === null) return t("timeline.noDate");
     const [y, m, d] = section.day.split("-").map(Number);
     return dayFormat.format(new Date(y!, (m ?? 1) - 1, d ?? 1));
   }

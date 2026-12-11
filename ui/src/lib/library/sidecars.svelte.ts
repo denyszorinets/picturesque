@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { AppEvent, SidecarStatus } from "../api";
 
 /** Backend calls sidecar status needs (injectable for tests). */
@@ -43,17 +44,19 @@ export class SidecarProgress {
   get label(): SidecarLabel | null {
     const s = this.status;
     if (!s?.folder) return null;
-    const where = `Ratings and flags are saved in XMP sidecar files next to each photo in ${s.folder}`;
+    const where = t("xmp.where", { folder: s.folder });
     if (s.failed > 0) {
       return {
-        text: `XMP: ${s.failed} not saved`,
+        text: t("xmp.failed", { count: s.failed }),
         tone: "error",
-        title: `${s.error ?? "Some sidecars could not be written"}. Picturesque tries again after the next change and at startup.`,
+        title: t("xmp.failedTitle", {
+          error: s.error ?? t("xmp.failedUnknown"),
+        }),
       };
     }
     if (s.pending > 0) {
-      return { text: "Saving to XMP…", tone: "busy", title: where };
+      return { text: t("xmp.saving"), tone: "busy", title: where };
     }
-    return { text: "Saved to XMP ✓", tone: "ok", title: where };
+    return { text: t("xmp.saved"), tone: "ok", title: where };
   }
 }

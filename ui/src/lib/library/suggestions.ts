@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { PhotoSummary } from "../api";
 
 /** The photos whose suggested reject is still open: suggested and not
@@ -20,8 +21,6 @@ export function chunks<T>(ids: T[], size: number): T[][] {
 
 /** What the A key did, so a bulk reject is never silent. */
 export function rejectedNote(count: number): string {
-  if (count === 0) return "No suggested rejects in this series";
-  const photos =
-    count === 1 ? "1 suggested photo" : `${count} suggested photos`;
-  return `Rejected ${photos} (Ctrl+Z to undo)`;
+  if (count === 0) return t("suggest.none");
+  return t("suggest.rejected", { count });
 }

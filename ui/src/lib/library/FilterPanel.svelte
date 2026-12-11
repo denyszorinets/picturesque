@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import type { PhotoFacets } from "../api";
   import { SCORE_LABELS, type Filters, type Score } from "./filters.svelte";
 
@@ -12,12 +13,15 @@
   let { filters, facets, onacceptauto }: Props = $props();
 
   const FLAGS = [
-    { flag: "pick", label: "Picks" },
-    { flag: "unflagged", label: "Unflagged" },
-    { flag: "reject", label: "Rejects" },
+    { flag: "pick", label: "filter.flag.pick" },
+    { flag: "unflagged", label: "filter.flag.unflagged" },
+    { flag: "reject", label: "filter.flag.reject" },
   ] as const;
 
-  const SCORES = Object.entries(SCORE_LABELS) as [Score, string][];
+  const SCORES = Object.entries(SCORE_LABELS) as [
+    Score,
+    (typeof SCORE_LABELS)[Score],
+  ][];
   const STEPS = [0, 0.25, 0.5, 0.75];
 
   const flagCount = (flag: string) =>
@@ -80,7 +84,7 @@
 
 <div class="panel" data-testid="filter-panel">
   <section>
-    <h3>Flag</h3>
+    <h3>{t("filter.flag")}</h3>
     <div class="toggles">
       {#each FLAGS as { flag, label } (flag)}
         <button
@@ -88,17 +92,17 @@
           aria-pressed={filters.flags.includes(flag)}
           onclick={() => filters.toggleFlag(flag)}
         >
-          {label} <span class="count">{flagCount(flag)}</span>
+          {t(label)} <span class="count">{flagCount(flag)}</span>
         </button>
         {#if flag === "pick"}
           <button
             class:on={filters.autoPicked}
             aria-pressed={filters.autoPicked}
             onclick={() => (filters.autoPicked = !filters.autoPicked)}
-            title="Photos the app suggests keeping: the best of each series, or a photo in none, good enough and with nobody's eyes closed. Your own pick or reject replaces the suggestion."
+            title={t("filter.autoTitle")}
             data-testid="filter-auto-picked"
           >
-            Auto-picked <span class="count">{facets.auto_picked}</span>
+            {t("filter.auto")} <span class="count">{facets.auto_picked}</span>
           </button>
         {/if}
       {/each}
@@ -107,16 +111,16 @@
       <button
         class="accept"
         onclick={onacceptauto}
-        title="Make every auto-picked photo a pick (Undo reverses it)"
+        title={t("filter.acceptTitle")}
         data-testid="accept-auto-picks"
-        >Pick all {facets.auto_picked} auto-picked</button
+        >{t("filter.accept", { count: facets.auto_picked })}</button
       >
     {/if}
   </section>
 
   <section>
-    <h3>Rating</h3>
-    <div class="toggles" role="radiogroup" aria-label="Minimum rating">
+    <h3>{t("filter.rating")}</h3>
+    <div class="toggles" role="radiogroup" aria-label={t("filter.minRating")}>
       {#each [0, 1, 2, 3, 4, 5] as stars (stars)}
         <button
           role="radio"
@@ -124,10 +128,10 @@
           class:on={filters.minRating === stars}
           onclick={() => (filters.minRating = stars)}
           title={stars === 0
-            ? "Any rating"
-            : `${stars} stars or more (${atLeast(stars)})`}
+            ? t("filter.anyRating")
+            : t("filter.ratingTitle", { count: stars, photos: atLeast(stars) })}
         >
-          {stars === 0 ? "Any" : `${stars}★+`}
+          {stars === 0 ? t("filter.any") : t("filter.stars", { count: stars })}
         </button>
       {/each}
     </div>
@@ -135,13 +139,13 @@
 
   {#if facets.cameras.length > 0}
     <section data-testid="filter-cameras">
-      <h3>Camera</h3>
-      <div class="toggles" role="radiogroup" aria-label="Camera">
+      <h3>{t("filter.camera")}</h3>
+      <div class="toggles" role="radiogroup" aria-label={t("filter.camera")}>
         <button
           role="radio"
           aria-checked={filters.camera === null}
           class:on={filters.camera === null}
-          onclick={() => setCamera("")}>Any</button
+          onclick={() => setCamera("")}>{t("filter.any")}</button
         >
         {#each shownCameras as c (keyOf(c.value.key))}
           {@const on = cameraValue === keyOf(c.value.key)}
@@ -162,8 +166,8 @@
           onclick={() => (allCameras = !allCameras)}
           aria-expanded={allCameras}
           >{allCameras
-            ? "Fewer cameras"
-            : `All ${facets.cameras.length} cameras`}</button
+            ? t("filter.fewerCameras")
+            : t("filter.allCameras", { count: facets.cameras.length })}</button
         >
       {/if}
     </section>
@@ -171,27 +175,33 @@
 
   {#if facets.lenses.length > 0}
     <section>
-      <h3>Lens</h3>
+      <h3>{t("filter.lens")}</h3>
       <select
         value={filters.lens ?? ""}
         onchange={(e) => (filters.lens = e.currentTarget.value || null)}
-        aria-label="Lens"
+        aria-label={t("filter.lens")}
         data-testid="filter-lens"
       >
-        <option value="">Any lens</option>
+        <option value="">{t("filter.anyLens")}</option>
         {#each facets.lenses as l (l.value)}
-          <option value={l.value}>{l.value} ({l.count})</option>
+          <option value={l.value}
+            >{t("filter.option", { value: l.value, count: l.count })}</option
+          >
         {/each}
       </select>
     </section>
   {/if}
 
   <section data-testid="filter-quality">
-    <h3>Quality</h3>
+    <h3>{t("filter.quality")}</h3>
     {#each SCORES as [score, label] (score)}
       <div class="score">
-        <span>{label}</span>
-        <div class="toggles" role="radiogroup" aria-label={`Minimum ${label}`}>
+        <span>{t(label)}</span>
+        <div
+          class="toggles"
+          role="radiogroup"
+          aria-label={t("filter.minScore", { score: t(label) })}
+        >
           {#each STEPS as min (min)}
             <button
               role="radio"
@@ -200,7 +210,9 @@
               onclick={() =>
                 (filters.minScores = { ...filters.minScores, [score]: min })}
               data-testid={`min-${score}-${min * 100}`}
-              >{min === 0 ? "Any" : `${min * 100}%`}</button
+              >{min === 0
+                ? t("filter.any")
+                : t("filter.percent", { percent: min * 100 })}</button
             >
           {/each}
         </div>
@@ -211,18 +223,20 @@
         type="checkbox"
         bind:checked={filters.bestOnly}
         data-testid="filter-best-only"
-      /> Best of each series only</label
+      />
+      {t("filter.bestOnly")}</label
     >
     <label class="check"
       ><input
         type="checkbox"
         bind:checked={filters.hideClosedEyes}
         data-testid="filter-hide-closed-eyes"
-      /> Hide closed eyes</label
+      />
+      {t("filter.hideEyes")}</label
     >
     <div class="score">
-      <span>People</span>
-      <div class="toggles" role="radiogroup" aria-label="People">
+      <span>{t("filter.people")}</span>
+      <div class="toggles" role="radiogroup" aria-label={t("filter.people")}>
         {#each [null, true, false] as people (String(people))}
           <button
             role="radio"
@@ -230,7 +244,11 @@
             class:on={filters.people === people}
             onclick={() => (filters.people = people)}
             data-testid={`filter-people-${people}`}
-            >{people === null ? "Any" : people ? "With" : "Without"}</button
+            >{people === null
+              ? t("filter.any")
+              : people
+                ? t("filter.with")
+                : t("filter.without")}</button
           >
         {/each}
       </div>
@@ -238,9 +256,10 @@
   </section>
 
   <section>
-    <h3>Date</h3>
+    <h3>{t("filter.date")}</h3>
     <label
-      >From <input
+      >{t("filter.from")}
+      <input
         type="date"
         bind:value={filters.from}
         min={facets.first_day}
@@ -249,7 +268,8 @@
       /></label
     >
     <label
-      >To <input
+      >{t("filter.to")}
+      <input
         type="date"
         bind:value={filters.to}
         min={facets.first_day}
@@ -261,20 +281,25 @@
 
   {#if facets.places.length > 0}
     <section>
-      <h3>Place</h3>
+      <h3>{t("filter.place")}</h3>
       <select
         value={placeValue}
         onchange={(e) => setPlace(e.currentTarget.value)}
-        aria-label="Place"
+        aria-label={t("filter.place")}
         data-testid="filter-place"
       >
-        <option value="">Anywhere</option>
+        <option value="">{t("filter.anywhere")}</option>
         {#each countries as [code, { country, count }] (code)}
           <optgroup label={country}>
-            <option value={`${code}\u0000`}>All of {country} ({count})</option>
+            <option value={`${code}\u0000`}
+              >{t("filter.allOf", { country, count })}</option
+            >
             {#each facets.places.filter((p) => p.value.country_code === code) as p (p.value.city)}
               <option value={`${code}\u0000${p.value.city}`}
-                >{p.value.city} ({p.count})</option
+                >{t("filter.option", {
+                  value: p.value.city,
+                  count: p.count,
+                })}</option
               >
             {/each}
           </optgroup>

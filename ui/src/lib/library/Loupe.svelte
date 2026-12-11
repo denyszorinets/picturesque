@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, type MessageKey } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import Critique from "./Critique.svelte";
   import SeriesRibbon from "./SeriesRibbon.svelte";
@@ -92,9 +93,9 @@
       .then((s) => (critic = s))
       .catch(() => {});
   });
-  const PAIR_BUTTONS: [PairView, string][] = [
-    ["image", "Show the camera's JPEG (R)"],
-    ["raw", "Show the RAW (R)"],
+  const PAIR_BUTTONS: [PairView, MessageKey & `loupe.show${string}`][] = [
+    ["image", "loupe.showImage"],
+    ["raw", "loupe.showRaw"],
   ];
   /** The file of a RAW+JPEG pair shown; kept while moving through photos. */
   let view = $derived<PairView>(pairSetting.view);
@@ -245,7 +246,7 @@
   class="loupe"
   role="dialog"
   aria-modal="true"
-  aria-label="Photo"
+  aria-label={t("loupe.label")}
   data-testid="loupe"
 >
   <div
@@ -267,7 +268,9 @@
             {onpointerup}
             data-testid="loupe-zoomed"
           >
-            {#if !fullLoaded}<p class="loading">Loading full size…</p>{/if}
+            {#if !fullLoaded}<p class="loading">
+                {t("compare.loadingFull")}
+              </p>{/if}
             <img
               class="full"
               class:hidden={!fullLoaded}
@@ -291,15 +294,18 @@
           />
           {#if broken}
             <p class="loading" data-testid="loupe-broken">
-              Can't show the {viewLabel(photo, view)}{isPair(photo)
-                ? `. Press R for the ${viewLabel(photo, view === "raw" ? "image" : "raw")}.`
-                : "."}
+              {isPair(photo)
+                ? t("loupe.cantShowPair", {
+                    file: viewLabel(photo, view),
+                    other: viewLabel(photo, view === "raw" ? "image" : "raw"),
+                  })
+                : t("loupe.cantShow", { file: viewLabel(photo, view) })}
             </p>
           {/if}
         {/if}
       {/key}
     {:else}
-      <p class="loading">Loading…</p>
+      <p class="loading">{t("common.loading")}</p>
     {/if}
 
     {#if rival && !zoomed}
@@ -314,8 +320,9 @@
           />
         {/key}
         <figcaption data-testid="loupe-rival-label">
-          {rival.runnerUp ? "Runner-up" : "Best of the series"} · {rival.photo
-            .file_name}
+          {t(rival.runnerUp ? "loupe.runnerUp" : "loupe.bestOfSeries", {
+            file: rival.photo.file_name,
+          })}
         </figcaption>
       </figure>
     {/if}
@@ -334,40 +341,41 @@
       <button
         onclick={() => go(-1)}
         disabled={index === 0}
-        aria-label="Previous photo"><Icon name="chevron-left" /></button
+        aria-label={t("compare.previous")}><Icon name="chevron-left" /></button
       >
       <span data-testid="loupe-position">{index + 1} / {store.total}</span>
       <button
         onclick={() => go(1)}
         disabled={index >= store.total - 1}
-        aria-label="Next photo"><Icon name="chevron-right" /></button
+        aria-label={t("compare.next")}><Icon name="chevron-right" /></button
       >
       <button onclick={() => toggleZoom()} aria-pressed={zoomed}
-        ><Icon name="magnifying-glass-plus" /> {zoomed ? "Fit" : "100%"}</button
+        ><Icon name="magnifying-glass-plus" />
+        {zoomed ? t("compare.fit") : t("compare.full")}</button
       >
       <button onclick={() => (showInfo = !showInfo)} aria-pressed={showInfo}
-        ><Icon name="information-circle" /> Info</button
+        ><Icon name="information-circle" /> {t("loupe.info")}</button
       >
       {#if inSeries}
         <button
           onclick={(e) => act(e, toggleCompare)}
           aria-pressed={stripPrefs.compareBest}
-          title="Show the best photo of the series beside this one (V)"
+          title={t("loupe.compareTitle")}
           data-testid="loupe-compare-best"
-          ><Icon name="squares-2x2" /> Compare with best</button
+          ><Icon name="squares-2x2" /> {t("loupe.compare")}</button
         >
       {/if}
       {#if photo && isPair(photo)}
         <span
           class="pair"
           role="group"
-          aria-label="File shown"
+          aria-label={t("loupe.fileShown")}
           data-testid="loupe-pair"
         >
           {#each PAIR_BUTTONS as [v, title] (v)}
             <button
               aria-pressed={view === v}
-              {title}
+              title={t(title)}
               onclick={(e) => act(e, () => view !== v && toggleView())}
               data-testid={`loupe-show-${v}`}>{viewLabel(photo, v)}</button
             >
@@ -376,81 +384,80 @@
       {:else if photo}
         <span
           class="format"
-          title="This photo has only this file"
+          title={t("loupe.onlyFile")}
           data-testid="loupe-format">{viewLabel(photo, view)}</span
         >
       {/if}
-      <button onclick={onclose} aria-label="Close"
+      <button onclick={onclose} aria-label={t("common.close")}
         ><Icon name="x-mark" /></button
       >
     </div>
 
     {#if photo}
-      <div class="toolbar cull" role="group" aria-label="Decision">
+      <div class="toolbar cull" role="group" aria-label={t("loupe.decision")}>
         {#if photo.keeper && photo.flag === "unflagged"}
           <span
             class="auto"
-            title="The app suggests keeping this photo: P makes it a pick, X rejects it"
-            data-testid="loupe-auto-picked">Auto-picked</span
+            title={t("loupe.autoTitle")}
+            data-testid="loupe-auto-picked">{t("loupe.auto")}</span
           >
         {/if}
         {#if photo.suggested_reject && photo.flag === "unflagged"}
           <span
             class="auto"
-            title="The app suggests rejecting this photo. A rejects the suggestions of this series, X this photo, P keeps it."
+            title={t("loupe.suggestTitle")}
             data-testid="loupe-suggested-reject"
-            >Reject? {photo.suggested_reject === "blurred"
-              ? "Much blurrier than the best"
-              : "Nearly the same as the best"}</span
+            >{t("loupe.suggest", {
+              reason: t(`reject.${photo.suggested_reject}`),
+            })}</span
           >
         {/if}
         <button
           class="pick"
           aria-pressed={photo.flag === "pick"}
-          title="Pick (P)"
+          title={t("loupe.pickTitle")}
           onclick={(e) => act(e, () => onflag?.("pick"))}
-          data-testid="loupe-pick"><Icon name="check" /> Pick</button
+          data-testid="loupe-pick"
+          ><Icon name="check" /> {t("loupe.pick")}</button
         >
         <button
           class="reject"
           aria-pressed={photo.flag === "reject"}
-          title="Reject (X)"
+          title={t("loupe.rejectTitle")}
           onclick={(e) => act(e, () => onflag?.("reject"))}
-          data-testid="loupe-reject"><Icon name="x-mark" /> Reject</button
+          data-testid="loupe-reject"
+          ><Icon name="x-mark" /> {t("loupe.reject")}</button
         >
         <button
-          title="Unflag (U)"
+          title={t("loupe.unflagTitle")}
           disabled={photo.flag === "unflagged"}
           onclick={(e) => act(e, () => onflag?.("unflagged"))}
-          data-testid="loupe-unflag">Unflag</button
+          data-testid="loupe-unflag">{t("loupe.unflag")}</button
         >
         <span class="stars" data-testid="loupe-stars">
           {#each [1, 2, 3, 4, 5] as n (n)}
             <button
               class="star"
               class:on={photo.rating >= n}
-              aria-label={`${n} star${n === 1 ? "" : "s"}`}
+              aria-label={t("count.stars", { count: n })}
               aria-pressed={photo.rating === n}
               title={photo.rating === n
-                ? `Clear rating (0)`
-                : `${n} star${n === 1 ? "" : "s"} (${n})`}
+                ? t("loupe.clearRating")
+                : t("loupe.starTitle", { count: n })}
               onclick={(e) =>
                 act(e, () => onrate?.(photo.rating === n ? 0 : n))}
               ><Icon name="star" /></button
             >
           {/each}
         </span>
-        <label
-          class="advance"
-          title="Go to the next photo after every decision (or hold Shift: Shift+P, Shift+X)"
-        >
+        <label class="advance" title={t("loupe.advanceTitle")}>
           <input
             type="checkbox"
             bind:checked={autoAdvance}
             onchange={(e) => e.currentTarget.blur()}
             data-testid="loupe-auto-advance"
           />
-          Auto-advance
+          {t("loupe.advance")}
         </label>
       </div>
     {/if}
@@ -462,24 +469,24 @@
         <h2>{photo?.file_name}</h2>
         <dl>
           {#if detail.captured_at}
-            <dt>Taken</dt>
+            <dt>{t("loupe.taken")}</dt>
             <dd>
               {detail.captured_at.replace("T", " ")}{detail.utc_offset
                 ? ` (UTC${detail.utc_offset})`
                 : ""}
             </dd>
           {/if}
-          {#if detail.camera}<dt>Camera</dt>
+          {#if detail.camera}<dt>{t("loupe.camera")}</dt>
             <dd>{detail.camera}</dd>{/if}
-          {#if detail.lens}<dt>Lens</dt>
+          {#if detail.lens}<dt>{t("loupe.lens")}</dt>
             <dd>{detail.lens}</dd>{/if}
           {#if detail.aperture || detail.shutter || detail.iso || detail.focal_length}
-            <dt>Exposure</dt>
+            <dt>{t("loupe.exposure")}</dt>
             <dd data-testid="loupe-exposure">
               {[
                 detail.aperture,
                 detail.shutter,
-                detail.iso ? `ISO ${detail.iso}` : null,
+                detail.iso ? t("loupe.iso", { iso: String(detail.iso) }) : null,
                 detail.focal_length,
               ]
                 .filter(Boolean)
@@ -488,79 +495,72 @@
           {/if}
           {#if photo && seriesLabel(photo, true)}
             {@const label = seriesLabel(photo, true)}
-            <dt>In series</dt>
+            <dt>{t("loupe.series")}</dt>
             <dd data-testid="loupe-series-position">
               {[label?.head, label?.tag].filter(Boolean).join(" · ")}
             </dd>
           {/if}
           {#if detail.score !== null}
-            <dt>Score</dt>
-            <dd
-              data-testid="loupe-score"
-              title="Combined quality: technical, aesthetic and faces"
-            >
+            <dt>{t("loupe.score")}</dt>
+            <dd data-testid="loupe-score" title={t("loupe.scoreTitle")}>
               {percent(detail.score)}
             </dd>
           {/if}
           {#if detail.quality}
-            <dt>Quality</dt>
-            <dd
-              data-testid="loupe-quality"
-              title="Technical scores from background analysis"
-            >
-              Sharpness {percent(detail.quality.sharpness)} · Exposure {percent(
-                detail.quality.exposure,
-              )} · Low noise {percent(detail.quality.noise)}
+            <dt>{t("loupe.quality")}</dt>
+            <dd data-testid="loupe-quality" title={t("loupe.qualityTitle")}>
+              {t("loupe.qualityValue", {
+                sharpness: percent(detail.quality.sharpness),
+                exposure: percent(detail.quality.exposure),
+                noise: percent(detail.quality.noise),
+              })}
             </dd>
           {/if}
           {#if detail.aesthetic}
-            <dt>Aesthetic</dt>
+            <dt>{t("loupe.aesthetic")}</dt>
             <dd
               data-testid="loupe-aesthetic"
-              title={`Rated ${detail.aesthetic.rating.toFixed(1)} of 10 by the aesthetic model`}
+              title={t("loupe.aestheticTitle", {
+                rating: detail.aesthetic.rating.toFixed(1),
+              })}
             >
               {percent(detail.aesthetic.score)}
             </dd>
           {/if}
           {#if detail.critique_score !== null}
-            <dt>Critic</dt>
-            <dd
-              data-testid="loupe-critic"
-              title="Where the critic ranks it among your critiqued photos"
-            >
+            <dt>{t("loupe.critic")}</dt>
+            <dd data-testid="loupe-critic" title={t("loupe.criticTitle")}>
               {percent(detail.critique_score)}
             </dd>
           {/if}
           {#if detail.taste !== null}
-            <dt>Your taste</dt>
-            <dd
-              data-testid="loupe-taste"
-              title="How much it looks like the photos you pick rather than the ones you reject"
-            >
+            <dt>{t("loupe.taste")}</dt>
+            <dd data-testid="loupe-taste" title={t("loupe.tasteTitle")}>
               {percent(detail.taste)}
             </dd>
           {/if}
           {#if detail.faces && detail.faces.length > 0}
             {@const closed = detail.faces.filter((f) => f.eyes_closed).length}
-            <dt>Faces</dt>
+            <dt>{t("loupe.faces")}</dt>
             <dd data-testid="loupe-faces">
-              {detail.faces.length}
-              {detail.faces.length === 1 ? "face" : "faces"}{closed > 0
-                ? ` · ${closed} with closed eyes`
-                : ""} · sharpest {percent(
-                Math.max(...detail.faces.map((f) => f.sharpness)),
-              )}
+              {t(closed > 0 ? "loupe.facesClosed" : "loupe.facesValue", {
+                faces: t("count.faces", { count: detail.faces.length }),
+                closed,
+                sharpest: percent(
+                  Math.max(...detail.faces.map((f) => f.sharpness)),
+                ),
+              })}
             </dd>
           {/if}
-          {#if detail.width && detail.height}<dt>Size</dt>
+          {#if detail.width && detail.height}<dt>{t("loupe.size")}</dt>
             <dd>{detail.width} × {detail.height}</dd>{/if}
-          {#if detail.place}<dt>Place</dt>
+          {#if detail.place}<dt>{t("loupe.place")}</dt>
             <dd>{detail.place}</dd>{/if}
           {#if detail.latitude !== null && detail.longitude !== null}
-            <dt>GPS</dt>
+            <dt>{t("loupe.gps")}</dt>
             <dd>{detail.latitude.toFixed(5)}, {detail.longitude.toFixed(5)}</dd>
           {/if}
-          <dt>Files</dt>
+          <dt>{t("loupe.files")}</dt>
           <dd>
             {#each detail.files as file (file.path)}
               <div class="file">
@@ -572,8 +572,8 @@
                     class="link"
                     onclick={() =>
                       void revealInFolder(joinPath(folder, file.path))}
-                    title="Show this file in the file manager"
-                    data-testid="reveal-file">Show in folder</button
+                    title={t("loupe.revealTitle")}
+                    data-testid="reveal-file">{t("loupe.reveal")}</button
                   >
                 {/if}
               </div>
@@ -584,7 +584,7 @@
         <p class="error-text">{detailError}</p>
       {/if}
       {#if detail && detail.reasons.length > 0}
-        <h3 class="why">Why this score</h3>
+        <h3 class="why">{t("loupe.why")}</h3>
         <ul class="reasons" data-testid="loupe-reasons">
           {#each detail.reasons as reason (reason.text)}
             <li class={reason.tone}>
@@ -608,10 +608,7 @@
         />
       {/if}
       <p class="keys muted">
-        ← → move · P or ↑ pick · X or ↓ reject · U unflag · 0–5 stars ·
-        Shift+key decides and moves on · Z zoom · I info{photo && isPair(photo)
-          ? " · R RAW or JPEG"
-          : ""} · Esc close
+        {photo && isPair(photo) ? t("loupe.keysPair") : t("loupe.keys")}
       </p>
     </aside>
   {/if}
