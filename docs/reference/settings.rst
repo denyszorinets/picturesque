@@ -130,14 +130,18 @@ Where local AI models run (:doc:`/features/ai`).
 -------------
 
 Which photos the app marks as keepers
-(:ref:`features-library-auto-pick`).
+(:ref:`features-library-auto-pick`) and which it suggests rejecting
+(:ref:`features-library-suggested-rejects`).
 
-:Type: object with ``enabled`` and ``min_quality``
-:Default: ``{ "enabled": true, "min_quality": 0.5 }``
+:Type: object with ``enabled``, ``min_quality`` and ``suggest_rejects``
+:Default: ``{ "enabled": true, "min_quality": 0.5, "suggest_rejects": true }``
 :Values: ``min_quality``: the combined quality score a photo needs,
-   0–1 (shown as a percentage in Settings).
+   0–1 (shown as a percentage in Settings). ``suggest_rejects``: show the
+   **Reject?** suggestion (**Suggest rejects** in Settings → Series).
 
-Changing it updates the suggestions immediately.
+Changing it updates the suggestions immediately. Changing
+``suggest_rejects`` rebuilds the series and clears or recomputes the
+suggested rejects.
 
 .. _reference-settings-taste:
 
@@ -298,7 +302,8 @@ API
                      "aesthetic": 0.4 },
         "ai": { "provider": "auto" },
         "import": { "rescan_minutes": 5 },
-        "auto_pick": { "enabled": true, "min_quality": 0.5 },
+        "auto_pick": { "enabled": true, "min_quality": 0.5,
+                       "suggest_rejects": true },
         "taste": { "personal_weight": 0.5, "shared": true },
         "critic": { "enabled": false, "backend": "builtin",
                     "server": "http://127.0.0.1:11434/v1",

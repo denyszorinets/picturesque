@@ -185,6 +185,9 @@ In the Library timeline (sorted by capture time, the default):
 - Press **B** to make the selected photo (or the photo in the loupe) the
   best of its series; press it again on that photo to withdraw the choice
   (:doc:`/reference/keyboard-shortcuts`).
+- Photos much blurrier than the best, or nearly the same as it, can show
+  a **Reject?** badge; press **A** to reject them all
+  (:ref:`features-library-suggested-rejects`).
 - **Stack series** (above the timeline) shows each series as its best
   photo, with a stack button giving the series' size. Click it to show
   all photos of that series; click the stack button (now without a

@@ -47,6 +47,10 @@ export const SHORTCUTS: ShortcutGroup[] = [
     items: [
       { keys: ["C"], action: "Compare the selection, or the photo's series" },
       { keys: ["B"], action: "Make this the best photo of its series" },
+      {
+        keys: ["A"],
+        action: "Reject the suggested rejects of this series",
+      },
       { keys: ["S"], action: "Split the series before this photo" },
       { keys: ["J"], action: "Join this photo to the one before it" },
       { keys: ["Shift", "S"], action: "Split the pose before this photo" },

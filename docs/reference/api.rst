@@ -114,7 +114,10 @@ Commands
    :ref:`features-series-score`; ``null`` until analyzed), ``aesthetic``
    (0–1 or ``null``), ``eyes_closed`` (``true``/``false``, ``null`` when
    undecided), ``faces`` (count) and ``keeper`` (suggested by auto-pick;
-   the photo shows as auto-picked while its ``flag`` is ``unflagged``).
+   the photo shows as auto-picked while its ``flag`` is ``unflagged``) and
+   ``suggested_reject`` (``"blurred"``, ``"duplicate"`` or ``null``;
+   always ``null`` once the photo is flagged,
+   :ref:`features-library-suggested-rejects`).
    Facets include ``auto_picked``, the number of auto-picked photos.
 
 ``get_photo``

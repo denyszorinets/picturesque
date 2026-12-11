@@ -5,6 +5,7 @@
   import { AnalysisProgress } from "./analysis.svelte";
   import { SidecarProgress } from "./sidecars.svelte";
   import { flagForKey } from "./keys";
+  import { openSuggestedRejects } from "./suggestions";
   import Compare from "./Compare.svelte";
   import ExportDialog from "./ExportDialog.svelte";
   import FinishDialog from "../session/FinishDialog.svelte";
@@ -393,6 +394,7 @@
 
   /** Series keys; Shift moves the boundary of the pose, not the series. */
   const SERIES_KEYS: Record<string, (shift: boolean) => Promise<void>> = {
+    a: acceptSuggestedRejects,
     b: chooseBest,
     c: openCompare,
     s: (shift) => correctSeries("split", shift ? "pose" : "group"),
@@ -403,6 +405,26 @@
     compare = null;
     const index = store.photos.findIndex((p) => p.id === activeId);
     if (index >= 0) selection.click(index);
+  }
+
+  /** `a`: rejects the open suggested rejects of the target photo's
+   * series, as one undoable step. */
+  async function acceptSuggestedRejects() {
+    const [index] = targets();
+    const photo = index === undefined ? undefined : store.photos[index];
+    if (!photo || photo.series_id === null) return;
+    seriesError = null;
+    try {
+      const series = await api.photoSeries(photo.id);
+      const page = await api.queryPhotos({
+        photo_ids: series.photo_ids,
+        limit: 1000,
+      });
+      const rejects = openSuggestedRejects(page.photos);
+      if (rejects.length > 0) await culling.flagPhotos(rejects, "reject");
+    } catch (e) {
+      seriesError = api.ApiError.from(e).message;
+    }
   }
 
   /** `b`: makes the target photo the best of its series, or withdraws

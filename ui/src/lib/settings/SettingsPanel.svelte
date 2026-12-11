@@ -87,6 +87,7 @@
   let viewDeg = $state(30);
   let rescanMinutes = $state(5);
   let autoPick = $state(true);
+  let suggestRejects = $state(true);
   /** Minimum quality for auto-pick, in percent. */
   let autoPickPercent = $state(50);
   let weights = $state({
@@ -145,6 +146,7 @@
   const autoPickChanged = $derived(
     saved !== null &&
       (autoPick !== saved.auto_pick.enabled ||
+        suggestRejects !== saved.auto_pick.suggest_rejects ||
         autoPickPercent !== Math.round(saved.auto_pick.min_quality * 100)),
   );
   const tasteValid = $derived(validPercent(tastePercent));
@@ -251,6 +253,7 @@
     viewDeg = settings.series.view_max_yaw_deg;
     rescanMinutes = settings.import.rescan_minutes;
     autoPick = settings.auto_pick.enabled;
+    suggestRejects = settings.auto_pick.suggest_rejects;
     autoPickPercent = Math.round(settings.auto_pick.min_quality * 100);
     weights = { ...settings.ranking };
     provider = settings.ai.provider;
@@ -321,6 +324,7 @@
         update.auto_pick = {
           enabled: autoPick,
           min_quality: autoPickPercent / 100,
+          suggest_rejects: suggestRejects,
         };
       if (rescanMinutes !== saved.import.rescan_minutes)
         update.import = { rescan_minutes: rescanMinutes };
@@ -578,6 +582,7 @@
     bind:weights
     bind:autoPick
     bind:autoPickPercent
+    bind:suggestRejects
   />
 
   <div class="field">

@@ -232,6 +232,11 @@ how many have run. Each migration runs in its own transaction.
        ``picked``, ``captured``): the picks and rejects the personal taste
        model learns from, in the main catalog only, shared by every folder
        session (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`)
+   * - 24
+     - ``0024_suggested_reject.sql``
+     - ``photo_score.reject_reason`` (``blurred`` or ``duplicate``,
+       nullable; written with the series scores;
+       :ref:`features-library-suggested-rejects`)
 
 Conventions:
 
