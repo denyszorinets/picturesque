@@ -39,7 +39,10 @@
     PairView,
   } from "../api";
 
-  const LABELS: { value: ColorLabel | ""; label: MessageKey }[] = [
+  const LABELS: {
+    value: ColorLabel | "";
+    label: Extract<MessageKey, `settings.colour.${string}`>;
+  }[] = [
     { value: "", label: "settings.colour.none" },
     { value: "red", label: "settings.colour.red" },
     { value: "yellow", label: "settings.colour.yellow" },
@@ -123,7 +126,8 @@
   let ai = $state<AiStatus | null>(null);
   let preview = $state<TemplatePreview | null>(null);
   let error = $state<string | null>(null);
-  let notice = $state<string | null>(null);
+  /** Shown after saving; a key, so it follows a change of language. */
+  let notice = $state<"settings.saved" | null>(null);
   let saving = $state(false);
 
   const presetId = $derived(
@@ -346,7 +350,7 @@
       if (template.trim() !== saved.path_template)
         update.path_template = template.trim();
       apply(await updateSettings(update));
-      notice = t("settings.saved");
+      notice = "settings.saved";
     } catch (e) {
       error = ApiError.from(e).message;
     } finally {
@@ -653,7 +657,7 @@
         >{error}</span
       >
     {:else if notice && !dirty}
-      <span class="muted">{notice}</span>
+      <span class="muted">{t(notice)}</span>
     {/if}
   </div>
 </section>

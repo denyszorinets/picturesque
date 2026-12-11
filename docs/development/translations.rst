@@ -23,7 +23,7 @@ Plain text uses ``t()``:
 
 A message with inline tags uses the ``T`` component:
 
-.. code-block:: html
+.. code-block:: text
 
    <!-- "In the loupe, <kbd>R</kbd> switches to the other file." -->
    <T key="settings.pairsHint" />
@@ -39,8 +39,27 @@ English text to ``messages/en.ts``; the ``MessageKey`` type then makes
 Placeholders
 ------------
 
-Write ``{name}`` in the message and pass ``{ name: value }``. Numbers are
-formatted for the current language.
+Write ``{name}`` in the message and pass ``{ name: value }``. The
+parameters are checked against the English text at compile time: a
+message with placeholders needs exactly those, a plural message needs
+``count``, and a message without placeholders takes none.
+
+Numbers are grouped for the current language (12,000 or 12.000), so pass
+years, ids and port numbers as strings. A value is always text: tags in
+it (a folder named ``<em>x</em>``) are shown as written.
+
+Text that outlives one render
+-----------------------------
+
+Keep the key, not the text, in component state, and call ``t()`` where it
+is shown: a notice stored as text stays in the old language after the
+language changes.
+
+.. code-block:: ts
+
+   let notice = $state<"settings.saved" | null>(null);
+   // ...
+   notice = "settings.saved";          // not t("settings.saved")
 
 Plurals
 -------

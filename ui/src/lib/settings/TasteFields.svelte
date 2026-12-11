@@ -46,8 +46,8 @@
   <p class="hint muted" data-testid="taste-status">
     {#if taste.learned && taste.agreement !== null}
       {t("settings.taste.learned", {
-        picks: taste.picks,
-        rejects: taste.rejects,
+        picks: t("settings.taste.picks", { count: taste.picks }),
+        rejects: t("settings.taste.rejects", { count: taste.rejects }),
         percent: Math.round(taste.agreement * 100),
       })}
     {:else}

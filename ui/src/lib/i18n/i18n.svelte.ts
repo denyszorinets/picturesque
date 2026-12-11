@@ -1,8 +1,16 @@
-import { matchLanguage, render, type Params } from "./format";
+import {
+  choose,
+  fill,
+  matchLanguage,
+  segments,
+  type Params,
+  type Segment,
+} from "./format";
 import {
   LANGUAGES,
   SOURCE_LANGUAGE,
   sourceMessages,
+  type ArgsOf,
   type Language,
   type MessageKey,
 } from "./languages";
@@ -23,7 +31,8 @@ export class I18n {
     private readonly storage: Storage | null,
   ) {
     const saved = storage?.getItem(STORAGE_KEY) ?? null;
-    this.chosen = saved !== null && saved in languages ? saved : null;
+    this.chosen =
+      saved !== null && Object.hasOwn(languages, saved) ? saved : null;
   }
 
   /** The system's language among the available ones. */
@@ -41,18 +50,35 @@ export class I18n {
 
   choose(language: string | null): void {
     this.chosen =
-      language !== null && language in this.languages ? language : null;
+      language !== null && Object.hasOwn(this.languages, language)
+        ? language
+        : null;
     if (this.chosen === null) this.storage?.removeItem(STORAGE_KEY);
     else this.storage?.setItem(STORAGE_KEY, this.chosen);
   }
 
   /** The text of `key` in the current language, English when the
    * translation lacks it. */
-  t(key: MessageKey, params?: Params): string {
+  t<K extends MessageKey>(key: K, ...args: ArgsOf<K>): string {
+    const params: Params = args[0] ?? {};
+    return fill(this.language, this.text(key, params), params);
+  }
+
+  /** `t()` split into plain and tagged runs, for the `T` component: tags
+   * come from the message, never from a parameter's value. */
+  parts<K extends MessageKey>(key: K, ...args: ArgsOf<K>): Segment[] {
+    const params: Params = args[0] ?? {};
+    return segments(this.text(key, params)).map((part) => ({
+      ...part,
+      text: fill(this.language, part.text, params),
+    }));
+  }
+
+  private text(key: MessageKey, params: Params): string {
     const language = this.language;
     const message =
       this.languages[language]?.messages[key] ?? sourceMessages[key];
-    return render(language, message, params);
+    return choose(language, message, params);
   }
 }
 
@@ -63,6 +89,6 @@ export const i18n = new I18n(
 );
 
 /** Shorthand for `i18n.t`; reactive in templates and `$derived`. */
-export function t(key: MessageKey, params?: Params): string {
-  return i18n.t(key, params);
+export function t<K extends MessageKey>(key: K, ...args: ArgsOf<K>): string {
+  return i18n.t(key, ...args);
 }

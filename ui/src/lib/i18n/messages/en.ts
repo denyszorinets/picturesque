@@ -20,7 +20,7 @@ export const en = {
   "settings.taste.sharedHint":
     "Picks and rejects in every folder you cull and in the library teach the same taste, so a new folder starts already trained. Only a description of each photo's look is kept, not its name or location. Off: only the open folder's decisions count.",
   "settings.taste.learned":
-    "Learned from {picks} picks and {rejects} rejects; it scores your picks above your rejects {percent}% of the time.",
+    "Learned from {picks} and {rejects}; it scores your picks above your rejects {percent}% of the time.",
   "settings.taste.needs":
     "Pick and reject at least {needed} analyzed photos each to teach it (now {picks} and {rejects}).",
   "settings.taste.picks": { one: "{count} pick", other: "{count} picks" },
@@ -127,4 +127,4 @@ export const en = {
   "settings.critic": "AI critic",
   "settings.save": "Save",
   "settings.saved": "Saved.",
-} satisfies Record<string, Message>;
+} as const satisfies Record<string, Message>;

@@ -29,13 +29,18 @@ A small in-house typed lookup in ``ui/src/lib/i18n/``.
   Message>>``, registered in ``LANGUAGES`` in ``languages.ts``. A missing
   key falls back to English, per key.
 - ``t(key, params)`` substitutes ``{name}`` placeholders; numbers are
-  formatted with ``Intl.NumberFormat``.
+  formatted with ``Intl.NumberFormat``. The parameters are typed from the
+  English text (template literal types), so a missing or misspelled
+  parameter fails the type check.
+- A catalog test checks every translation against English: the same
+  placeholders, plural messages stay plural, only balanced inline tags.
 - Plural forms use ``Intl.PluralRules``: a message may be an object with
   ``one``, ``few``, ``other`` and so on, selected by the ``count``
   parameter.
 - Messages may contain the inline tags ``<strong>``, ``<em>``, ``<code>``
   and ``<kbd>`` only. The ``T`` component renders them as elements without
-  parsing HTML.
+  parsing HTML; the message is split into tagged runs before parameters
+  are filled in, so a value never becomes markup.
 - The language follows the system: ``navigator.languages`` is matched
   exactly, then by base language, else English. It can be overridden in
   Settings, Language, and the choice is kept in ``localStorage`` under

@@ -50,3 +50,32 @@ describe("I18n", () => {
     expect(i18n.language).toBe("en");
   });
 });
+
+describe("I18n.parts", () => {
+  it("takes tags from the message, never from a value", () => {
+    const i18n = new I18n(languages, () => ["en"], null);
+    expect(
+      i18n.parts("settings.inFolder", { folder: "a</code><em>b" }),
+    ).toEqual([
+      { text: "You are culling ", tag: null },
+      { text: "a</code><em>b", tag: "code" },
+      {
+        text: " in place. The library folder and its folder structure apply when you go back to the library; every other setting applies everywhere.",
+        tag: null,
+      },
+    ]);
+  });
+});
+
+describe("t() parameters are checked against English", () => {
+  it("compiles only with the right parameters", () => {
+    const i18n = new I18n(languages, () => ["en"], null);
+    expect(i18n.t("settings.save")).toBe("Save");
+    // @ts-expect-error: the message needs {name}.
+    expect(i18n.t("language.system")).toBe("Same as the system ({name})");
+    // @ts-expect-error: a plural message needs `count`.
+    i18n.t("settings.taste.picks", {});
+    // @ts-expect-error: no such parameter.
+    i18n.t("settings.save", { name: "x" });
+  });
+});

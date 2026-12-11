@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  fill,
   matchLanguage,
   render,
   segments,
@@ -71,5 +72,13 @@ describe("segments", () => {
     ["", []],
   ])("%j", (text, expected) => {
     expect(segments(text)).toEqual(expected);
+  });
+});
+
+describe("fill", () => {
+  it("formats numbers but leaves strings as given", () => {
+    expect(fill("en", "{year} · {count}", { year: "2024", count: 2024 })).toBe(
+      "2024 · 2,024",
+    );
   });
 });

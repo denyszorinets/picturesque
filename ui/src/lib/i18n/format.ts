@@ -8,29 +8,59 @@ export type Message =
 
 export type Params = Record<string, string | number>;
 
-/** Picks the plural form for `params.count` and fills in `{name}`
- * placeholders; numbers are formatted for `locale`. An unknown
- * placeholder stays as written, so a mistake shows instead of vanishing. */
+const pluralRules = new Map<string, Intl.PluralRules>();
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+/** One formatter per locale: tiles call `t()` on every render. */
+function cached<T>(cache: Map<string, T>, locale: string, make: () => T): T {
+  let value = cache.get(locale);
+  if (value === undefined) {
+    value = make();
+    cache.set(locale, value);
+  }
+  return value;
+}
+
+/** The text of `message` for `params.count`: its plural form in `locale`,
+ * placeholders not yet filled in. */
+export function choose(
+  locale: string,
+  message: Message,
+  params: Params = {},
+): string {
+  if (typeof message === "string") return message;
+  const count = typeof params.count === "number" ? params.count : 0;
+  const rules = cached(pluralRules, locale, () => new Intl.PluralRules(locale));
+  return message[rules.select(count)] ?? message.other;
+}
+
+/** Fills in `{name}` placeholders; numbers are grouped for `locale`, so
+ * pass years, ids and ports as strings. An unknown placeholder stays as
+ * written, so a mistake shows instead of vanishing. */
+export function fill(
+  locale: string,
+  text: string,
+  params: Params = {},
+): string {
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    const value = params[name];
+    if (value === undefined) return whole;
+    if (typeof value === "string") return value;
+    return cached(
+      numberFormats,
+      locale,
+      () => new Intl.NumberFormat(locale),
+    ).format(value);
+  });
+}
+
+/** `choose`, then `fill`. */
 export function render(
   locale: string,
   message: Message,
   params: Params = {},
 ): string {
-  let text: string;
-  if (typeof message === "string") {
-    text = message;
-  } else {
-    const count = typeof params.count === "number" ? params.count : 0;
-    const form = new Intl.PluralRules(locale).select(count);
-    text = message[form] ?? message.other;
-  }
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
-    const value = params[name];
-    if (value === undefined) return whole;
-    return typeof value === "number"
-      ? new Intl.NumberFormat(locale).format(value)
-      : value;
-  });
+  return fill(locale, choose(locale, message, params), params);
 }
 
 /** The best of `available` languages for the user's `preferred` ones
@@ -60,7 +90,8 @@ export type InlineTag = (typeof INLINE_TAGS)[number];
 
 export type Segment = { text: string; tag: InlineTag | null };
 
-/** Splits rendered text into plain and tagged runs. Tags do not nest;
+/** Splits a message's text into plain and tagged runs; split before
+ * filling in placeholders, so a value (a folder name) is never markup. Tags do not nest;
  * an unknown or unclosed tag stays as text. */
 export function segments(text: string): Segment[] {
   const out: Segment[] = [];
