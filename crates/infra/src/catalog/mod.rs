@@ -5,6 +5,7 @@ mod migrations;
 mod photos;
 mod pipeline;
 mod query;
+mod readers;
 mod rejects;
 mod series;
 mod settings;
@@ -18,11 +19,14 @@ use rusqlite::Connection;
 
 pub use migrations::LATEST_VERSION as SCHEMA_VERSION;
 
-/// The catalog database. One connection behind a mutex: the catalog is a
-/// local, single-user store and writes are short.
+/// The catalog database. One writer connection behind a mutex: the catalog
+/// is a local, single-user store and writes are short. A file catalog also
+/// has read-only connections, so queries the interface waits on do not
+/// queue behind background writes.
 #[derive(Debug)]
 pub struct SqliteCatalog {
     conn: Mutex<Connection>,
+    readers: Option<readers::Readers>,
 }
 
 impl SqliteCatalog {
@@ -36,7 +40,9 @@ impl SqliteCatalog {
         // on the strength of it (ADR-0017).
         conn.pragma_update(None, "synchronous", "FULL")
             .map_err(storage)?;
-        Self::init(conn)
+        let mut catalog = Self::init(conn)?;
+        catalog.readers = Some(readers::Readers::open(path)?);
+        Ok(catalog)
     }
 
     /// An empty in-memory catalog, for tests.
@@ -52,6 +58,7 @@ impl SqliteCatalog {
         migrations::migrate(&mut conn).map_err(CatalogError::Storage)?;
         Ok(Self {
             conn: Mutex::new(conn),
+            readers: None,
         })
     }
 
@@ -61,6 +68,18 @@ impl SqliteCatalog {
         self.conn
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Runs the read-only `f` on a read connection (the writer for an
+    /// in-memory catalog), in one snapshot of committed data.
+    fn read<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> Result<T, CatalogError>,
+    ) -> Result<T, CatalogError> {
+        match &self.readers {
+            Some(readers) => readers::in_snapshot(&readers.get(), f),
+            None => readers::in_snapshot(&self.conn(), f),
+        }
     }
 
     /// Current schema version (`PRAGMA user_version`).

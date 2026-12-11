@@ -720,14 +720,14 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
 
 impl SqliteCatalog {
     pub(super) fn query_photos(&self, query: &PhotoQuery) -> Result<PhotoPage, CatalogError> {
-        query_page(&self.conn(), query)
+        self.read(|conn| query_page(conn, query))
     }
 
     pub(super) fn photo_facets(
         &self,
         filter: Option<&PhotoQuery>,
     ) -> Result<PhotoFacets, CatalogError> {
-        facets(&self.conn(), filter)
+        self.read(|conn| facets(conn, filter))
     }
 
     pub(super) fn load_decision(&self, id: PhotoId) -> Result<Decision, CatalogError> {

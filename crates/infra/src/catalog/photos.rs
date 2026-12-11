@@ -82,38 +82,39 @@ impl PhotoCatalog for SqliteCatalog {
     }
 
     fn photo(&self, id: PhotoId) -> Result<Option<Photo>, CatalogError> {
-        let conn = self.conn();
-        let metadata = conn
-            .query_row(
-                "SELECT captured_local, captured_offset_s, camera_make, camera_model, lens,
-                        iso, f_number, exposure_num, exposure_den, focal_length_mm,
-                        gps_lat, gps_lon, place_city, place_region, place_country, place_country_code,
-                        orientation, width, height
-                 FROM photo WHERE id = ?1",
-                [id.0],
-                metadata_from_row,
-            )
-            .optional()
-            .map_err(storage)?;
-        let Some(metadata) = metadata else {
-            return Ok(None);
-        };
+        self.read(|conn| {
+            let metadata = conn
+                .query_row(
+                    "SELECT captured_local, captured_offset_s, camera_make, camera_model, lens,
+                            iso, f_number, exposure_num, exposure_den, focal_length_mm,
+                            gps_lat, gps_lon, place_city, place_region, place_country, place_country_code,
+                            orientation, width, height
+                     FROM photo WHERE id = ?1",
+                    [id.0],
+                    metadata_from_row,
+                )
+                .optional()
+                .map_err(storage)?;
+            let Some(metadata) = metadata else {
+                return Ok(None);
+            };
 
-        let mut stmt = conn
-            .prepare("SELECT format, path, size, hash FROM asset WHERE photo_id = ?1 ORDER BY id")
-            .map_err(storage)?;
-        let assets = stmt
-            .query_map([id.0], asset_from_row)
-            .map_err(storage)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(storage)?;
-        let assets =
-            PhotoAssets::new(assets).map_err(|e| storage(format!("photo {}: {e}", id.0)))?;
-        Ok(Some(Photo {
-            id,
-            metadata,
-            assets,
-        }))
+            let mut stmt = conn
+                .prepare("SELECT format, path, size, hash FROM asset WHERE photo_id = ?1 ORDER BY id")
+                .map_err(storage)?;
+            let assets = stmt
+                .query_map([id.0], asset_from_row)
+                .map_err(storage)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(storage)?;
+            let assets =
+                PhotoAssets::new(assets).map_err(|e| storage(format!("photo {}: {e}", id.0)))?;
+            Ok(Some(Photo {
+                id,
+                metadata,
+                assets,
+            }))
+        })
     }
 
     fn photo_with_media_hash(&self, hash: &ContentHash) -> Result<Option<PhotoId>, CatalogError> {
@@ -529,10 +530,11 @@ impl PhotoCatalog for SqliteCatalog {
     }
 
     fn photo_count(&self) -> Result<u64, CatalogError> {
-        self.conn()
-            .query_row("SELECT count(*) FROM photo", [], |row| row.get::<_, i64>(0))
-            .map(|n| n as u64)
-            .map_err(storage)
+        self.read(|conn| {
+            conn.query_row("SELECT count(*) FROM photo", [], |row| row.get::<_, i64>(0))
+                .map(|n| n as u64)
+                .map_err(storage)
+        })
     }
 }
 

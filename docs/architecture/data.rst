@@ -122,6 +122,11 @@ how many have run. Each migration runs in its own transaction.
 - A catalog whose ``user_version`` is newer than the running build is
   refused rather than modified, so downgrading the app cannot damage it.
 - The catalog uses WAL journaling and enforces foreign keys.
+- One connection writes, behind a lock. Queries the interface waits on
+  (timeline, facets, statistics, photo details, the activity log) use a
+  few read-only connections instead. Each such read runs in one snapshot
+  transaction, so it never waits for import, analysis or critique writes and
+  never sees a half-finished write.
 
 .. list-table::
    :header-rows: 1

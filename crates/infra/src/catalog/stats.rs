@@ -119,6 +119,6 @@ fn gear_usage(conn: &Connection) -> Result<GearUsage, CatalogError> {
 
 impl SqliteCatalog {
     pub(super) fn load_gear_usage(&self) -> Result<GearUsage, CatalogError> {
-        gear_usage(&self.conn())
+        self.read(gear_usage)
     }
 }
