@@ -26,3 +26,4 @@ reused; superseded decisions stay in place and link to their replacement.
    0017-delete-originals-after-import
    0018-permanently-deleting-rejects
    0019-hierarchical-series
+   0020-interface-translations

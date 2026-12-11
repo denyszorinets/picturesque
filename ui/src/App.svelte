@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as api from "./lib/api";
   import type { AppInfo, Settings } from "./lib/api";
+  import { i18n } from "./lib/i18n";
   import ActivityView from "./lib/activity/ActivityView.svelte";
   import ActivityRing from "./lib/activity/ActivityRing.svelte";
   import { Pipeline } from "./lib/activity/pipeline.svelte";
@@ -132,6 +133,11 @@
       // Settings reloads itself.
     }
   }
+
+  // Screen readers, hyphenation and spelling follow the interface language.
+  $effect(() => {
+    document.documentElement.lang = i18n.language;
+  });
 
   // The background critic yields while the user works.
   $effect(() => trackActivity(() => api.reportActivity()));

@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { T, t, type MessageKey } from "../i18n";
   const WEIGHT_LABELS = {
-    sharpness: "Sharpness",
-    exposure: "Exposure",
-    noise: "Low noise",
-    aesthetic: "Aesthetic",
-  } as const;
+    sharpness: "settings.series.weight.sharpness",
+    exposure: "settings.series.weight.exposure",
+    noise: "settings.series.weight.noise",
+    aesthetic: "settings.series.weight.aesthetic",
+  } as const satisfies Record<string, MessageKey>;
 
   /** Weights of the scores when choosing the best photo of a series. */
   type RankWeights = Record<keyof typeof WEIGHT_LABELS, number>;
@@ -42,9 +43,9 @@
 </script>
 
 <fieldset class="field series">
-  <legend class="label">Series</legend>
+  <legend class="label">{t("settings.series.title")}</legend>
   <label class="inline">
-    Longest pause between shots of a series
+    {t("settings.series.maxGap")}
     <input
       type="number"
       min="1"
@@ -52,10 +53,10 @@
       bind:value={maxGap}
       data-testid="series-max-gap"
     />
-    seconds
+    {t("settings.series.seconds")}
   </label>
   <label class="inline">
-    Similarity limit
+    {t("settings.series.maxDistance")}
     <input
       type="number"
       min="0"
@@ -63,10 +64,10 @@
       bind:value={maxDistance}
       data-testid="series-max-distance"
     />
-    bits (lower is stricter)
+    {t("settings.series.bits")}
   </label>
   <label class="inline">
-    Moving this far starts a new series
+    {t("settings.series.gpsJump")}
     <input
       type="number"
       min="10"
@@ -74,10 +75,10 @@
       bind:value={gpsJump}
       data-testid="series-gps-jump"
     />
-    metres
+    {t("settings.series.metres")}
   </label>
   <label class="inline">
-    Same pose within
+    {t("settings.series.pose")}
     <input
       type="number"
       min="1"
@@ -85,10 +86,10 @@
       bind:value={poseDeg}
       data-testid="series-pose-deg"
     />
-    degrees of joint angle
+    {t("settings.series.poseUnit")}
   </label>
   <label class="inline">
-    Same view angle within
+    {t("settings.series.view")}
     <input
       type="number"
       min="1"
@@ -96,17 +97,16 @@
       bind:value={viewDeg}
       data-testid="series-view-deg"
     />
-    degrees of head turn
+    {t("settings.series.viewUnit")}
   </label>
   <p class="hint muted">
-    Photos taken at one spot within this pause form a series, split by pose,
-    view angle and camera settings.
+    {t("settings.series.hint")}
   </p>
-  <span class="label">Best photo of a series</span>
+  <span class="label">{t("settings.series.best")}</span>
   <div class="weights">
     {#each ["sharpness", "exposure", "noise", "aesthetic"] as const as key (key)}
       <label class="inline">
-        {WEIGHT_LABELS[key]}
+        {t(WEIGHT_LABELS[key])}
         <input
           type="number"
           min="0"
@@ -118,17 +118,16 @@
     {/each}
   </div>
   <p class="hint muted">
-    How much each score counts when choosing the best photo; only the ratios
-    matter.
+    {t("settings.series.weightsHint")}
   </p>
-  <span class="label">Auto-pick</span>
+  <span class="label">{t("settings.series.autoPick")}</span>
   <label class="inline">
     <input
       type="checkbox"
       bind:checked={autoPick}
       data-testid="auto-pick-enabled"
     />
-    Mark keepers with quality of at least
+    {t("settings.series.autoPickAtLeast")}
     <input
       type="number"
       min="0"
@@ -138,12 +137,10 @@
       disabled={!autoPick}
       data-testid="auto-pick-quality"
     />
-    %
+    {t("settings.series.percent")}
   </label>
   <p class="hint muted">
-    The best photo of each series (or a photo in none) with nobody's eyes closed
-    is shown as <em>Auto-picked</em> until you pick or reject it. It is only a suggestion:
-    it is not written to sidecars or exported as a pick.
+    <T key="settings.series.autoPickHint" />
   </p>
   <label class="inline">
     <input
@@ -151,12 +148,10 @@
       bind:checked={suggestRejects}
       data-testid="suggest-rejects"
     />
-    Suggest rejects
+    {t("settings.series.suggestRejects")}
   </label>
   <p class="hint muted">
-    Marks photos of a series that are much blurrier than its best photo, or
-    nearly the same and scored lower, with <em>Reject?</em>. Press A to reject
-    them; nothing changes until you do.
+    <T key="settings.series.suggestRejectsHint" />
   </p>
 </fieldset>
 
