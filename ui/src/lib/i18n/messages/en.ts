@@ -987,4 +987,12 @@ export const en = {
   "app.backendUnavailable": "Backend unavailable: {error}",
   "path.browse": "Browse…",
   "session.pickTitle": "Folder to cull in place",
+  "library.searching": "Searching…",
+  "library.exportTitle":
+    "Copy picks, the photos in view or the selection to a folder",
+  "library.copyKeepersTitle":
+    "Copy the keepers to another folder, verified, with their sidecars",
+  "library.export": "Export…",
+  "library.copyKeepers": "Copy keepers…",
+  "library.sidecarsRevealTitle": "{status}. Click to open the folder.",
 } as const satisfies Record<string, Message>;

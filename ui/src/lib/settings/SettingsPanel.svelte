@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { i18n, LANGUAGES, T, t, type MessageKey } from "../i18n";
+  import { i18n, LANGUAGES, T, t } from "../i18n";
   import {
     aiStatus,
     ApiError,
@@ -12,44 +12,20 @@
     updateSettings,
     type AiStatus,
     type BackgroundCritiqueStatus,
-    type CriticEngine,
-    type CriticIntensity,
-    type CriticPreset,
     type CriticStatus,
-    type ProviderChoice,
     type Settings,
-    type SettingsUpdate,
     type TasteStatus,
     type TemplatePresetView,
     type TemplatePreview,
   } from "../api";
-  import { validPercent } from "./percent";
+  import { SettingsForm } from "./settings-form.svelte";
   import AiFields from "./AiFields.svelte";
+  import FileFields from "./FileFields.svelte";
+  import LibraryFields from "./LibraryFields.svelte";
   import SeriesFields from "./SeriesFields.svelte";
   import TasteFields from "./TasteFields.svelte";
   import CriticFields from "../ai/CriticFields.svelte";
   import Reanalyze from "../analysis/Reanalyze.svelte";
-  import PathInput from "../components/PathInput.svelte";
-  import ForgetDeletedRejects from "./ForgetDeletedRejects.svelte";
-  import ImmediateDeleteConfirm from "../activity/ImmediateDeleteConfirm.svelte";
-  import type {
-    ColorLabel,
-    DeleteAfterCopy,
-    DeleteAfterImport,
-    PairView,
-  } from "../api";
-
-  const LABELS: {
-    value: ColorLabel | "";
-    label: Extract<MessageKey, `settings.colour.${string}`>;
-  }[] = [
-    { value: "", label: "settings.colour.none" },
-    { value: "red", label: "settings.colour.red" },
-    { value: "yellow", label: "settings.colour.yellow" },
-    { value: "green", label: "settings.colour.green" },
-    { value: "blue", label: "settings.colour.blue" },
-    { value: "purple", label: "settings.colour.purple" },
-  ];
 
   interface Props {
     /** Called whenever settings are loaded or saved. */
@@ -72,131 +48,16 @@
     critiqueProgress = null,
   }: Props = $props();
 
-  let saved = $state<Settings | null>(null);
+  const form = new SettingsForm();
   let presets = $state<TemplatePresetView[]>([]);
-  let libraryRoot = $state("");
-  let template = $state("");
-  let sidecarNaming = $state<Settings["sidecar_naming"]>("file_extension");
-  let pickLabel = $state<ColorLabel | null>("green");
-  let autoLabel = $state<ColorLabel | null>("yellow");
-  let deleteAfterCopy = $state<DeleteAfterCopy>("verified");
-  let deleteAfterImport = $state<DeleteAfterImport>("never");
-  /** Choosing deleting right after importing waits for a confirmation. */
-  let confirmingImmediate = $state(false);
-  let pairView = $state<PairView>("image");
-  let maxGap = $state(600);
-  let maxDistance = $state(16);
-  let gpsJump = $state(200);
-  let poseDeg = $state(25);
-  let viewDeg = $state(30);
-  let rescanMinutes = $state(5);
-  let autoPick = $state(true);
-  let suggestRejects = $state(true);
-  /** Minimum quality for auto-pick, in percent. */
-  let autoPickPercent = $state(50);
-  let weights = $state({
-    sharpness: 0.6,
-    exposure: 0.3,
-    noise: 0.1,
-    aesthetic: 0.4,
-  });
-  /** Share of the personal taste score in the aesthetic score, in percent. */
-  let tastePercent = $state<number | null>(50);
-  let tasteShared = $state(true);
   let taste = $state<TasteStatus | null>(null);
-  let critic = $state({
-    enabled: false,
-    backend: "builtin" as CriticEngine,
-    server: "",
-    model: "",
-    preset: "professional" as CriticPreset,
-    rubric: "",
-    background: false,
-    intensity: "gentle" as CriticIntensity,
-    /** Share of critiques in the aesthetic score, in percent. */
-    scorePercent: 25 as number | null,
-    /** Share of a RAW file's potential in its critique rating, in percent. */
-    potentialPercent: 15 as number | null,
-  });
-  const scoreValid = $derived(validPercent(critic.scorePercent));
-  const potentialValid = $derived(validPercent(critic.potentialPercent));
   let criticState = $state<CriticStatus | null>(null);
-  let provider = $state<ProviderChoice>("auto");
-  let detectPoses = $state(true);
   let ai = $state<AiStatus | null>(null);
   let preview = $state<TemplatePreview | null>(null);
   let error = $state<string | null>(null);
   /** Shown after saving; a key, so it follows a change of language. */
   let notice = $state<"settings.saved" | null>(null);
   let saving = $state(false);
-
-  const presetId = $derived(
-    presets.find((p) => p.template === template.trim())?.id ?? "custom",
-  );
-  const seriesChanged = $derived(
-    saved !== null &&
-      (maxGap !== saved.series.group_gap_seconds ||
-        maxDistance !== saved.series.max_distance ||
-        gpsJump !== saved.series.gps_jump_m ||
-        poseDeg !== saved.series.pose_max_deg ||
-        viewDeg !== saved.series.view_max_yaw_deg),
-  );
-  const rankingChanged = $derived(
-    saved !== null &&
-      (weights.sharpness !== saved.ranking.sharpness ||
-        weights.exposure !== saved.ranking.exposure ||
-        weights.noise !== saved.ranking.noise ||
-        weights.aesthetic !== saved.ranking.aesthetic),
-  );
-  const autoPickChanged = $derived(
-    saved !== null &&
-      (autoPick !== saved.auto_pick.enabled ||
-        suggestRejects !== saved.auto_pick.suggest_rejects ||
-        autoPickPercent !== Math.round(saved.auto_pick.min_quality * 100)),
-  );
-  const tasteValid = $derived(validPercent(tastePercent));
-  const tasteChanged = $derived(
-    saved !== null &&
-      tasteValid &&
-      (tastePercent !== Math.round(saved.taste.personal_weight * 100) ||
-        tasteShared !== saved.taste.shared),
-  );
-  const criticChanged = $derived(
-    saved !== null &&
-      (critic.enabled !== saved.critic.enabled ||
-        critic.backend !== saved.critic.backend ||
-        critic.server.trim() !== saved.critic.server ||
-        critic.model.trim() !== saved.critic.model ||
-        critic.preset !== saved.critic.preset ||
-        critic.rubric.trim() !== (saved.critic.rubric ?? "") ||
-        critic.background !== saved.critic.background ||
-        critic.intensity !== saved.critic.intensity ||
-        (scoreValid &&
-          critic.scorePercent !==
-            Math.round(saved.critic.score_weight * 100)) ||
-        (potentialValid &&
-          critic.potentialPercent !==
-            Math.round(saved.critic.potential_weight * 100))),
-  );
-  const dirty = $derived(
-    saved !== null &&
-      (tasteChanged ||
-        criticChanged ||
-        libraryRoot.trim() !== (saved.library_root ?? "") ||
-        template.trim() !== saved.path_template ||
-        sidecarNaming !== saved.sidecar_naming ||
-        pickLabel !== saved.labels.pick ||
-        autoLabel !== saved.labels.auto_pick ||
-        deleteAfterCopy !== saved.delete_after_copy ||
-        deleteAfterImport !== saved.delete_after_import ||
-        pairView !== saved.pair_view ||
-        seriesChanged ||
-        rankingChanged ||
-        rescanMinutes !== saved.import.rescan_minutes ||
-        autoPickChanged ||
-        provider !== saved.ai.provider ||
-        detectPoses !== saved.ai.pose),
-  );
 
   $effect(() => {
     Promise.all([getSettings(), templatePresets()])
@@ -230,11 +91,11 @@
 
   // Live preview, debounced while typing.
   $effect(() => {
-    const current = template;
+    const current = form.template;
     const timer = setTimeout(() => {
       previewTemplate(current)
         .then((p) => {
-          if (current === template) preview = p;
+          if (current === form.template) preview = p;
         })
         .catch(() => {});
     }, 200);
@@ -242,114 +103,20 @@
   });
 
   function apply(settings: Settings) {
-    saved = settings;
-    libraryRoot = settings.library_root ?? "";
-    template = settings.path_template;
-    sidecarNaming = settings.sidecar_naming;
-    pickLabel = settings.labels.pick;
-    autoLabel = settings.labels.auto_pick;
-    deleteAfterCopy = settings.delete_after_copy;
-    deleteAfterImport = settings.delete_after_import;
-    pairView = settings.pair_view;
-    maxGap = settings.series.group_gap_seconds;
-    maxDistance = settings.series.max_distance;
-    gpsJump = settings.series.gps_jump_m;
-    poseDeg = settings.series.pose_max_deg;
-    viewDeg = settings.series.view_max_yaw_deg;
-    rescanMinutes = settings.import.rescan_minutes;
-    autoPick = settings.auto_pick.enabled;
-    suggestRejects = settings.auto_pick.suggest_rejects;
-    autoPickPercent = Math.round(settings.auto_pick.min_quality * 100);
-    weights = { ...settings.ranking };
-    provider = settings.ai.provider;
-    detectPoses = settings.ai.pose;
-    tastePercent = Math.round(settings.taste.personal_weight * 100);
-    tasteShared = settings.taste.shared;
-    critic = {
-      enabled: settings.critic.enabled,
-      backend: settings.critic.backend,
-      server: settings.critic.server,
-      model: settings.critic.model,
-      preset: settings.critic.preset,
-      rubric: settings.critic.rubric ?? "",
-      background: settings.critic.background,
-      intensity: settings.critic.intensity,
-      scorePercent: Math.round(settings.critic.score_weight * 100),
-      potentialPercent: Math.round(settings.critic.potential_weight * 100),
-    };
+    form.load(settings);
     loadAi();
     loadTaste();
     loadCritic();
     onchange?.(settings);
   }
 
-  function choosePreset(id: string) {
-    const preset = presets.find((p) => p.id === id);
-    if (preset) template = preset.template;
-  }
-
   async function save() {
-    if (!saved) return;
+    if (!form.saved) return;
     saving = true;
     error = null;
     notice = null;
     try {
-      const update: SettingsUpdate = {};
-      if (seriesChanged)
-        update.series = {
-          ...saved.series,
-          group_gap_seconds: maxGap,
-          max_distance: maxDistance,
-          gps_jump_m: gpsJump,
-          pose_max_deg: poseDeg,
-          view_max_yaw_deg: viewDeg,
-        };
-      if (rankingChanged) update.ranking = { ...weights };
-      if (provider !== saved.ai.provider || detectPoses !== saved.ai.pose)
-        update.ai = { provider, pose: detectPoses };
-      if (tasteChanged)
-        update.taste = {
-          personal_weight: (tastePercent ?? 0) / 100,
-          shared: tasteShared,
-        };
-      if (criticChanged)
-        update.critic = {
-          enabled: critic.enabled,
-          backend: critic.backend,
-          server: critic.server.trim(),
-          model: critic.model.trim(),
-          preset: critic.preset,
-          rubric: critic.rubric.trim() || null,
-          background: critic.background,
-          intensity: critic.intensity,
-          score_weight: (critic.scorePercent ?? 0) / 100,
-          potential_weight: (critic.potentialPercent ?? 0) / 100,
-        };
-      if (autoPickChanged)
-        update.auto_pick = {
-          enabled: autoPick,
-          min_quality: autoPickPercent / 100,
-          suggest_rejects: suggestRejects,
-        };
-      if (rescanMinutes !== saved.import.rescan_minutes)
-        update.import = { rescan_minutes: rescanMinutes };
-      if (sidecarNaming !== saved.sidecar_naming)
-        update.sidecar_naming = sidecarNaming;
-      if (
-        pickLabel !== saved.labels.pick ||
-        autoLabel !== saved.labels.auto_pick
-      )
-        update.labels = { pick: pickLabel, auto_pick: autoLabel };
-      if (deleteAfterCopy !== saved.delete_after_copy)
-        update.delete_after_copy = deleteAfterCopy;
-      if (deleteAfterImport !== saved.delete_after_import)
-        update.delete_after_import = deleteAfterImport;
-      if (pairView !== saved.pair_view) update.pair_view = pairView;
-      if (libraryRoot.trim() !== (saved.library_root ?? ""))
-        update.library_root = libraryRoot.trim();
-      if (template.trim() !== saved.path_template)
-        update.path_template = template.trim();
-      apply(await updateSettings(update));
+      apply(await updateSettings(form.update()));
       notice = "settings.saved";
     } catch (e) {
       error = ApiError.from(e).message;
@@ -398,202 +165,25 @@
     <p class="notice" data-testid="settings-in-folder">
       <T
         key="settings.inFolder"
-        params={{ folder: saved?.open_folder ?? "" }}
+        params={{ folder: form.saved?.open_folder ?? "" }}
       />
     </p>
   {:else}
-    <div class="field">
-      <span class="label">{t("settings.libraryFolder")}</span>
-      <PathInput
-        label={t("settings.libraryFolderInput")}
-        bind:value={libraryRoot}
-        testid="library-root"
-      />
-      <p class="hint muted">
-        <T key="settings.libraryFolderHint" />
-      </p>
-    </div>
-
-    <div class="field">
-      <label class="label" for="preset">{t("settings.folderStructure")}</label>
-      <select
-        id="preset"
-        value={presetId}
-        onchange={(e) => choosePreset(e.currentTarget.value)}
-      >
-        {#each presets as preset (preset.id)}
-          <option value={preset.id}>{preset.label}</option>
-        {/each}
-        <option value="custom" disabled={presetId !== "custom"}
-          >{t("settings.custom")}</option
-        >
-      </select>
-      <input
-        type="text"
-        aria-label={t("settings.pathTemplate")}
-        bind:value={template}
-        spellcheck="false"
-        data-testid="path-template"
-      />
-
-      {#if preview?.error}
-        <p class="error-text" role="alert" data-testid="template-error">
-          {preview.error}
-        </p>
-      {:else if preview}
-        <ul class="examples" data-testid="template-preview">
-          {#each preview.examples as example (example.description)}
-            <li>
-              <span class="muted">{example.description}</span>
-              {#each example.paths as path (path)}
-                <code>{path}</code>
-              {/each}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
+    <LibraryFields {form} {presets} {preview} />
   {/if}
 
-  <div class="field">
-    <label class="inline">
-      <span class="label">{t("settings.rescan")}</span>
-      <input
-        type="number"
-        min="0"
-        max="1440"
-        bind:value={rescanMinutes}
-        data-testid="rescan-minutes"
-      />
-      {t("settings.minutes")}
-    </label>
-    <p class="hint muted">
-      {t("settings.rescanHint")}
-    </p>
-  </div>
-
-  <div class="field">
-    <label class="label" for="pair-view">{t("settings.pairs")}</label>
-    <select id="pair-view" bind:value={pairView} data-testid="pair-view">
-      <option value="image">{t("settings.pairs.image")}</option>
-      <option value="raw">{t("settings.pairs.raw")}</option>
-    </select>
-    <p class="hint muted">
-      <T key="settings.pairsHint" />
-    </p>
-  </div>
-
-  <div class="field">
-    <label class="label" for="sidecar-naming">{t("settings.sidecars")}</label>
-    <select
-      id="sidecar-naming"
-      bind:value={sidecarNaming}
-      data-testid="sidecar-naming"
-    >
-      <option value="file_extension"
-        >IMG_0042.CR3.xmp (darktable, digiKam)</option
-      >
-      <option value="base_name">IMG_0042.xmp (Lightroom, Bridge)</option>
-    </select>
-    <p class="hint muted">
-      {t("settings.sidecarsHint")}
-    </p>
-  </div>
-
-  <div class="field">
-    <span class="label">{t("settings.colourLabels")}</span>
-    <div class="labels">
-      <label>
-        {t("settings.colourLabels.picks")}
-
-        <select
-          value={pickLabel ?? ""}
-          onchange={(e) =>
-            (pickLabel = (e.currentTarget.value || null) as ColorLabel | null)}
-          data-testid="pick-label"
-        >
-          {#each LABELS as option (option.value)}
-            <option value={option.value}>{t(option.label)}</option>
-          {/each}
-        </select>
-      </label>
-      <label>
-        {t("settings.colourLabels.auto")}
-
-        <select
-          value={autoLabel ?? ""}
-          onchange={(e) =>
-            (autoLabel = (e.currentTarget.value || null) as ColorLabel | null)}
-          data-testid="auto-pick-label"
-        >
-          {#each LABELS as option (option.value)}
-            <option value={option.value}>{t(option.label)}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-    <p class="hint muted">
-      {t("settings.colourLabelsHint")}
-    </p>
-  </div>
-
-  <div class="field">
-    <label class="label" for="delete-after-import"
-      >{t("settings.afterImport")}</label
-    >
-    <select
-      id="delete-after-import"
-      value={confirmingImmediate ? "immediately" : deleteAfterImport}
-      onchange={(e) => {
-        const choice = e.currentTarget.value as DeleteAfterImport;
-        // Permanent: confirmed before it can be saved.
-        if (choice === "immediately") confirmingImmediate = true;
-        else deleteAfterImport = choice;
-      }}
-      data-testid="delete-after-import"
-    >
-      <option value="never">{t("settings.afterImport.never")}</option>
-      <option value="ask">{t("settings.afterImport.ask")}</option>
-      <option value="immediately"
-        >{t("settings.afterImport.immediately")}</option
-      >
-    </select>
-    <p class="hint muted">
-      <T key="settings.afterImportHint" />
-    </p>
-  </div>
-
-  <div class="field">
-    <label class="label" for="delete-after-copy"
-      >{t("settings.afterCopy")}</label
-    >
-    <select
-      id="delete-after-copy"
-      bind:value={deleteAfterCopy}
-      data-testid="delete-after-copy"
-    >
-      <option value="verified">{t("settings.afterCopy.verified")}</option>
-      <option value="verified_and_rejects"
-        >{t("settings.afterCopy.verifiedAndRejects")}</option
-      >
-      <option value="never">{t("settings.afterCopy.never")}</option>
-    </select>
-    <p class="hint muted">
-      <T key="settings.afterCopyHint" />
-    </p>
-    <ForgetDeletedRejects />
-  </div>
+  <FileFields {form} />
 
   <SeriesFields
-    bind:maxGap
-    bind:maxDistance
-    bind:gpsJump
-    bind:poseDeg
-    bind:viewDeg
-    bind:weights
-    bind:autoPick
-    bind:autoPickPercent
-    bind:suggestRejects
+    bind:maxGap={form.maxGap}
+    bind:maxDistance={form.maxDistance}
+    bind:gpsJump={form.gpsJump}
+    bind:poseDeg={form.poseDeg}
+    bind:viewDeg={form.viewDeg}
+    bind:weights={form.weights}
+    bind:autoPick={form.autoPick}
+    bind:autoPickPercent={form.autoPickPercent}
+    bind:suggestRejects={form.suggestRejects}
   />
 
   <div class="field">
@@ -608,12 +198,16 @@
     />
   </div>
 
-  <AiFields bind:provider bind:detectPoses {ai} />
+  <AiFields
+    bind:provider={form.provider}
+    bind:detectPoses={form.detectPoses}
+    {ai}
+  />
 
   <div class="field">
     <TasteFields
-      bind:percent={tastePercent}
-      bind:shared={tasteShared}
+      bind:percent={form.tastePercent}
+      bind:shared={form.tasteShared}
       {taste}
     />
   </div>
@@ -621,20 +215,20 @@
   <div class="field">
     <span class="label">{t("settings.critic")}</span>
     <CriticFields
-      bind:enabled={critic.enabled}
-      bind:backend={critic.backend}
-      bind:server={critic.server}
-      bind:model={critic.model}
-      bind:preset={critic.preset}
-      bind:rubric={critic.rubric}
-      bind:background={critic.background}
-      bind:intensity={critic.intensity}
-      bind:scorePercent={critic.scorePercent}
-      bind:potentialPercent={critic.potentialPercent}
+      bind:enabled={form.critic.enabled}
+      bind:backend={form.critic.backend}
+      bind:server={form.critic.server}
+      bind:model={form.critic.model}
+      bind:preset={form.critic.preset}
+      bind:rubric={form.critic.rubric}
+      bind:background={form.critic.background}
+      bind:intensity={form.critic.intensity}
+      bind:scorePercent={form.critic.scorePercent}
+      bind:potentialPercent={form.critic.potentialPercent}
       progress={critiqueProgress}
       status={criticState}
       oncheck={loadCritic}
-      unsaved={criticChanged}
+      unsaved={form.criticChanged}
     />
   </div>
 
@@ -642,12 +236,7 @@
     <button
       class="primary"
       onclick={save}
-      disabled={!dirty ||
-        saving ||
-        !!preview?.error ||
-        !scoreValid ||
-        !potentialValid ||
-        !tasteValid}
+      disabled={!form.dirty || saving || !!preview?.error || !form.valid}
       data-testid="save-settings"
     >
       {t("settings.save")}
@@ -656,21 +245,11 @@
       <span class="error-text" role="alert" data-testid="settings-error"
         >{error}</span
       >
-    {:else if notice && !dirty}
+    {:else if notice && !form.dirty}
       <span class="muted">{t(notice)}</span>
     {/if}
   </div>
 </section>
-
-{#if confirmingImmediate}
-  <ImmediateDeleteConfirm
-    onconfirm={() => {
-      deleteAfterImport = "immediately";
-      confirmingImmediate = false;
-    }}
-    oncancel={() => (confirmingImmediate = false)}
-  />
-{/if}
 
 <style>
   .title {
@@ -712,36 +291,6 @@
     font-size: 0.85rem;
   }
 
-  .examples {
-    list-style: none;
-    margin: 0;
-    padding: 0.6rem 0.7rem;
-    background: var(--surface-2);
-    border-radius: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    font-size: 0.85rem;
-  }
-
-  .examples li {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    overflow-wrap: anywhere;
-  }
-
-  .inline {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.9rem;
-  }
-
-  .inline input {
-    width: 5rem;
-  }
-
   .actions {
     display: flex;
     align-items: center;
@@ -752,17 +301,5 @@
     padding: 0.7rem 0.9rem;
     border-radius: var(--radius);
     background: var(--surface-2);
-  }
-
-  .labels {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem 1.4rem;
-  }
-
-  .labels label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
   }
 </style>
