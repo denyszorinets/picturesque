@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { seriesProgress } from "./progress";
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import { AnalysisProgress } from "./analysis.svelte";
@@ -573,6 +574,11 @@
           ? "Searching…"
           : `${store.total} ${store.total === 1 ? "photo" : "photos"}`}</span
       >
+      {#if !searching && seriesProgress(store.facets)}
+        <span class="muted" data-testid="series-progress"
+          >{seriesProgress(store.facets)}</span
+        >
+      {/if}
       {#if searchError}
         <span class="error-text" role="alert" data-testid="search-error"
           >{searchError}</span

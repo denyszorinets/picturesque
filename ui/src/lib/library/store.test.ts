@@ -47,6 +47,8 @@ function facets(total: number): PhotoFacets {
     flags: [],
     auto_picked: 0,
     ratings: [0, 0, 0, 0, 0, 0],
+    series: 0,
+    series_undecided: 0,
   };
 }
 

@@ -52,6 +52,12 @@ by side (:doc:`/features/compare`).
 
 The number of selected photos is shown above the timeline.
 
+Next to the photo count, **12 of 40 series left** shows how far culling
+has come: a series is left while one of its photos in view is neither
+picked nor rejected (auto-picked photos still count as undecided). It
+follows the filters, and reads **All 40 series decided** when nothing is
+left.
+
 .. _features-library-loupe:
 
 Loupe

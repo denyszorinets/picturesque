@@ -704,6 +704,21 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
             *slot = n as usize;
         }
     }
+    let mut series_clauses = clauses.clone();
+    series_clauses.push("sm.series_id IS NOT NULL".into());
+    let (series, series_undecided): (i64, i64) = conn
+        .query_row(
+            &format!(
+                "SELECT count(DISTINCT sm.series_id),
+                        count(DISTINCT CASE WHEN coalesce(d.flag, 'unflagged') = 'unflagged'
+                                            THEN sm.series_id END)
+                 {PAGE_FROM} {}",
+                where_sql(&series_clauses)
+            ),
+            params_from_iter(values.iter()),
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(storage)?;
     Ok(PhotoFacets {
         total: total as usize,
         first_day: first,
@@ -715,6 +730,8 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
         flags,
         auto_picked: auto_picked as usize,
         ratings,
+        series: series as usize,
+        series_undecided: series_undecided as usize,
     })
 }
 

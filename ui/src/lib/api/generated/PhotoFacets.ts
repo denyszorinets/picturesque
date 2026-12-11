@@ -19,4 +19,13 @@ auto_picked: number,
 /**
  * Photos per star rating, index 0–5.
  */
-ratings: Array<number>, };
+ratings: Array<number>, 
+/**
+ * Series (time groups) with a photo matching the filter.
+ */
+series: number, 
+/**
+ * Of those, series where a matching photo is still undecided (neither
+ * picked nor rejected; auto-picked photos are undecided).
+ */
+series_undecided: number, };
