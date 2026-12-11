@@ -103,6 +103,9 @@ pub struct AutoPickSettings {
     pub enabled: bool,
     /// 0–1.
     pub min_quality: f64,
+    /// Suggest rejecting photos of a series clearly worse than its best
+    /// (`core::ranking::suggest_reject`).
+    pub suggest_rejects: bool,
 }
 
 impl Default for AutoPickSettings {
@@ -110,6 +113,7 @@ impl Default for AutoPickSettings {
         Self {
             enabled: true,
             min_quality: 0.5,
+            suggest_rejects: true,
         }
     }
 }

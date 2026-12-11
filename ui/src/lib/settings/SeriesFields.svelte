@@ -24,6 +24,8 @@
     autoPick: boolean;
     /** Minimum quality of an auto-pick, in percent. */
     autoPickPercent: number;
+    /** Suggest rejecting photos clearly worse than their series' best. */
+    suggestRejects: boolean;
   }
 
   let {
@@ -35,6 +37,7 @@
     weights = $bindable(),
     autoPick = $bindable(),
     autoPickPercent = $bindable(),
+    suggestRejects = $bindable(),
   }: Props = $props();
 </script>
 
@@ -141,6 +144,19 @@
     The best photo of each series (or a photo in none) with nobody's eyes closed
     is shown as <em>Auto-picked</em> until you pick or reject it. It is only a suggestion:
     it is not written to sidecars or exported as a pick.
+  </p>
+  <label class="inline">
+    <input
+      type="checkbox"
+      bind:checked={suggestRejects}
+      data-testid="suggest-rejects"
+    />
+    Suggest rejects
+  </label>
+  <p class="hint muted">
+    Marks photos of a series that are much blurrier than its best photo, or
+    nearly the same and scored lower, with <em>Reject?</em>. Press A to reject
+    them; nothing changes until you do.
   </p>
 </fieldset>
 

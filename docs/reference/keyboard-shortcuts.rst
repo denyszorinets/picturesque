@@ -42,6 +42,9 @@ to every selected photo.
    * - B
      - Make the photo the best of its series; again to withdraw the choice
        (:ref:`features-series`)
+   * - A
+     - Reject all suggested rejects of the selected photo's series; Ctrl+Z
+       undoes it (:ref:`features-library-suggested-rejects`)
    * - Ctrl+Z
      - Undo the last change
    * - Ctrl+Shift+Z, Ctrl+Y

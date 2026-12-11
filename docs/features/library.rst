@@ -178,6 +178,36 @@ suggestions, click **Pick all N auto-picked** under **Flag** in the
 filters: every auto-picked photo becomes a pick, in one step that
 **Undo** reverses. Filter by **Auto-picked** to go through them first.
 
+.. _features-library-suggested-rejects:
+
+Suggested rejects
+~~~~~~~~~~~~~~~~~
+
+In each series leaf of two or more photos, the app compares every other
+photo with the leaf's best photo and may suggest rejecting it. A photo
+shows **Reject?** (an x-mark badge on the tile, with the reason in its
+tooltip; *Reject? <reason>* next to *Auto-picked* in the loupe) for one of
+two reasons:
+
+- **Much blurrier than the best**: its relative sharpness is 0.5 or less,
+  that is a quarter of the detail or less;
+- **Nearly the same as the best**: it is a near-duplicate of the best
+  photo and its rank score is at least 0.05 lower. If you chose the best
+  photo yourself (**B**), no score margin is needed.
+
+Photos that are already rejected, photos without analysis, and every photo
+of a series whose best photo is rejected get no suggestion. When you
+reject the best photo, the suggestions of its leaf disappear at once and
+come back measured against the new best once the series is rebuilt.
+
+A suggestion is never a decision. It shows only while the photo is
+unflagged; picking or rejecting hides it. Nothing is moved or deleted.
+Press **A** to reject all suggested rejects of the selected photo's
+series in one step; the toolbar says how many it rejected, and **Ctrl+Z**
+undoes it. Turn the suggestions off with
+**Suggest rejects** in **Settings → Series**
+(:ref:`reference-settings-auto-pick`).
+
 Decisions are saved immediately. **Undo** and **Redo** (the two arrow
 buttons at the right of the toolbar, or Ctrl+Z / Ctrl+Shift+Z) step back and forward through the
 last 200 changes; undoing restores each photo's previous flag and rating,

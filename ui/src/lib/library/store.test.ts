@@ -32,6 +32,7 @@ function photo(id: number, city: string | null = null): PhotoSummary {
     eyes_closed: null,
     faces: 0,
     keeper: false,
+    suggested_reject: null,
   };
 }
 

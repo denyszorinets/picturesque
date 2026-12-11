@@ -153,6 +153,7 @@ fn exported_sidecars_carry_the_current_decision_and_label() {
             eyes_closed: None,
             faces: 0,
             keeper: true,
+            reject: None,
         }])
         .unwrap();
 

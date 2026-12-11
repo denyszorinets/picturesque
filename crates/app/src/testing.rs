@@ -627,6 +627,7 @@ impl PhotoCatalog for MemoryCatalog {
                     eyes_closed: None,
                     faces: 0,
                     keeper: keeper(&p.id),
+                    suggested_reject: None,
                 }
             })
             .collect();

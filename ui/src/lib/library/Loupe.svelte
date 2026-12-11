@@ -394,6 +394,16 @@
             data-testid="loupe-auto-picked">Auto-picked</span
           >
         {/if}
+        {#if photo.suggested_reject && photo.flag === "unflagged"}
+          <span
+            class="auto"
+            title="The app suggests rejecting this photo. A rejects the suggestions of this series, X this photo, P keeps it."
+            data-testid="loupe-suggested-reject"
+            >Reject? {photo.suggested_reject === "blurred"
+              ? "Much blurrier than the best"
+              : "Nearly the same as the best"}</span
+          >
+        {/if}
         <button
           class="pick"
           aria-pressed={photo.flag === "pick"}

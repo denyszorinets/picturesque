@@ -55,6 +55,12 @@
     else failed = true;
   }
 
+  /** Why the app suggests rejecting a photo, in words. */
+  const REJECT_REASONS = {
+    blurred: "much blurrier than the best photo of its series",
+    duplicate: "nearly the same as the best photo of its series",
+  } as const;
+
   /** Picks get a green ring, the app's suggestions a light-green one. */
   const ring = $derived(
     photo.flag === "pick"
@@ -112,6 +118,12 @@
           class="badge auto"
           title="Auto-picked: the app suggests keeping this photo. P makes it a pick, X rejects it."
           data-testid="tile-auto-picked"><Icon name="check" /> Auto</span
+        >{/if}
+      {#if photo.suggested_reject && photo.flag === "unflagged"}<span
+          class="badge suggest"
+          title={`Suggested reject: ${REJECT_REASONS[photo.suggested_reject]}. A rejects the suggestions of this series, X this photo, P keeps it.`}
+          data-testid="tile-suggested-reject"
+          ><Icon name="x-mark" /> Reject?</span
         >{/if}
       {#if photo.flag === "reject"}<span class="badge reject" title="Rejected"
           ><Icon name="x-mark" /></span
@@ -312,6 +324,11 @@
 
   .badge.reject {
     background: var(--danger);
+  }
+
+  /* Like the auto-pick badge: a suggestion, not a decision. */
+  .badge.suggest {
+    color: #f4a7a7;
   }
 
   .badge.eyes {

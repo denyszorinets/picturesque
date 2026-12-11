@@ -40,6 +40,7 @@ function photo(
     eyes_closed: null,
     faces: 0,
     keeper: false,
+    suggested_reject: null,
   };
 }
 

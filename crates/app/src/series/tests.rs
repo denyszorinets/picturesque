@@ -6,6 +6,7 @@ use chrono::NaiveDate;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{CaptureMetadata, CaptureTime};
 use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
+use picturesque_core::ranking::RejectReason;
 use picturesque_core::similarity::{Hash64, Signature};
 use serde_json::{Value, json};
 
@@ -628,6 +629,79 @@ fn keepers_are_the_good_best_and_single_photos() {
         )
         .unwrap_err();
     assert_eq!(err.code, ApiErrorCode::InvalidArguments);
+}
+
+fn suggested(world: &TestWorld) -> Vec<(i64, Option<RejectReason>)> {
+    let mut v: Vec<_> = world
+        .catalog
+        .scores
+        .lock()
+        .unwrap()
+        .values()
+        .map(|s| (s.id.0, s.reject))
+        .collect();
+    v.sort_unstable_by_key(|(id, _)| *id);
+    v
+}
+
+#[test]
+fn suggested_rejects_follow_the_setting_and_the_decisions() {
+    // A burst of a sharp and a much blurrier photo, and a single photo.
+    let (world, api, ids) = setup(&[0, 1, 600]);
+    set_overall(&world, ids[0], 0.9);
+    set_overall(&world, ids[1], 0.1);
+    set_overall(&world, ids[2], 0.1);
+    api.recompute_series().unwrap();
+    let blurred = [
+        (ids[0], None),
+        (ids[1], Some(RejectReason::Blurred)),
+        (ids[2], None),
+    ];
+    assert_eq!(suggested(&world), blurred);
+
+    // Each step: a settings change or a decision, then whether the
+    // suggestion shows.
+    let steps = [
+        (
+            "switched off",
+            json!({ "suggest_rejects": false }),
+            None,
+            false,
+        ),
+        (
+            "switched on",
+            json!({ "suggest_rejects": true }),
+            None,
+            true,
+        ),
+        (
+            "the blurred photo rejected",
+            Value::Null,
+            Some("reject"),
+            false,
+        ),
+        ("the reject undone", Value::Null, Some("unflagged"), true),
+    ];
+    for (name, auto_pick, flag, shown) in steps {
+        if !auto_pick.is_null() {
+            api.call("update_settings", json!({ "auto_pick": auto_pick }))
+                .unwrap();
+        }
+        if let Some(flag) = flag {
+            api.call(
+                "set_decisions",
+                json!({ "changes": [{ "photo_id": ids[1], "flag": flag }] }),
+            )
+            .unwrap();
+            api.recompute_series().unwrap();
+        }
+        let expected = if shown {
+            blurred.to_vec()
+        } else {
+            ids.iter().map(|id| (*id, None)).collect()
+        };
+        assert_eq!(suggested(&world), expected, "{name}");
+    }
 }
 
 #[test]

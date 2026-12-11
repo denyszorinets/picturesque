@@ -70,6 +70,8 @@ pub struct PhotoScore {
     pub faces: u32,
     /// Suggested as a keeper (auto-pick; `core::ranking::is_keeper`).
     pub keeper: bool,
+    /// Suggested for rejection, and why (`core::ranking::suggest_reject`).
+    pub reject: Option<picturesque_core::ranking::RejectReason>,
 }
 
 /// A leaf of a time group as stored: photos of one subject, pose, view and
