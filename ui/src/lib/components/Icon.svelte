@@ -22,6 +22,7 @@
   import lightBulb from "heroicons/20/solid/light-bulb.svg?raw";
   import magnifyingGlass from "heroicons/20/solid/magnifying-glass.svg?raw";
   import magnifyingGlassPlus from "heroicons/20/solid/magnifying-glass-plus.svg?raw";
+  import pencil from "heroicons/20/solid/pencil.svg?raw";
   import photo from "heroicons/20/solid/photo.svg?raw";
   import questionMarkCircle from "heroicons/20/solid/question-mark-circle.svg?raw";
   import rectangleStack from "heroicons/20/solid/rectangle-stack.svg?raw";
@@ -54,6 +55,7 @@
     "information-circle": informationCircle,
     "magnifying-glass": magnifyingGlass,
     "magnifying-glass-plus": magnifyingGlassPlus,
+    pencil: pencil,
     photo: photo,
     "question-mark-circle": questionMarkCircle,
     "rectangle-stack": rectangleStack,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PersonView, PhotoQuery } from "../api";
 import { faceCrop, MAX_SHOWN, PeopleInView } from "./people-in-view.svelte";
+import { personLabel } from "./person-names.svelte";
 
 const person = (id: number): PersonView => ({
   id,
@@ -56,5 +57,19 @@ describe("faceCrop", () => {
 
   it("shows the whole photo without a face", () => {
     expect(faceCrop(null)).toBe("width: 100%");
+  });
+});
+
+describe("PeopleInView names", () => {
+  it("remembers names and reloads the last query", async () => {
+    const asked: PhotoQuery[] = [];
+    const people = new PeopleInView(async (q) => {
+      asked.push(q);
+      return [{ ...person(5), name: "Ana" }];
+    });
+    await people.refresh({ best_only: true });
+    await people.reload();
+    expect(asked).toEqual([{ best_only: true }, { best_only: true }]);
+    expect(personLabel(5)).toBe("Ana");
   });
 });

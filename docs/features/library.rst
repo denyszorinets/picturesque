@@ -258,9 +258,21 @@ The **Filters** panel beside the timeline (toggle it with the
 
 **People in view** (in the Quality section, under People) shows a face for each person in the
 photos currently shown, with a photo count. Click one to show only that
-person's photos; the chip reads **Person N**. People are unnamed for now.
-The loupe info panel has a **People** row with a link for each person in
-the photo (*Person N · K photos*) that applies the same filter.
+person's photos; the chip shows the person's name, or **Person N** without
+one. The loupe info panel has a **People** row with a link for each person
+in the photo (*Ana · K photos*) that applies the same filter.
+
+**Naming people.** With a person chosen, type a name in the field under the
+faces and press Enter (Escape cancels; an empty name clears it). In the
+loupe, the pencil next to a person renames them the same way.
+
+**Merging people.** When one person was split into two, choose one of them,
+click **Same person as…**, pick the other faces of that person and click
+**Merge**. If more than one of them has a name, you are asked again, since
+only the chosen person's name stays shown. **Undo** in the message after the
+merge separates them again. Names and merges stay when the library is
+grouped again, for example after a new face model
+(:doc:`/architecture/decisions/0022-naming-and-merging-people`).
 
 Filters combine: *Picks* with *3★+* in *Lisbon* shows picked photos of
 three stars or more taken in Lisbon. Every option shows how many photos

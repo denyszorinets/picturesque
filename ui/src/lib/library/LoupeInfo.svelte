@@ -8,12 +8,18 @@
     canReveal,
     critiquePhoto,
     getCritique,
+    mergePeople,
+    renamePerson,
+    unmergePerson,
     revealInFolder,
     type CriticStatus,
     type PhotoDetail,
     type PhotoSummary,
   } from "../api";
   import { isPair } from "./pair-view.svelte";
+  import { PeopleEditor } from "./people-editor.svelte";
+  import { personLabel, personName } from "./person-names.svelte";
+  import PersonNameInput from "./PersonNameInput.svelte";
 
   /** The loupe's side panel: the photo's details, scores and critique. */
   interface Props {
@@ -32,6 +38,19 @@
 
   let { photo, detail, detailError, critic, libraryFolder, onperson }: Props =
     $props();
+
+  /** Renames people from their row; only `rename` is used here. */
+  const names = new PeopleEditor(
+    { rename: renamePerson, merge: mergePeople, unmerge: unmergePerson },
+    async () => {},
+  );
+  /** The face whose person is being renamed. */
+  let editing = $state<number | null>(null);
+
+  async function rename(id: number, name: string) {
+    await names.rename(id, name);
+    if (!names.error) editing = null;
+  }
 
   const percent = (score: number) => `${Math.round(score * 100)}%`;
 
@@ -134,17 +153,52 @@
         <dt>{t("loupe.people")}</dt>
         <dd class="people" data-testid="loupe-people">
           {#each detail.people as person (person.face)}
-            <button
-              class="link"
-              title={t("loupe.personTitle")}
-              data-testid={`loupe-person-${person.person_id}`}
-              onclick={() => onperson(person.person_id)}
-              >{t("loupe.person", {
-                id: String(person.person_id),
-                photos: t("count.photos", { count: person.photos }),
-              })}</button
-            >
+            {@const label = personLabel(person.person_id, person.name)}
+            {#if editing === person.face}
+              <span class="person">
+                <PersonNameInput
+                  value={personName(person.person_id, person.name)}
+                  label={t("people.name", { person: label })}
+                  placeholder={t("people.namePlaceholder")}
+                  testid={`loupe-person-name-${person.person_id}`}
+                  autofocus
+                  onsave={(name) => void rename(person.person_id, name)}
+                  oncancel={() => (editing = null)}
+                />
+              </span>
+            {:else}
+              <span class="person">
+                <button
+                  class="link"
+                  title={t("loupe.personTitle")}
+                  data-testid={`loupe-person-${person.person_id}`}
+                  onclick={() => onperson(person.person_id)}
+                  >{personName(person.person_id, person.name) === null
+                    ? t("loupe.person", {
+                        id: String(person.person_id),
+                        photos: t("count.photos", { count: person.photos }),
+                      })
+                    : t("loupe.namedPerson", {
+                        name: label,
+                        photos: t("count.photos", { count: person.photos }),
+                      })}</button
+                >
+                <button
+                  class="rename"
+                  aria-label={t("loupe.rename", { person: label })}
+                  title={t("loupe.rename", { person: label })}
+                  data-testid={`loupe-person-rename-${person.person_id}`}
+                  onclick={() => (editing = person.face)}
+                  ><Icon name="pencil" /></button
+                >
+              </span>
+            {/if}
           {/each}
+          {#if names.error}
+            <span class="error" role="alert"
+              >{t("people.failed", { error: names.error })}</span
+            >
+          {/if}
         </dd>
       {/if}
       {#if detail.width && detail.height}<dt>{t("loupe.size")}</dt>
@@ -249,6 +303,16 @@
     gap: 0.2rem 0.6rem;
   }
 
+  .person {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+  }
+
+  .people .error {
+    color: var(--danger);
+  }
+
   .people button {
     padding: 0;
     border: none;
@@ -257,6 +321,11 @@
     font: inherit;
     cursor: pointer;
     text-decoration: underline;
+  }
+
+  .people button.rename {
+    color: var(--muted);
+    text-decoration: none;
   }
 
   .why {
