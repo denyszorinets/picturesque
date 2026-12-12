@@ -29,7 +29,9 @@ use crate::library::{
 };
 use crate::models::{ModelArgs, ModelError, ModelService};
 use crate::originals::OriginalsChoice;
-use crate::people::{PeopleArgs, PeopleService};
+use crate::people::{
+    MergePeopleArgs, PeopleArgs, PeopleService, RenamePersonArgs, UnmergePersonArgs,
+};
 use crate::pipeline::{
     AddSourceArgs, ImportPipeline, JobsArgs, LogArgs, OriginalsArgs, OriginalsPlanArgs,
     PipelineDeps, PipelineError, RetryArgs, ScanArgs, SourceArgs, SourceOriginalsArgs,

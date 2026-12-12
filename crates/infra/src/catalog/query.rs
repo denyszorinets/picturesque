@@ -212,7 +212,10 @@ fn photo_filters(
     }
     if let Some(person) = query.person {
         add(
-            "EXISTS (SELECT 1 FROM person_face pf WHERE pf.photo_id = p.id AND pf.person_id = ?)",
+            // The person shown for the id, and everyone merged into them.
+            "EXISTS (SELECT 1 FROM person_face pf WHERE pf.photo_id = p.id AND pf.person_id IN
+               (SELECT q.id FROM person q, person r
+                WHERE r.id = ? AND coalesce(r.merged_into, r.id) IN (q.id, q.merged_into)))",
             vec![Value::Integer(person)],
         );
     }

@@ -7,7 +7,7 @@ export type FacePerson = {
 /**
  * Index of the face in the photo's `faces`.
  */
-face: number, person_id: number, 
+face: number, person_id: number, name: string | null, 
 /**
  * Photos in the library showing the person.
  */

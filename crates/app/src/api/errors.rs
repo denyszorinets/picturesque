@@ -115,6 +115,15 @@ pub(super) fn catalog_error(e: crate::ports::catalog::CatalogError) -> ApiError 
     ApiError::internal(e.to_string())
 }
 
+pub(super) fn people_error(e: crate::people::PeopleError) -> ApiError {
+    use crate::people::PeopleError;
+    match e {
+        PeopleError::NotFound(m) => ApiError::new(ApiErrorCode::NotFound, m),
+        PeopleError::Invalid(m) => ApiError::new(ApiErrorCode::InvalidArguments, m),
+        PeopleError::Catalog(e) => catalog_error(e),
+    }
+}
+
 pub(super) fn clear_error(e: crate::clear::ClearError) -> ApiError {
     match e {
         crate::clear::ClearError::Invalid(msg) => {

@@ -131,15 +131,15 @@ Risks
 
 - The thresholds (0.45, 0.55 and the seed rules) are not validated on real
   libraries; one person may be split into several.
-- There is no merge and no naming yet.
-- Regrouping renumbers people, which needs a plan once names exist.
+- Naming and merging, and keeping names across a regroup, are addressed
+  by :doc:`ADR-0022 <0022-naming-and-merging-people>`.
 
 Follow-up
 ~~~~~~~~~
 
-- Naming and merging people.
-- A plan to keep names across a regroup.
-- Calibrate the thresholds on real libraries.
+- Naming and merging people, and a plan to keep names across a regroup:
+  done in :doc:`ADR-0022 <0022-naming-and-merging-people>`.
+- Calibrate the thresholds on real libraries (still open, issue #335).
 
 Validation
 ----------

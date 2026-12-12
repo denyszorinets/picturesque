@@ -11,11 +11,11 @@ use crate::api::Api;
 use crate::ports::catalog::PhotoCatalog;
 use crate::testing::{FakeMetadata, MemFs, TestWorld, fake_hash};
 
-fn world() -> TestWorld {
+pub(super) fn world() -> TestWorld {
     TestWorld::new(MemFs::default(), FakeMetadata::default())
 }
 
-fn add_photo(world: &TestWorld, n: u32) -> PhotoId {
+pub(super) fn add_photo(world: &TestWorld, n: u32) -> PhotoId {
     let name = format!("IMG_{n}.JPG");
     world
         .catalog
@@ -33,20 +33,20 @@ fn add_photo(world: &TestWorld, n: u32) -> PhotoId {
 }
 
 /// A face's signature: a unit vector at `deg` degrees.
-fn at(deg: f32) -> Vec<f32> {
+pub(super) fn at(deg: f32) -> Vec<f32> {
     let r = deg.to_radians();
     vec![r.cos(), r.sin(), 0.0, 0.0]
 }
 
 /// A large, frontal face (a seed) or a small one (attach only).
-fn face(large: bool) -> Value {
+pub(super) fn face(large: bool) -> Value {
     let side = if large { 0.2 } else { 0.03 };
     json!({"x": 0.1, "y": 0.2, "width": side, "height": side, "score": 0.9,
            "eyes_closed": false, "eye_openness": 0.3, "yaw": 5.0, "sharpness": 0.5})
 }
 
 /// Stores a faces analysis with one face per entry of `faces`.
-fn set_faces(world: &TestWorld, id: PhotoId, faces: &[(f32, bool)]) {
+pub(super) fn set_faces(world: &TestWorld, id: PhotoId, faces: &[(f32, bool)]) {
     let result = json!({
         "faces": faces.iter().map(|(_, large)| face(*large)).collect::<Vec<_>>(),
         "signatures": faces.iter().map(|(deg, _)| at(*deg)).collect::<Vec<_>>(),
@@ -57,12 +57,12 @@ fn set_faces(world: &TestWorld, id: PhotoId, faces: &[(f32, bool)]) {
         .unwrap();
 }
 
-fn service(world: &TestWorld) -> PeopleService {
+pub(super) fn service(world: &TestWorld) -> PeopleService {
     PeopleService::new(world.people.clone(), world.catalog.clone())
 }
 
 /// Person of the first face of each photo (`None` without one).
-fn person_of(service: &PeopleService, ids: &[PhotoId]) -> Vec<Option<i64>> {
+pub(super) fn person_of(service: &PeopleService, ids: &[PhotoId]) -> Vec<Option<i64>> {
     ids.iter()
         .map(|id| {
             service

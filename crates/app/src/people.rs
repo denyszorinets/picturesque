@@ -1,20 +1,24 @@
 //! People across the library (ADR-0021): after faces are analyzed, each
 //! new face is grouped with the person it looks like, in the background.
+//! Faces the user tied to a person by naming or merging (ADR-0022) stay
+//! with that person, also when the library is regrouped.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use picturesque_core::people::{PEOPLE_REVISION, People, qualify};
+use picturesque_core::people::{
+    Assignment, FaceRect, Grade, PEOPLE_REVISION, People, match_pins, qualify,
+};
 use picturesque_core::photo::PhotoId;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::analysis::faces::{FaceAnalyzer, faces, signatures};
+use crate::analysis::faces::{FaceAnalyzer, FaceView, faces, signatures};
 use crate::library::PhotoQuery;
 use crate::ports::catalog::{CatalogError, PhotoCatalog};
-use crate::ports::people::{GroupedFace, GroupedPhoto, PeopleStore, UngroupedPhoto};
+use crate::ports::people::{GroupedFace, GroupedPhoto, PeopleStore, PersonId, Pin, UngroupedPhoto};
 use crate::series::{DEBOUNCE, MAX_WAIT, settle};
 
 /// Version of the grouping: the faces analyzer and the grouping rules. A
@@ -44,6 +48,7 @@ pub struct PeopleArgs {
 pub struct PersonView {
     #[ts(type = "number")]
     pub id: i64,
+    pub name: Option<String>,
     /// Matching photos that show the person.
     pub photos: u32,
     /// The best of those photos.
@@ -65,13 +70,14 @@ pub struct FaceBox {
 }
 
 /// The person of one face of a photo (`get_photo`).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct FacePerson {
     /// Index of the face in the photo's `faces`.
     pub face: u32,
     #[ts(type = "number")]
     pub person_id: i64,
+    pub name: Option<String>,
     /// Photos in the library showing the person.
     pub photos: u32,
 }
@@ -80,9 +86,9 @@ pub struct FacePerson {
 pub struct PeopleService {
     store: Arc<dyn PeopleStore>,
     catalog: Arc<dyn PhotoCatalog>,
-    /// The people as last grouped; `None` until loaded. Also serializes
-    /// grouping runs.
-    people: Mutex<Option<People>>,
+    /// The people as last grouped, with the pins; `None` until loaded.
+    /// Also serializes grouping runs.
+    people: Mutex<Option<Grouping>>,
     stopping: AtomicBool,
     notify: Mutex<Option<Sender<()>>>,
 }
@@ -119,7 +125,7 @@ impl PeopleService {
         result
     }
 
-    fn regroup_with(&self, cached: &mut Option<People>) -> Result<usize, CatalogError> {
+    fn regroup_with(&self, cached: &mut Option<Grouping>) -> Result<usize, CatalogError> {
         let mut grouped = 0;
         while !self.stopping.load(Ordering::Relaxed) {
             let batch = self.store.ungrouped_photos(FaceAnalyzer::ID, CHUNK)?;
@@ -136,36 +142,61 @@ impl PeopleService {
             if !again.is_empty() {
                 *cached = None;
             }
-            let people = match cached {
-                Some(people) => people,
+            let grouping = match cached {
+                Some(grouping) => grouping,
                 None => cached.insert(self.load(&again)?),
             };
-            let photos: Vec<GroupedPhoto> = batch.iter().map(|u| group(people, u)).collect();
+            let photos: Vec<GroupedPhoto> = batch.iter().map(|u| grouping.group(u)).collect();
             let ids = self.store.record_people(PEOPLE_VERSION, &photos)?;
-            people.confirm(&ids);
+            grouping.people.confirm(&ids);
             grouped += batch.len();
         }
         Ok(grouped)
     }
 
-    /// The people grouped so far, from their seed faces outside `without`.
-    fn load(&self, without: &HashSet<PhotoId>) -> Result<People, CatalogError> {
-        let mut stored = self.store.person_faces()?;
-        stored.retain(|f| !without.contains(&f.photo));
-        if stored.is_empty() {
-            return Ok(People::default());
+    /// The people grouped so far, from their seed faces outside `without`
+    /// and the faces pinned to them, in photo and face order, as they were
+    /// grouped.
+    fn load(&self, without: &HashSet<PhotoId>) -> Result<Grouping, CatalogError> {
+        let mut pins: HashMap<PhotoId, Vec<Pin>> = HashMap::new();
+        for pin in self.store.pins()? {
+            pins.entry(pin.photo).or_default().push(pin);
         }
-        let results: HashMap<PhotoId, Vec<Option<Vec<f32>>>> = self
-            .catalog
-            .analysis_results(FaceAnalyzer::ID)?
-            .into_iter()
-            .map(|(id, result)| (id, signatures(&result)))
+        let mut stored = self.store.person_faces()?;
+        stored.retain(|f| f.seed && !without.contains(&f.photo));
+        if stored.is_empty() && pins.is_empty() {
+            return Ok(Grouping::default());
+        }
+        let results = self.catalog.analysis_results(FaceAnalyzer::ID)?;
+        let results: HashMap<PhotoId, &serde_json::Value> =
+            results.iter().map(|(id, r)| (*id, r)).collect();
+        // (photo, face) → person; a pin wins over the stored grouping.
+        let mut members: BTreeMap<(PhotoId, u32), PersonId> = stored
+            .iter()
+            .map(|f| ((f.photo, f.face), f.person))
             .collect();
-        let members = stored.iter().filter(|f| f.seed).filter_map(|f| {
-            let signature = results.get(&f.photo)?.get(f.face as usize)?.as_deref()?;
-            Some((f.person, signature))
+        for (photo, photo_pins) in &pins {
+            if let Some(result) = results.get(photo) {
+                for (face, person) in pinned(photo_pins, &faces(result).unwrap_or_default()) {
+                    members.insert((*photo, face), person);
+                }
+            }
+        }
+        let signatures: HashMap<PhotoId, Vec<Option<Vec<f32>>>> = members
+            .keys()
+            .map(|(photo, _)| *photo)
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .filter_map(|photo| Some((photo, signatures(results.get(&photo)?))))
+            .collect();
+        let members = members.iter().filter_map(|((photo, face), person)| {
+            let signature = signatures.get(photo)?.get(*face as usize)?.as_deref()?;
+            Some((*person, signature))
         });
-        Ok(People::from_members(members))
+        Ok(Grouping {
+            people: People::from_members(members),
+            pins,
+        })
     }
 
     /// People in the photos matching `args.filter`, with their best photo
@@ -191,6 +222,7 @@ impl PeopleService {
                 });
             views.push(PersonView {
                 id: person.id,
+                name: person.name,
                 photos: person.photos,
                 best_photo_id: person.best_photo.0,
                 face,
@@ -205,10 +237,11 @@ impl PeopleService {
             .store
             .photo_people(id)?
             .into_iter()
-            .map(|(face, person_id, photos)| FacePerson {
-                face,
-                person_id,
-                photos,
+            .map(|p| FacePerson {
+                face: p.face,
+                person_id: p.person,
+                name: p.name,
+                photos: p.photos,
             })
             .collect())
     }
@@ -248,30 +281,76 @@ fn worker(service: &PeopleService, rx: &Receiver<()>) {
     }
 }
 
-/// The people of one photo's faces, in face order.
-fn group(people: &mut People, photo: &UngroupedPhoto) -> GroupedPhoto {
-    let views = faces(&photo.result).unwrap_or_default();
-    let signatures = signatures(&photo.result);
-    let faces = views
-        .iter()
-        .zip(&signatures)
-        .enumerate()
-        .filter_map(|(i, (view, signature))| {
-            let grade = qualify(view.width.max(view.height), view.score, view.yaw);
-            let person = people.assign(signature.as_deref()?, grade)?;
-            Some(GroupedFace {
-                face: i as u32,
-                person,
-                seed: grade == picturesque_core::people::Grade::Seed,
+/// The people grouped so far and the faces the user pinned to them.
+#[derive(Debug, Default)]
+struct Grouping {
+    people: People,
+    pins: HashMap<PhotoId, Vec<Pin>>,
+}
+
+impl Grouping {
+    /// The people of one photo's faces, in face order. A pinned face goes
+    /// to its person as it is: it is already in the person's centroid.
+    fn group(&mut self, photo: &UngroupedPhoto) -> GroupedPhoto {
+        let views = faces(&photo.result).unwrap_or_default();
+        let signatures = signatures(&photo.result);
+        let pinned: HashMap<u32, PersonId> = self
+            .pins
+            .get(&photo.photo)
+            .map(|pins| pinned(pins, &views).collect())
+            .unwrap_or_default();
+        let faces = views
+            .iter()
+            .enumerate()
+            .filter_map(|(i, view)| {
+                let i = i as u32;
+                if let Some(person) = pinned.get(&i) {
+                    return Some(GroupedFace {
+                        face: i,
+                        person: Assignment::Existing(*person),
+                        seed: true,
+                    });
+                }
+                let signature = signatures.get(i as usize)?.as_deref()?;
+                let grade = qualify(view.width.max(view.height), view.score, view.yaw);
+                let person = self.people.assign(signature, grade)?;
+                Some(GroupedFace {
+                    face: i,
+                    person,
+                    seed: grade == Grade::Seed,
+                })
             })
-        })
-        .collect();
-    GroupedPhoto {
-        photo: photo.photo,
-        stamp: photo.stamp.clone(),
-        faces,
+            .collect();
+        GroupedPhoto {
+            photo: photo.photo,
+            stamp: photo.stamp.clone(),
+            faces,
+        }
     }
 }
+
+/// The face box of an analyzed face.
+fn rect(face: &FaceView) -> FaceRect {
+    FaceRect {
+        x: face.x,
+        y: face.y,
+        width: face.width,
+        height: face.height,
+    }
+}
+
+/// The faces of one photo that its pins hold: `(face, person)`.
+fn pinned<'a>(pins: &'a [Pin], faces: &[FaceView]) -> impl Iterator<Item = (u32, PersonId)> + 'a {
+    let rects: Vec<FaceRect> = faces.iter().map(rect).collect();
+    let pin_rects: Vec<FaceRect> = pins.iter().map(|p| p.rect).collect();
+    match_pins(&pin_rects, &rects)
+        .into_iter()
+        .zip(pins)
+        .filter_map(|(face, pin)| Some((face? as u32, pin.person)))
+}
+
+mod decisions;
+pub use decisions::{MergePeopleArgs, PeopleError, RenamePersonArgs, UnmergePersonArgs};
 
 #[cfg(test)]
 mod tests;

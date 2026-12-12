@@ -125,12 +125,31 @@ Commands
 ``people``
    Optional ``{ "filter": PhotoQuery }``. The people in the photos
    matching the filter (all photos without one), most photos first. A
-   ``PersonView`` is ``{ "id", "photos", "best_photo_id", "face" }``:
+   ``PersonView`` is ``{ "id", "name", "photos", "best_photo_id", "face" }``:
    ``photos`` counts matching photos showing the person, ``best_photo_id``
    is the best of them, and ``face`` is the person's face in it
    (``x``, ``y``, ``width``, ``height`` as fractions of the photo, or
-   ``null``). Only people in at least 2 photos are listed
+   ``null``). ``name`` is the person's name or ``null``. Merged people
+   are listed as the person they were merged into. Only people in at least
+   2 photos are listed
    (:doc:`/architecture/decisions/0021-library-wide-people`).
+
+``rename_person``
+   ``{ "id": 3, "name": "Anna" }``. Sets the name, trimmed (at most 100
+   characters; names need not be unique). A blank or ``null`` name clears
+   it. A merged id renames the person shown. Returns ``null``. Unknown ids
+   are ``not_found``, an invalid name is ``invalid_arguments``
+   (:doc:`/architecture/decisions/0022-naming-and-merging-people`).
+
+``merge_people``
+   ``{ "into": 3, "from": [5, 8] }``. Shows the people in ``from`` as
+   ``into``. ``into`` keeps its name, else takes the first name found in
+   ``from``. Returns ``null``. Unknown ids are ``not_found``; merging into
+   a person that is itself merged is ``invalid_arguments``.
+
+``unmerge_person``
+   ``{ "id": 5 }``. Undoes the merge of that person, which shows its own
+   name again. Returns ``null``. Unknown ids are ``not_found``.
 
 ``get_photo``
    ``{ "photo_id": 7 }``. A ``PhotoDetail``: capture time and UTC offset,
@@ -151,7 +170,7 @@ Commands
    ``true``, ``false`` or ``null`` when undecided — ``eye_openness`` and
    ``sharpness`` 0–1; ``null`` until the face models analyzed the photo, see
    :ref:`features-ai-faces`), ``people`` (one ``FacePerson`` per grouped
-   face: ``face``, the index in ``faces``; ``person_id``; ``photos``, the
+   face: ``face``, the index in ``faces``; ``person_id``; ``name``; ``photos``, the
    photos in the library showing the person), ``score``, the combined quality 0–1
    (:ref:`features-series-score`), and ``reasons``: why it scored so,
    most important first, each ``{ "tone": "good" | "bad" | "info",

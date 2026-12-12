@@ -16,6 +16,9 @@ pub(in crate::api) const COMMANDS: &[&str] = &[
     "edit_series",
     "choose_best",
     "people",
+    "rename_person",
+    "merge_people",
+    "unmerge_person",
 ];
 
 impl Api {
@@ -102,6 +105,21 @@ impl Api {
                         .map_err(|m| ApiError::new(ApiErrorCode::InvalidArguments, m))?;
                 }
                 respond(self.people.people(&args).map_err(catalog_error)?)
+            }
+            "rename_person" => {
+                let args: RenamePersonArgs = parse_args(command, args)?;
+                self.people.rename(&args).map_err(people_error)?;
+                Ok(Value::Null)
+            }
+            "merge_people" => {
+                let args: MergePeopleArgs = parse_args(command, args)?;
+                self.people.merge(&args).map_err(people_error)?;
+                Ok(Value::Null)
+            }
+            "unmerge_person" => {
+                let args: UnmergePersonArgs = parse_args(command, args)?;
+                self.people.unmerge(&args).map_err(people_error)?;
+                Ok(Value::Null)
             }
             "photo_facets" => {
                 let FacetsArgs { filter } = if args.is_null() {
