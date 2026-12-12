@@ -106,6 +106,15 @@ task that introduces them. The rest is in the schema today
    resumes where it stopped and a version change regroups everything.
    Rows go with their photo. Centroids are not stored.
 
+   Migration 0026
+   (:doc:`ADR-0022 </architecture/decisions/0022-naming-and-merging-people>`)
+   adds ``person.name`` (nullable), ``person.merged_into`` (a person id,
+   ``ON DELETE SET NULL``, partial index on non-null values) and the table
+   ``person_pin`` (``photo_id``, ``person_id``, ``x``, ``y``, ``width``,
+   ``height``; primary key photo and box; rows cascade with the photo and
+   the person). A pin holds a face box so it survives a regroup or a new
+   faces analysis.
+
 ``decision``
    Pick, reject or unflagged; star rating; timestamp of the
    last change and of the last sidecar write.

@@ -157,3 +157,7 @@ and writes through the ``PeopleStore`` port (``ports/people.rs``:
 ``people``, ``photo_people``), implemented by the SQLite catalog in
 ``infra``; the grouping rules are pure code in ``core::people``
 (:doc:`ADR-0021 </architecture/decisions/0021-library-wide-people>`).
+The user's decisions live in ``app/src/people/decisions.rs``: naming and
+merging people, and pinning their seed faces by box so that grouping keeps
+them after a regroup (``core::people::pins``,
+:doc:`ADR-0022 </architecture/decisions/0022-naming-and-merging-people>`).

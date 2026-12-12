@@ -5,6 +5,7 @@ import { faceCrop, MAX_SHOWN, PeopleInView } from "./people-in-view.svelte";
 const person = (id: number): PersonView => ({
   id,
   photos: 2,
+  name: null,
   best_photo_id: id * 10,
   face: { x: 0.25, y: 0.5, width: 0.1, height: 0.1 },
 });

@@ -4,7 +4,7 @@ import type { FaceBox } from "./FaceBox";
 /**
  * A person, as `people` lists them.
  */
-export type PersonView = { id: number, 
+export type PersonView = { id: number, name: string | null, 
 /**
  * Matching photos that show the person.
  */

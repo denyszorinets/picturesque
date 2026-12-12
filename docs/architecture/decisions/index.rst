@@ -28,3 +28,4 @@ reused; superseded decisions stay in place and link to their replacement.
    0019-hierarchical-series
    0020-interface-translations
    0021-library-wide-people
+   0022-naming-and-merging-people

@@ -92,6 +92,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         include_str!("migrations/0024_suggested_reject.sql"),
     ),
     ("0025_people", include_str!("migrations/0025_people.sql")),
+    (
+        "0026_people_names",
+        include_str!("migrations/0026_people_names.sql"),
+    ),
 ];
 
 /// Schema version after all migrations have run.

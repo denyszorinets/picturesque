@@ -24,6 +24,9 @@ pub const SEED_MAX_YAW: f32 = 40.0;
 /// Revision of the grouping rules; a change regroups the whole library.
 pub const PEOPLE_REVISION: u32 = 1;
 
+mod pins;
+pub use pins::{FaceRect, PIN_MIN_IOU, iou, match_pins};
+
 /// How much a face may shape the people it is grouped into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grade {
