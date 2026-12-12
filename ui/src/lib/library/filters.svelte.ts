@@ -1,6 +1,7 @@
 import { t, type MessageKey } from "../i18n";
 import { SvelteSet } from "svelte/reactivity";
 import type { CameraKey, PhotoQuery, PhotoSort, PhotoSummary } from "../api";
+import { personLabel } from "./person-names.svelte";
 
 type Flag = PhotoSummary["flag"];
 
@@ -244,7 +245,7 @@ export class Filters {
       });
     if (this.person !== null)
       chips.push({
-        label: t("filter.chip.person", { id: String(this.person) }),
+        label: personLabel(this.person),
         clear: () => (this.person = null),
       });
     if (this.search)

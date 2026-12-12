@@ -382,6 +382,22 @@ export function people(filter?: PhotoQuery): Promise<PersonView[]> {
   );
 }
 
+/** Names a person, or clears the name with `null` or a blank name. */
+export function renamePerson(id: number, name: string | null): Promise<void> {
+  return transport.call<void>("rename_person", { id, name });
+}
+
+/** Shows the people of `from` as `into` from now on; undone per person
+ * with `unmergePerson`. */
+export function mergePeople(into: number, from: number[]): Promise<void> {
+  return transport.call<void>("merge_people", { into, from });
+}
+
+/** Shows a merged person on their own again. */
+export function unmergePerson(id: number): Promise<void> {
+  return transport.call<void>("unmerge_person", { id });
+}
+
 /** Keepers per camera and lens, and focal lengths per camera. */
 export function libraryStats(): Promise<LibraryStats> {
   return transport.call<LibraryStats>("library_stats");
