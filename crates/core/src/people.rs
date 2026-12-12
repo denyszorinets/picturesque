@@ -24,8 +24,28 @@ pub const SEED_MAX_YAW: f32 = 40.0;
 /// Revision of the grouping rules; a change regroups the whole library.
 pub const PEOPLE_REVISION: u32 = 1;
 
+pub mod eval;
 mod pins;
 pub use pins::{FaceRect, PIN_MIN_IOU, iou, match_pins};
+
+/// The similarities at which faces join a person; tunable for evaluation
+/// (`eval_people`), the app uses the default.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Thresholds {
+    /// For seed faces.
+    pub join: f32,
+    /// For attach faces.
+    pub attach: f32,
+}
+
+impl Default for Thresholds {
+    fn default() -> Self {
+        Self {
+            join: PERSON_JOIN,
+            attach: PERSON_ATTACH,
+        }
+    }
+}
 
 /// How much a face may shape the people it is grouped into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +84,7 @@ pub struct People {
     /// key (known people first, then new ones in creation order).
     people: Vec<(Key, Vec<f32>)>,
     created: usize,
+    thresholds: Thresholds,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -87,7 +108,17 @@ impl People {
                 Err(i) => people.insert(i, (Key::Existing(id), unit)),
             }
         }
-        Self { people, created: 0 }
+        Self {
+            people,
+            created: 0,
+            thresholds: Thresholds::default(),
+        }
+    }
+
+    /// The same people, joined at other thresholds from now on.
+    pub fn with_thresholds(mut self, thresholds: Thresholds) -> Self {
+        self.thresholds = thresholds;
+        self
     }
 
     /// Gives the people started since the last call their stored ids:
@@ -122,28 +153,16 @@ impl People {
     /// order of people.
     pub fn assign(&mut self, signature: &[f32], grade: Grade) -> Option<Assignment> {
         let unit = unit(signature)?;
-        let mut best: Option<(usize, f32)> = None;
-        for (i, (_, sum)) in self.people.iter().enumerate() {
-            let Some(similarity) = similarity(sum, &unit) else {
-                continue;
-            };
-            if best.is_none_or(|(_, b)| similarity > b) {
-                best = Some((i, similarity));
-            }
-        }
         let threshold = match grade {
-            Grade::Seed => PERSON_JOIN,
-            Grade::Attach => PERSON_ATTACH,
+            Grade::Seed => self.thresholds.join,
+            Grade::Attach => self.thresholds.attach,
         };
-        match best {
+        match self.best(&unit) {
             Some((i, s)) if s >= threshold => {
                 if grade == Grade::Seed {
                     add(&mut self.people[i].1, &unit);
                 }
-                Some(match self.people[i].0 {
-                    Key::Existing(id) => Assignment::Existing(id),
-                    Key::New(k) => Assignment::New(k),
-                })
+                Some(self.assignment(i))
             }
             _ if grade == Grade::Seed => {
                 let k = self.created;
@@ -152,6 +171,35 @@ impl People {
                 Some(Assignment::New(k))
             }
             _ => None,
+        }
+    }
+
+    /// The person most alike to a face and how alike, without assigning
+    /// it; `None` without people. For evaluating thresholds.
+    pub fn closest(&self, signature: &[f32]) -> Option<(Assignment, f32)> {
+        let (i, s) = self.best(&unit(signature)?)?;
+        Some((self.assignment(i), s))
+    }
+
+    /// Index and similarity of the centroid most alike to a unit vector;
+    /// ties go to the first, that is the lowest key.
+    fn best(&self, unit: &[f32]) -> Option<(usize, f32)> {
+        let mut best: Option<(usize, f32)> = None;
+        for (i, (_, sum)) in self.people.iter().enumerate() {
+            let Some(similarity) = similarity(sum, unit) else {
+                continue;
+            };
+            if best.is_none_or(|(_, b)| similarity > b) {
+                best = Some((i, similarity));
+            }
+        }
+        best
+    }
+
+    fn assignment(&self, i: usize) -> Assignment {
+        match self.people[i].0 {
+            Key::Existing(id) => Assignment::Existing(id),
+            Key::New(k) => Assignment::New(k),
         }
     }
 }
@@ -178,173 +226,4 @@ fn similarity(sum: &[f32], unit: &[f32]) -> Option<f32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A unit vector in 4 dimensions at `deg` degrees in the first plane.
-    fn at(deg: f32) -> Vec<f32> {
-        let r = deg.to_radians();
-        vec![r.cos(), r.sin(), 0.0, 0.0]
-    }
-
-    fn run(people: &mut People, faces: &[(Vec<f32>, Grade)]) -> Vec<Option<Assignment>> {
-        faces.iter().map(|(s, g)| people.assign(s, *g)).collect()
-    }
-
-    #[test]
-    fn qualify_cases() {
-        let cases = [
-            (0.1, 0.9, Some(10.0), Grade::Seed),
-            (0.1, 0.9, None, Grade::Seed),
-            (0.1, 0.9, Some(-40.0), Grade::Seed),
-            (0.1, 0.9, Some(45.0), Grade::Attach),
-            (0.05, 0.9, Some(0.0), Grade::Attach),
-            (0.1, 0.6, Some(0.0), Grade::Attach),
-        ];
-        for (side, score, yaw, grade) in cases {
-            assert_eq!(qualify(side, score, yaw), grade, "{side} {score} {yaw:?}");
-        }
-    }
-
-    /// Name, faces in order, and where each should go.
-    type Case = (
-        &'static str,
-        Vec<(Vec<f32>, Grade)>,
-        Vec<Option<Assignment>>,
-    );
-
-    #[test]
-    fn grouping_cases() {
-        use Assignment::New;
-        use Grade::{Attach, Seed};
-        // cos(60°) = 0.5 joins, cos(70°) = 0.34 does not.
-        let cases: Vec<Case> = vec![
-            (
-                "alike faces join, others start a person",
-                vec![(at(0.0), Seed), (at(30.0), Seed), (at(120.0), Seed)],
-                vec![Some(New(0)), Some(New(0)), Some(New(1))],
-            ),
-            (
-                // A~B and B~C but A not~C: the centroid of A and B is at 30°,
-                // 70° from C.
-                "no chaining",
-                vec![(at(0.0), Seed), (at(60.0), Seed), (at(100.0), Seed)],
-                vec![Some(New(0)), Some(New(0)), Some(New(1))],
-            ),
-            (
-                "attach faces never start a person",
-                vec![(at(0.0), Attach), (at(0.0), Seed), (at(50.0), Attach)],
-                vec![None, Some(New(0)), Some(New(0))],
-            ),
-            (
-                "attach faces need more likeness",
-                vec![(at(0.0), Seed), (at(60.0), Attach)],
-                vec![Some(New(0)), None],
-            ),
-            (
-                "a seed like no one starts a person",
-                vec![(at(0.0), Seed), (at(180.0), Seed), (at(90.0), Seed)],
-                vec![Some(New(0)), Some(New(1)), Some(New(2))],
-            ),
-        ];
-        for (name, faces, want) in cases {
-            assert_eq!(run(&mut People::default(), &faces), want, "{name}");
-        }
-    }
-
-    #[test]
-    fn attach_faces_do_not_move_the_centroid() {
-        let mut people = People::default();
-        people.assign(&at(0.0), Grade::Seed);
-        // Many weak faces at 50° would pull a moving centroid toward 50°.
-        for _ in 0..10 {
-            people.assign(&at(50.0), Grade::Attach);
-        }
-        assert_eq!(
-            people.assign(&at(-55.0), Grade::Seed),
-            Some(Assignment::New(0))
-        );
-    }
-
-    #[test]
-    fn ties_choose_the_lowest_key() {
-        let mut people =
-            People::from_members([(7, at(10.0).as_slice()), (3, at(-10.0).as_slice())]);
-        // Exactly between the two known people.
-        assert_eq!(
-            people.assign(&at(0.0), Grade::Seed),
-            Some(Assignment::Existing(3))
-        );
-    }
-
-    #[test]
-    fn incremental_equals_rebuild() {
-        let faces: Vec<(Vec<f32>, Grade)> = [0.0, 20.0, 100.0, 10.0, 130.0, 250.0, 95.0]
-            .iter()
-            .map(|d| (at(*d), Grade::Seed))
-            .collect();
-        let all = run(&mut People::default(), &faces);
-        // First run on the first four faces; store new people under ids.
-        let mut first = People::default();
-        let early = run(&mut first, &faces[..4]);
-        let id = |a: Option<Assignment>| match a {
-            Some(Assignment::New(k)) => 100 + k as i64,
-            Some(Assignment::Existing(id)) => id,
-            None => -1,
-        };
-        let members: Vec<(i64, &[f32])> = early
-            .iter()
-            .zip(&faces)
-            .map(|(a, (s, _))| (id(*a), s.as_slice()))
-            .collect();
-        let mut later = People::from_members(members);
-        let rest = run(&mut later, &faces[4..]);
-        let resolved: Vec<i64> = rest
-            .into_iter()
-            .map(|a| match a {
-                // New people of the second run follow those of the first.
-                Some(Assignment::New(k)) => 100 + 2 + k as i64,
-                other => id(other),
-            })
-            .collect();
-        let want: Vec<i64> = all[4..].iter().map(|a| id(*a)).collect();
-        assert_eq!(resolved, want);
-        assert_eq!(later.len(), 3);
-    }
-
-    #[test]
-    fn confirmed_people_are_existing() {
-        let mut people = People::default();
-        assert_eq!(
-            people.assign(&at(0.0), Grade::Seed),
-            Some(Assignment::New(0))
-        );
-        people.confirm(&[42]);
-        assert_eq!(
-            people.assign(&at(5.0), Grade::Seed),
-            Some(Assignment::Existing(42))
-        );
-        assert_eq!(
-            people.assign(&at(150.0), Grade::Seed),
-            Some(Assignment::New(0))
-        );
-    }
-
-    #[test]
-    fn same_input_same_people() {
-        let faces: Vec<(Vec<f32>, Grade)> = (0..40)
-            .map(|i| (at((i * 37 % 360) as f32), Grade::Seed))
-            .collect();
-        assert_eq!(
-            run(&mut People::default(), &faces),
-            run(&mut People::default(), &faces)
-        );
-    }
-
-    #[test]
-    fn unusable_signatures_get_no_person() {
-        let mut people = People::default();
-        assert_eq!(people.assign(&[0.0; 4], Grade::Seed), None);
-        assert!(people.is_empty());
-    }
-}
+mod tests;

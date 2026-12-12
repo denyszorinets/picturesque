@@ -49,6 +49,11 @@ ort = { workspace = true, features = ["coreml", "webgpu"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Power"] }
 
+[[example]]
+name = "eval_people"
+# Its tests run with `cargo test --all-targets`.
+test = true
+
 [dev-dependencies]
 image.workspace = true
 rusqlite.workspace = true
