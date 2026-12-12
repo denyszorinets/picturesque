@@ -35,8 +35,14 @@ only of a person not involved in a merge.
 person as a seed, without assignment. Centroids are loaded from the stored
 seed faces plus the faces pins hold in the current analysis (the pin wins),
 in photo and face order. After a reset the named and merged people are
-therefore seeded before online grouping and keep their ids. A rebuild equals
-incremental grouping.
+therefore seeded before online grouping and keep their ids. Grouping that
+resumes after a stop equals an uninterrupted run with the same pins; after a
+reset, unpinned faces may be grouped differently than before, since the
+pinned faces now shape their people from the start. A running service loads
+the centroids again when a pinned photo's current analysis arrives after the
+load, as after a new faces analyzer, so it groups as a restart would. Only
+seed faces of photos grouped from their current analysis are pinned: an
+older face index may point at another face.
 
 **Merge is a redirect.** ``from.merged_into = into``; ``person_face`` is
 untouched. It is one level deep: merging into C re-points the people merged
@@ -44,7 +50,7 @@ into the merged person. Merged people keep their own centroids (two
 prototypes). Reads (people list, photo people, person filter) resolve
 ``coalesce(merged_into, id)``; a stale id resolves to the shown person.
 Undo is ``unmerge_person``, which clears ``merged_into``; the person shows
-its own name again. Merging into a person that is itself merged is refused.
+its own name again. A name ``into`` took from ``from`` stays with ``into``. Merging into a person that is itself merged is refused.
 ``into`` keeps its name, else takes the first name found in ``from``.
 
 **Reset.** ``reset_people`` keeps person rows that have a name, a pin, a
@@ -86,14 +92,19 @@ Negative
 
 - A face that moved by more than the IoU limit loses its pin.
 - Merged people stay as rows and as extra centroids.
+- Decisions do not wait for the background grouping. A decision made while
+  a version change resets the people may fail with an internal error; it
+  changes nothing and can be repeated.
 
 Validation
 ----------
 
 ``core`` table tests cover IoU and matching. ``app`` tests check that a name
 survives a version reset and a new analysis with shifted boxes, that pinned
-faces seed the person before earlier photos are grouped, that clearing a
+faces seed the person before earlier photos are grouped, that a running
+service finds pinned faces analyzed after its load, that naming skips faces
+of a newer analysis, that clearing a
 name lets the person go, that merge and unmerge round trip and survive a
 reset, and the API errors. ``infra`` tests cover merged reads, filtering by
-any id of a group, a reset that keeps user-touched people, and pin
-replacement and cascade.
+any id of a group, a reset that keeps user-touched people, pin replacement
+and cascade, and that seed faces come only from the analysis grouped.

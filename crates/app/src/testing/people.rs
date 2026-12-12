@@ -11,7 +11,7 @@ use crate::library::PhotoQuery;
 use crate::ports::catalog::{AnalyzerId, CatalogError, PhotoCatalog};
 use crate::ports::people::{
     GroupedPhoto, PeopleStore, PersonFace, PersonId, PersonRecord, PersonSummary, PhotoPerson, Pin,
-    UngroupedPhoto,
+    SeedFaces, UngroupedPhoto,
 };
 
 #[derive(Debug, Default)]
@@ -140,6 +140,36 @@ impl PeopleStore for MemoryPeople {
                 face: *face,
                 person: *person,
                 seed: *seed,
+            })
+            .collect())
+    }
+
+    fn seed_faces(
+        &self,
+        faces: AnalyzerId,
+        people: &[PersonId],
+    ) -> Result<Vec<SeedFaces>, CatalogError> {
+        let results: HashMap<PhotoId, serde_json::Value> =
+            self.catalog.analysis_results(faces)?.into_iter().collect();
+        let s = self.state.lock().unwrap();
+        let mut by_photo: BTreeMap<PhotoId, Vec<(u32, PersonId)>> = BTreeMap::new();
+        for ((photo, face), (person, seed)) in &s.faces {
+            if *seed && people.contains(person) {
+                by_photo.entry(*photo).or_default().push((*face, *person));
+            }
+        }
+        Ok(by_photo
+            .into_iter()
+            .filter_map(|(photo, faces)| {
+                let result = results.get(&photo)?;
+                // The stamp of an analysis is its result as text.
+                let stamp = result.to_string();
+                let current = s.scans.get(&photo)?.0 == stamp;
+                current.then(|| SeedFaces {
+                    photo,
+                    faces,
+                    result: result.clone(),
+                })
             })
             .collect())
     }
@@ -289,7 +319,13 @@ impl PeopleStore for MemoryPeople {
 
     fn pins(&self) -> Result<Vec<Pin>, CatalogError> {
         let mut pins = self.state.lock().unwrap().pins.clone();
-        pins.sort_by_key(|p| (p.photo, p.person));
+        // As the catalog orders them: ties in matching go by pin order.
+        pins.sort_by(|a, b| {
+            (a.photo, a.person)
+                .cmp(&(b.photo, b.person))
+                .then(a.rect.x.total_cmp(&b.rect.x))
+                .then(a.rect.y.total_cmp(&b.rect.y))
+        });
         Ok(pins)
     }
 

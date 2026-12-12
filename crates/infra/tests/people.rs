@@ -372,3 +372,27 @@ fn pins_are_replaced_by_box_and_cascade() {
     c.remove_pins(ids[0]).unwrap();
     assert_eq!(c.pins().unwrap(), vec![pin(a, ids[1], 0.1)]);
 }
+
+#[test]
+fn seed_faces_come_only_from_the_analysis_grouped() {
+    let c = SqliteCatalog::open_in_memory().unwrap();
+    let (a, b) = (photo(&c, 1), photo(&c, 2));
+    for id in [a, b] {
+        c.store_analysis(id, FACES, &json!({ "faces": [] }))
+            .unwrap();
+    }
+    let stamp = c.ungrouped_photos(FACES, 10).unwrap()[0].stamp.clone();
+    let mut current = grouped(a, &[(0, Assignment::New(0))]);
+    current.stamp = stamp;
+    let ids = c.record_people(7, &[current]).unwrap();
+    // `b` was grouped from another analysis than the one stored now.
+    c.record_people(7, &[grouped(b, &[(0, Assignment::Existing(ids[0]))])])
+        .unwrap();
+    let seeds = c.seed_faces(FACES, &ids).unwrap();
+    assert_eq!(seeds.len(), 1);
+    assert_eq!(
+        (seeds[0].photo, seeds[0].faces.clone()),
+        (a, vec![(0, ids[0])])
+    );
+    assert!(c.seed_faces(FACES, &[]).unwrap().is_empty());
+}

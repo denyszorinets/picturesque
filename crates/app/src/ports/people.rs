@@ -92,6 +92,16 @@ pub struct PhotoPerson {
     pub photos: u32,
 }
 
+/// The seed faces of some people in one photo, with the faces analysis
+/// they were grouped from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeedFaces {
+    pub photo: PhotoId,
+    /// `(face, person)`, by face.
+    pub faces: Vec<(u32, PersonId)>,
+    pub result: serde_json::Value,
+}
+
 /// Storage of people.
 pub trait PeopleStore: Send + Sync {
     /// Forgets every grouping when anything was grouped under a version
@@ -107,6 +117,14 @@ pub trait PeopleStore: Send + Sync {
     ) -> Result<Vec<UngroupedPhoto>, CatalogError>;
     /// Every grouped face, by photo and face.
     fn person_faces(&self) -> Result<Vec<PersonFace>, CatalogError>;
+    /// The seed faces of `people`, by photo, only in photos grouped from
+    /// their current `faces` analysis (a face index of an older analysis
+    /// may point at another face now).
+    fn seed_faces(
+        &self,
+        faces: AnalyzerId,
+        people: &[PersonId],
+    ) -> Result<Vec<SeedFaces>, CatalogError>;
     /// Replaces the grouping of `photos` in one transaction, giving ids to
     /// new people. Returns the ids of `Assignment::New(k)`, indexed by `k`.
     /// People left without faces are kept (ids are never reused) and not

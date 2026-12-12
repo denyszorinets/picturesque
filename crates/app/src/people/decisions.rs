@@ -2,10 +2,8 @@
 //! the seed faces of the people involved, so the decisions survive a
 //! regroup of the library.
 
-use std::collections::BTreeMap;
 use std::fmt;
 
-use picturesque_core::photo::PhotoId;
 use serde::Deserialize;
 use ts_rs::TS;
 
@@ -168,30 +166,13 @@ impl PeopleService {
 
     /// Pins the seed faces of `people`, each to its own person.
     fn pin_seeds(&self, people: &[PersonId]) -> Result<(), CatalogError> {
-        let mut by_photo: BTreeMap<PhotoId, Vec<(u32, PersonId)>> = BTreeMap::new();
-        for face in self.store.person_faces()? {
-            if face.seed && people.contains(&face.person) {
-                by_photo
-                    .entry(face.photo)
-                    .or_default()
-                    .push((face.face, face.person));
-            }
-        }
         let mut pins = Vec::new();
-        for (photo, seeds) in by_photo {
-            let views = self
-                .catalog
-                .analysis(photo)?
-                .into_iter()
-                .find(|(name, version, _)| {
-                    *name == FaceAnalyzer::ID.name && *version == FaceAnalyzer::ID.version
-                })
-                .and_then(|(_, _, result)| faces(&result))
-                .unwrap_or_default();
-            for (face, person) in seeds {
+        for photo in self.store.seed_faces(FaceAnalyzer::ID, people)? {
+            let views = faces(&photo.result).unwrap_or_default();
+            for (face, person) in photo.faces {
                 if let Some(view) = views.get(face as usize) {
                     pins.push(Pin {
-                        photo,
+                        photo: photo.photo,
                         person,
                         rect: rect(view),
                     });

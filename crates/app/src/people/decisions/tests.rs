@@ -244,3 +244,53 @@ fn the_api_refuses_bad_decisions() {
     assert_eq!(detail["people"][0]["person_id"], a);
     assert_eq!(detail["people"][0]["name"], "Ana");
 }
+
+#[test]
+fn a_running_service_finds_pinned_faces_analyzed_late() {
+    let world = world();
+    let service = service(&world);
+    let ids = two_people(&world, &service);
+    let ana = person_of(&service, &ids[..1])[0].unwrap();
+    rename(&service, ana, Some("Ana"));
+    // A new faces analyzer: every photo waits for its new analysis.
+    let old = crate::ports::catalog::AnalyzerId {
+        version: FaceAnalyzer::ID.version - 1,
+        ..FaceAnalyzer::ID
+    };
+    for id in &ids {
+        world.catalog.store_analysis(*id, old, &json!({})).unwrap();
+    }
+    assert!(world.people.reset_people(1).unwrap());
+    *service.people.lock().unwrap() = None;
+    assert_eq!(service.regroup().unwrap(), 0);
+    // The new analysis arrives in steps, the other person first.
+    shift_faces(&world, &ids[2..], &[118.0, 133.0]);
+    assert_eq!(service.regroup().unwrap(), 2);
+    shift_faces(&world, &ids[..1], &[3.0]);
+    assert_eq!(service.regroup().unwrap(), 1);
+    // The pinned face analyzed late shapes the person: a new face joins.
+    let late = add_photo(&world, 9);
+    set_faces(&world, late, &[(8.0, true)]);
+    service.regroup().unwrap();
+    assert_eq!(person_of(&service, &[ids[0], late]), [Some(ana), Some(ana)]);
+}
+
+#[test]
+fn naming_skips_faces_of_a_newer_analysis() {
+    let world = world();
+    let service = service(&world);
+    let ids = two_people(&world, &service);
+    let ana = person_of(&service, &ids[..1])[0].unwrap();
+    // Analyzed again but not grouped yet: its face index may mean another
+    // face now.
+    shift_faces(&world, &ids[..1], &[3.0]);
+    rename(&service, ana, Some("Ana"));
+    let pinned: Vec<PhotoId> = world
+        .people
+        .pins()
+        .unwrap()
+        .iter()
+        .map(|p| p.photo)
+        .collect();
+    assert_eq!(pinned, [ids[1]]);
+}

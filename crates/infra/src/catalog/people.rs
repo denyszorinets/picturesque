@@ -5,7 +5,7 @@ use picturesque_app::library::PhotoQuery;
 use picturesque_app::ports::catalog::{AnalyzerId, CatalogError};
 use picturesque_app::ports::people::{
     GroupedPhoto, PeopleStore, PersonFace, PersonId, PersonRecord, PersonSummary, PhotoPerson, Pin,
-    UngroupedPhoto,
+    SeedFaces, UngroupedPhoto,
 };
 use picturesque_core::people::{Assignment, FaceRect};
 use picturesque_core::photo::PhotoId;
@@ -100,6 +100,57 @@ impl PeopleStore for SqliteCatalog {
         .map_err(storage)?
         .collect::<Result<_, _>>()
         .map_err(storage)
+    }
+
+    fn seed_faces(
+        &self,
+        faces: AnalyzerId,
+        people: &[PersonId],
+    ) -> Result<Vec<SeedFaces>, CatalogError> {
+        if people.is_empty() {
+            return Ok(Vec::new());
+        }
+        let marks = vec!["?"; people.len()].join(", ");
+        let sql = format!(
+            "SELECT pf.photo_id, pf.face_index, pf.person_id, a.result
+             FROM person_face pf
+             JOIN person_scan s ON s.photo_id = pf.photo_id
+             JOIN analysis a ON a.photo_id = pf.photo_id AND a.analyzer = ? AND a.version = ?
+                            AND a.analyzed_at = s.stamp
+             WHERE pf.seed AND pf.person_id IN ({marks})
+             ORDER BY pf.photo_id, pf.face_index"
+        );
+        let mut values = vec![
+            Value::Text(faces.name.to_owned()),
+            Value::Integer(i64::from(faces.version)),
+        ];
+        values.extend(people.iter().map(|id| Value::Integer(*id)));
+        self.read(|conn| {
+            let mut stmt = conn.prepare(&sql).map_err(storage)?;
+            let rows = stmt
+                .query_map(params_from_iter(values.iter()), |r| {
+                    Ok((
+                        PhotoId(r.get(0)?),
+                        r.get::<_, u32>(1)?,
+                        r.get::<_, PersonId>(2)?,
+                        r.get::<_, String>(3)?,
+                    ))
+                })
+                .map_err(storage)?;
+            let mut out: Vec<SeedFaces> = Vec::new();
+            for row in rows {
+                let (photo, face, person, json) = row.map_err(storage)?;
+                match out.last_mut() {
+                    Some(last) if last.photo == photo => last.faces.push((face, person)),
+                    _ => out.push(SeedFaces {
+                        photo,
+                        faces: vec![(face, person)],
+                        result: serde_json::from_str(&json).map_err(storage)?,
+                    }),
+                }
+            }
+            Ok(out)
+        })
     }
 
     fn record_people(

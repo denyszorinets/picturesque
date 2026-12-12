@@ -139,7 +139,14 @@ impl PeopleService {
                 .filter(|u| u.regrouped)
                 .map(|u| u.photo)
                 .collect();
-            if !again.is_empty() {
+            // A pinned photo whose analysis arrived after the load (as after a
+            // new faces analyzer) holds faces the centroids lack.
+            let unresolved = cached.as_ref().is_some_and(|g| {
+                batch
+                    .iter()
+                    .any(|u| g.pins.contains_key(&u.photo) && !g.resolved.contains(&u.photo))
+            });
+            if !again.is_empty() || unresolved {
                 *cached = None;
             }
             let grouping = match cached {
@@ -175,8 +182,10 @@ impl PeopleService {
             .iter()
             .map(|f| ((f.photo, f.face), f.person))
             .collect();
+        let mut resolved = HashSet::new();
         for (photo, photo_pins) in &pins {
             if let Some(result) = results.get(photo) {
+                resolved.insert(*photo);
                 for (face, person) in pinned(photo_pins, &faces(result).unwrap_or_default()) {
                     members.insert((*photo, face), person);
                 }
@@ -196,6 +205,7 @@ impl PeopleService {
         Ok(Grouping {
             people: People::from_members(members),
             pins,
+            resolved,
         })
     }
 
@@ -286,6 +296,8 @@ fn worker(service: &PeopleService, rx: &Receiver<()>) {
 struct Grouping {
     people: People,
     pins: HashMap<PhotoId, Vec<Pin>>,
+    /// Photos whose pins were matched to their faces at the load.
+    resolved: HashSet<PhotoId>,
 }
 
 impl Grouping {
