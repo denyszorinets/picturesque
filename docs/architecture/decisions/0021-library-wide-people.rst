@@ -139,7 +139,8 @@ Follow-up
 
 - Naming and merging people, and a plan to keep names across a regroup:
   done in :doc:`ADR-0022 <0022-naming-and-merging-people>`.
-- Calibrate the thresholds on real libraries (still open, issue #335).
+- Calibrate the thresholds on real libraries: measured with
+  :doc:`/development/people-thresholds` (issue #335); new values still open.
 
 Validation
 ----------
