@@ -6,13 +6,13 @@ Starting the app
 
 The AppImage closes right away
    Start it from a terminal to see why, for example
-   ``./Picturesque_0.1.2_amd64.AppImage``, and include that output when
+   ``./Picturesque_0.2.1_amd64.AppImage``, and include that output when
    you report it.
 
    - If it says *No suitable fusermount binary found* or mentions
      ``/dev/fuse``, install FUSE (the ``fuse3`` package on most
      distributions), or run it without mounting:
-     ``./Picturesque_0.1.2_amd64.AppImage --appimage-extract-and-run``.
+     ``./Picturesque_0.2.1_amd64.AppImage --appimage-extract-and-run``.
    - If the window stays blank or WebKit or EGL errors appear (seen with
      some graphics drivers), start it with
      ``WEBKIT_DISABLE_DMABUF_RENDERER=1``, and if that does not help, also

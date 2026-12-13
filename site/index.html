@@ -676,6 +676,69 @@
 
           <div class="feature flip">
             <div class="copy">
+              <p class="eyebrow">Like with like</p>
+              <h3>People, animals and scenery never share a series.</h3>
+              <p>
+                Each series is split by subject, by person, by pose, by view
+                angle and by camera settings, so the best frame is chosen among
+                shots that really compete. Labels such as
+                <em>People · Pose 1</em> show where each branch starts, and
+                <kbd>Shift</kbd>+<kbd>S</kbd> or <kbd>Shift</kbd>+<kbd>J</kbd>
+                fix a pose that was split or joined wrongly.
+              </p>
+              <p>
+                Frames much blurrier than the best, and near duplicates of it,
+                are marked <strong>Reject?</strong>. Press <kbd>A</kbd> to
+                reject them all at once, or <kbd>Ctrl</kbd>+<kbd>Z</kbd> to take
+                it back. The toolbar counts the series you still have to decide.
+              </p>
+            </div>
+            <div class="shot">
+              <picture>
+                <source srcset="assets/series-dark.webp" media="(prefers-color-scheme: dark)" />
+                <img
+                  src="assets/series-light.webp"
+                  width="2400"
+                  height="1500"
+                  loading="lazy"
+                  alt="A day of portraits: four bursts, one series per person, each labelled People · Pose 1; the best frame of each is auto-picked and starred, and the blurrier frames and near duplicates are marked Reject?."
+                />
+              </picture>
+            </div>
+          </div>
+
+          <div class="feature">
+            <div class="copy">
+              <p class="eyebrow">People</p>
+              <h3>Find everyone, by name.</h3>
+              <p>
+                Faces are grouped by person on your computer; no face ever
+                leaves it. <strong>People in view</strong> shows who is in the
+                photos on screen: click a face to see only that person.
+              </p>
+              <p>
+                Give people names, in the filters or in the photo view. If one
+                person was split in two, <strong>Same person as…</strong> merges
+                the groups, and Undo separates them again. Names and merges
+                survive a new face model.
+              </p>
+            </div>
+            <div class="shot">
+              <picture>
+                <source srcset="assets/people-dark.webp" media="(prefers-color-scheme: dark)" />
+                <img
+                  src="assets/people-light.webp"
+                  width="2400"
+                  height="1500"
+                  loading="lazy"
+                  alt="The filters panel: People in view shows the four people of a day of portraits; the first is chosen, named Alex, with the button Same person as…; the library shows only Alex&#39;s six photos."
+                />
+              </picture>
+            </div>
+          </div>
+
+          <div class="feature flip">
+            <div class="copy">
               <p class="eyebrow">Decide with one key</p>
               <h3>Scroll, look, press P or X.</h3>
               <p>
@@ -989,8 +1052,9 @@
             <div>
               <h3>Closed eyes</h3>
               <p>
-                Face analysis flags blinks, so the best-looking frame of a
-                group portrait wins.
+                Face analysis flags blinks, and group shots are ranked by how
+                many people blinked, so the frame where everyone's eyes are
+                open wins.
               </p>
             </div>
             <div>
@@ -1006,6 +1070,20 @@
                 Open a photo and a ribbon along the bottom shows every frame of
                 its series. One switch puts the best frame next to the current
                 one, so you can compare them as you go.
+              </p>
+            </div>
+            <div>
+              <h3>Clear out the rejects</h3>
+              <p>
+                Move rejects into a <code>_Rejected</code> folder, with Undo, or
+                delete them permanently to free space, after a confirmation.
+              </p>
+            </div>
+            <div>
+              <h3>Lightroom sidecars too</h3>
+              <p>
+                Lightroom <code>.acr</code> sidecars are copied with their
+                photo, alongside XMP for darktable, digiKam and Lightroom.
               </p>
             </div>
             <div>
@@ -1100,8 +1178,8 @@
         <p>
           Photos in the screenshots: Matheus Bandoch, Ales Krivec and Emily
           Morter (Dolomites), Jiri Sifalda and Jonatan Pie (foxes), Christopher
-          Campbell (portrait), and, in the demo library, HyunKuk Kim, Alan
-          Labisch, Foto Sushi, Jeremy Bishop, REASONS ART, Patrick Tomasso and
+          Campbell, Foto Sushi, Jeremy Bishop and REASONS ART (portraits), and,
+          in the demo library, HyunKuk Kim, Alan Labisch, Patrick Tomasso and
           Davidson Luna. All CC0, via
           <a href="https://commons.wikimedia.org/wiki/Category:Photographs_from_Unsplash">Wikimedia Commons</a>
           (<a href="docs/reference/third-party-data.html#images">list</a>).

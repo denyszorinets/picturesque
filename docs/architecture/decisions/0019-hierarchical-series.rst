@@ -101,8 +101,9 @@ keypoints are deferred to a future ADR.
 
 **View.**
 
-- Person: face yaw (nose tip against the cheek points 234 and 454 of the
-  face mesh, face >= 40 px), otherwise body yaw from keypoints. Sorted yaws
+- Person: face yaw (the line between the cheek points 234 and 454 of the
+  face mesh, out of the image plane in 3D; nose tip against the cheeks
+  until ``faces`` version 4; face >= 40 px), otherwise body yaw from keypoints. Sorted yaws
   are split at gaps larger than ``view_max_yaw_deg`` (default 30).
 - Other: greedy, non-contiguous clustering by CLIP cosine >= 0.87 or
   perceptual-hash distance <= ``max_distance``.
