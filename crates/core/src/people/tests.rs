@@ -16,7 +16,8 @@ fn qualify_cases() {
         (0.1, 0.9, Some(10.0), Grade::Seed),
         (0.1, 0.9, None, Grade::Seed),
         (0.1, 0.9, Some(-40.0), Grade::Seed),
-        (0.1, 0.9, Some(45.0), Grade::Attach),
+        (0.1, 0.9, Some(45.0), Grade::Seed),
+        (0.1, 0.9, Some(-50.0), Grade::Attach),
         (0.05, 0.9, Some(0.0), Grade::Attach),
         (0.1, 0.6, Some(0.0), Grade::Attach),
     ];
