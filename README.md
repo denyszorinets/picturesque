@@ -12,20 +12,34 @@ account, no uploads.
 
 ![The Picturesque library: bursts framed as series, the best frame of each marked, picks and rejects](site/assets/library-light.webp)
 
+| Series, with suggested rejects | People, by name |
+|---|---|
+| ![A wildlife shoot: bursts split into series, each labelled by subject, with the blurrier frames marked Reject?](site/assets/series-light.webp) | ![The portraits of one day, with the named people of the photos shown in the filters](site/assets/people-light.webp) |
+
 ## Features
 
 - **Import:** copies photos from watched folders into a clean library built
   from a template (date, place, camera, …), skipping duplicates and
   verifying every copy. Originals are never modified unless you choose to
   delete them after a verified copy, as you go or when the import is done.
+  Lightroom `.acr` sidecars travel with their photo.
   A tray icon shows the progress of long jobs.
-- **Series and best shots:** bursts grouped into series, each photo scored for
-  sharpness, exposure and noise (plus aesthetics and closed eyes with the
-  optional local models), the best frame marked and suggested as a keeper.
+- **Series and best shots:** bursts grouped into series, then split by
+  subject (people, animals, scenery), by person, by pose, by view angle and
+  by camera settings, so each leaf compares like with like. Each photo is
+  scored for sharpness, exposure and noise (plus aesthetics, closed eyes and
+  blinks in group shots with the optional local models), and the best frame
+  of each leaf is marked and suggested as a keeper.
 - **Culling:** pick, reject and rate from the keyboard, in the grid, the
-  photo view or side by side in Compare; a ribbon shows the whole series
-  and a switch puts the best frame beside the current one; every decision can
-  be undone.
+  photo view or side by side in Compare. Much blurrier frames and near
+  duplicates of the best are marked **Reject?**, and **A** rejects them all
+  in one step. A ribbon shows the whole series, auto-advance finishes a
+  series before moving on, the toolbar counts the series left to decide, and
+  every decision can be undone. Rejects can be moved out of the library or,
+  to free space, deleted after a confirmation.
+- **People:** faces are grouped by person on your computer. Browse a
+  person's photos from the filters or the photo view, give people names, and
+  merge two groups that turn out to be the same person (with undo).
 - **Search and filters:** by flag, rating, camera, lens, place, date and
   scores, or by describing a photo ("dog on a beach").
 - **AI critic (optional):** a local vision-language model critiques a photo

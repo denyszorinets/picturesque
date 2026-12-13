@@ -5,7 +5,8 @@
 //   node scripts/screenshots/capture.mjs <card folder> <library folder> <folder-session folder>
 //
 // Imports the card into the (empty) dev server, waits for analysis, makes
-// some decisions, then captures each screen in light and dark mode:
+// some decisions and names the people of the portraits, then captures each
+// screen in light and dark mode:
 // site/assets/<name>-<theme>.webp (2400 px wide) and, in light mode,
 // docs/images/screenshots/<name>.webp (1600 px wide).
 
@@ -71,11 +72,13 @@ async function setUp(total) {
     library_root: library,
     onboarding: { tour_done: true },
   });
-  // Aesthetic scores, similar photos and closed eyes need the models.
-  for (const id of ["clip-image", "faces"]) await call("install_model", { id });
+  // Aesthetic scores, similar photos, closed eyes, people and poses need
+  // the models.
+  const models = ["clip-image", "faces", "pose"];
+  for (const id of models) await call("install_model", { id });
   await until("models installed", async () =>
     (await call("list_models"))
-      .filter((m) => ["clip-image", "faces"].includes(m.id))
+      .filter((m) => models.includes(m.id))
       .every((m) => m.state === "installed"),
   );
   await call("add_import_source", { path: card, watch: false });
@@ -108,6 +111,18 @@ async function decide() {
   return all;
 }
 
+/** Names the people of the portraits, largest group first. */
+const NAMES = ["Alex", "Sam", "Robin", "Kim"];
+async function namePeople() {
+  const people = await call("people", { filter: { from: PORTRAITS, to: PORTRAITS } });
+  const named = people.sort((a, b) => b.photos - a.photos).slice(0, NAMES.length);
+  for (const [i, person] of named.entries())
+    await call("rename_person", { id: person.id, name: NAMES[i] });
+  console.log(`screenshots: ${named.length} of ${people.length} people named`);
+  return named;
+}
+const PORTRAITS = "2026-09-27";
+
 function save(name, theme) {
   const png = join(shots, `${name}-${theme}.png`);
   const site = join(repo, "site/assets", `${name}-${theme}.webp`);
@@ -118,11 +133,15 @@ function save(name, theme) {
   }
 }
 
-/** Waits until every image on screen has loaded. */
+/** Waits until every image on screen has loaded. Hidden ones (the library
+ * kept mounted behind another view) are skipped: lazy images there never
+ * load. */
 async function settled(page) {
   await page.waitForLoadState("networkidle");
   await page.waitForFunction(() =>
-    [...document.images].every((img) => img.complete && img.naturalWidth > 0),
+    [...document.images]
+      .filter((img) => img.checkVisibility())
+      .every((img) => img.complete && img.naturalWidth > 0),
   );
   await sleep(600);
 }
@@ -175,7 +194,7 @@ async function reveal(page, id) {
 const nav = (page, name) =>
   page.getByRole("navigation", { name: "Main" }).getByRole("button", { name });
 
-async function libraryScreens(browser, all) {
+async function libraryScreens(browser, all, people) {
   const portrait = all.find((p) => p.camera?.includes("R6") && p.best_in_series);
   const fox = all.find((p) => p.camera?.includes("ILCE-1") && p.series_size > 0);
   for (const theme of THEMES) {
@@ -198,6 +217,21 @@ async function libraryScreens(browser, all) {
     await page.keyboard.press("c");
     await shoot(page, "compare", theme);
     await page.keyboard.press("Escape");
+
+    // Series: the portraits' day, one series per person, with the
+    // suggested rejects marked.
+    await page.getByTestId("filter-from").fill(PORTRAITS);
+    await page.getByTestId("filter-to").fill(PORTRAITS);
+    await page.getByTestId("series-frame").first().waitFor();
+    await page.getByTestId("timeline").evaluate((el) => (el.scrollTop = 0));
+    await shoot(page, "series", theme);
+
+    // People: the named faces of that day; one is chosen and can be renamed.
+    await page.getByTestId("people-in-view").waitFor();
+    if (people.length > 0) await page.getByTestId(`person-${people[0].id}`).click();
+    await shoot(page, "people", theme);
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await page.locator("button.tile").first().waitFor();
 
     await nav(page, "Statistics").click();
     await shoot(page, "stats", theme);
@@ -226,9 +260,10 @@ const total = Number(
 );
 await setUp(total);
 const all = await decide();
+const people = await namePeople();
 const browser = await chromium.launch();
 try {
-  await libraryScreens(browser, all);
+  await libraryScreens(browser, all, people);
   // A folder session: one trip, culled where it is (darktable).
   rmSync(folder, { recursive: true, force: true });
   cpSync(join(card, "DCIM/Wildlife"), folder, { recursive: true });
