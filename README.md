@@ -14,7 +14,7 @@ account, no uploads.
 
 | Series, with suggested rejects | People, by name |
 |---|---|
-| ![A wildlife shoot: bursts split into series, each labelled by subject, with the blurrier frames marked Reject?](site/assets/series-light.webp) | ![The portraits of one day, with the named people of the photos shown in the filters](site/assets/people-light.webp) |
+| ![A wildlife shoot: bursts split into series, each labelled by subject, with the blurrier frames marked Reject?](site/assets/series-light.webp) | ![The portraits of one day: four people found, one of them chosen and named](site/assets/people-light.webp) |
 
 ## Features
 

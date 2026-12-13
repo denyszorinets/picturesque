@@ -44,7 +44,8 @@ key. A seed face that joins nobody starts a new person.
      - Effect
    * - Seed
      - longer side >= 0.0625 of the photo's side, detector score >= 0.7,
-       and \|yaw\| <= 40 degrees when yaw is known
+       and \|yaw\| <= 45 degrees when yaw is known (40 until
+       ``PEOPLE_REVISION`` 2, when yaw was still overestimated)
      - ``PERSON_JOIN`` 0.45
      - may start a person; moves the centroid
    * - Attach
@@ -141,6 +142,12 @@ Follow-up
   done in :doc:`ADR-0022 <0022-naming-and-merging-people>`.
 - Calibrate the thresholds on real libraries: measured with
   :doc:`/development/people-thresholds` (issue #335); new values still open.
+- Issues #340 and #341 (0.2.1): faces analyzer version 4 measures yaw from
+  the 3D cheek line (the old nose-based formula read a 30° turn as about
+  56° and saturated at 90°, so frontal but tilted faces never seeded) and
+  drops animal faces the face mesh does not confirm; ``PEOPLE_REVISION`` 2
+  raises the seed yaw limit to 45 degrees. On the demo library the four
+  portrait sessions now give four people and the foxes none.
 
 Validation
 ----------

@@ -19,10 +19,12 @@ pub const PERSON_ATTACH: f32 = 0.55;
 pub const SEED_MIN_SIDE: f32 = 0.0625;
 /// A seed face is found with at least this confidence.
 pub const SEED_MIN_SCORE: f32 = 0.7;
-/// A seed face is turned at most this far from the camera, when known.
-pub const SEED_MAX_YAW: f32 = 40.0;
+/// A seed face is turned at most this far from the camera, when known: a
+/// three-quarter view still identifies a person.
+pub const SEED_MAX_YAW: f32 = 45.0;
 /// Revision of the grouping rules; a change regroups the whole library.
-pub const PEOPLE_REVISION: u32 = 1;
+/// 2: seeds up to 45° of yaw, measured from the 3D cheek line.
+pub const PEOPLE_REVISION: u32 = 2;
 
 pub mod eval;
 mod pins;

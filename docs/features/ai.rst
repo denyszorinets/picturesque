@@ -225,11 +225,11 @@ Series use two more analyses (:ref:`features-series-hierarchy`):
   stored as analyzer ``pose``. Poses are compared by joint angles, which do
   not change with zoom or framing; series use them as planned in
   :ref:`features-series-hierarchy`. It is switched by ``ai.pose``
-  (:ref:`reference-settings-ai`). Face analysis (version 2) also stores each
-  face's head yaw, in degrees (0 facing the camera, positive toward the
-  right of the image), from where the nose tip sits between the cheeks of
-  the face mesh; faces are re-analyzed in the background once after the
-  update. Series order a person's views by this yaw.
+  (:ref:`reference-settings-ai`). Face analysis also stores each face's head
+  yaw, in degrees (0 facing the camera, positive toward the right of the
+  image), from how far the line between the cheeks of the face mesh leans
+  out of the image plane in the mesh's 3D landmarks; a tilted head does not
+  count as a turn. Series order a person's views by this yaw.
 - **Subject.** A photo is a *person* photo when the pose model or the face
   detector finds a person, an *animal* photo when CLIP, comparing the
   stored image embedding with fixed text prompts (person, animal, dog, cat,
@@ -573,6 +573,14 @@ Faces and closed eyes
 With the face models downloaded, background analysis finds the faces in
 every photo and judges each one:
 
+- **Faces, not muzzles.** A detection is kept as a face when the face mesh
+  confirms it (presence logit at least 6) or the detector is very sure of
+  it (score at least 0.9); faces too small for the mesh (under 40 pixels)
+  are kept as found. Animal faces that the detector takes for faces fail
+  both, so they neither make a photo a person photo nor join people. A
+  real face the mesh cannot place (a strong profile, sunglasses, a mask) and
+  that the detector is less sure of may be dropped too; the pose model
+  still finds the person.
 - **Closed eyes.** The face mesh places landmarks on the eyelids; the
   *eye aspect ratio* (the lids' opening relative to the eye's width) is
   about 0.3 for open eyes and falls under 0.17 when they close. Eyes are
@@ -584,8 +592,10 @@ every photo and judges each one:
   whose background is sharp but whose face is soft is caught.
 
 - **Who is who.** SFace turns each aligned face into a 128-number
-  signature, stored with the face (analyzer ``faces`` version 3; faces are
-  re-analyzed once after the update, and the face models are one download
+  signature, stored with the face (analyzer ``faces`` version 4, which also fixed the
+  head yaw and drops animal faces; faces are re-analyzed once after the
+  update, and people are regrouped as it goes, so they fill in again while
+  the re-analysis runs, and the face models are one download
   of 44 MB). Series use it to keep two people apart
   (:ref:`features-series-hierarchy`). Signatures never leave the device
   and are not shown. Only faces at least 40 pixels tall get one.
