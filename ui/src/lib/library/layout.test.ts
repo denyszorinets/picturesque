@@ -174,16 +174,37 @@ describe("seriesSegments", () => {
 
   it("frames runs of the same series", () => {
     expect(seriesSegments(0, 5, of, 100, 10)).toEqual([
-      { seriesId: 7, left: 110, width: 320, openStart: false, openEnd: false },
+      {
+        seriesId: 7,
+        first: 1,
+        left: 110,
+        width: 320,
+        openStart: false,
+        openEnd: false,
+      },
     ]);
   });
 
   it("leaves edges open where a series continues on another row", () => {
     expect(seriesSegments(4, 7, of, 100, 10)).toEqual([
-      { seriesId: 9, left: 110, width: 210, openStart: false, openEnd: true },
+      {
+        seriesId: 9,
+        first: 5,
+        left: 110,
+        width: 210,
+        openStart: false,
+        openEnd: true,
+      },
     ]);
     expect(seriesSegments(7, 9, of, 100, 10)).toEqual([
-      { seriesId: 9, left: 0, width: 210, openStart: true, openEnd: false },
+      {
+        seriesId: 9,
+        first: 7,
+        left: 0,
+        width: 210,
+        openStart: true,
+        openEnd: false,
+      },
     ]);
   });
 

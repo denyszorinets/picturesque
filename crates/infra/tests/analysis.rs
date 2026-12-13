@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 
 fn api(catalog: &Arc<SqliteCatalog>, cache_dir: PathBuf) -> Api {
     Api::new(AppContext {
+        people_store: catalog.clone(),
         pipeline_store: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
         critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),
@@ -118,7 +119,11 @@ fn scores_separate_sharp_from_blurred_photos() {
         json!({
             "analyzed": 2, "total": 2, "running": false, "paused": null,
             // No AI model is downloaded here.
-            "waiting_for_models": ["AI scores and similar photos", "faces and closed eyes"],
+            "waiting_for_models": [
+                "AI scores and similar photos",
+                "faces and closed eyes",
+                "people and poses"
+            ],
             "ai_unavailable": null,
         })
     );

@@ -5,6 +5,7 @@
  * rows near the viewport need to be rendered.
  */
 
+import { t } from "../i18n";
 import type { PhotoSort } from "../api";
 
 /** A day (or the undated photos) and where its photos start in the list. */
@@ -46,9 +47,11 @@ export interface Layout {
 }
 
 /** Heading of the single section of sorts that do not group by day. */
-const UNGROUPED: Partial<Record<PhotoSort, string>> = {
-  imported_desc: "Recently imported",
-  quality_desc: "Best quality first",
+const UNGROUPED: Partial<
+  Record<PhotoSort, "timeline.imported" | "timeline.quality">
+> = {
+  imported_desc: "timeline.imported",
+  quality_desc: "timeline.quality",
 };
 
 /**
@@ -61,7 +64,8 @@ export function buildSections(
   total: number,
   sort: PhotoSort = "captured_desc",
 ): Section[] {
-  const label = UNGROUPED[sort];
+  const key = UNGROUPED[sort];
+  const label = key === undefined ? undefined : t(key);
   if (label !== undefined)
     return total > 0 ? [{ day: null, label, start: 0, count: total }] : [];
   const ordered = sort === "captured_asc" ? [...days].reverse() : days;
@@ -165,6 +169,8 @@ export function neighbour(
 export interface SeriesSegment {
   seriesId: number;
   /** Offset of the first tile from the row's left edge. */
+  /** Index of the segment's first photo. */
+  first: number;
   left: number;
   width: number;
   /** The series continues on the previous / next row. */
@@ -194,6 +200,7 @@ export function seriesSegments(
       const count = j - i;
       segments.push({
         seriesId: id,
+        first: i,
         left: (i - start) * (tile + gap),
         width: count * tile + (count - 1) * gap,
         openStart: i === start && i > 0 && seriesOf(i - 1) === id,

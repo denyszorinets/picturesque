@@ -1,19 +1,22 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import type { TasteStatus } from "../api";
   import { validPercent } from "./percent";
 
   interface Props {
     /** Share of the personal taste score in the aesthetic score, in percent. */
     percent: number | null;
+    /** Learn from every folder and the library, not only the open one. */
+    shared: boolean;
     /** `null` while unknown. */
     taste: TasteStatus | null;
   }
 
-  let { percent = $bindable(), taste }: Props = $props();
+  let { percent = $bindable(), shared = $bindable(), taste }: Props = $props();
 </script>
 
 <label class="inline">
-  <span class="label">Your taste</span>
+  <span class="label">{t("settings.taste.label")}</span>
   <input
     type="number"
     min="0"
@@ -22,28 +25,37 @@
     bind:value={percent}
     data-testid="taste-weight"
   />
-  % of the aesthetic score
+  {t("settings.taste.ofAesthetic")}
 </label>
 {#if !validPercent(percent)}
   <p class="hint error-text" data-testid="taste-weight-error">
-    Enter a percentage from 0 to 100.
+    {t("settings.taste.invalid")}
   </p>
 {/if}
 <p class="hint muted">
-  Picturesque learns what you like from your picks and rejects, and blends it
-  with the general aesthetic score: 0% uses only the general score, 100% only
-  yours.
+  {t("settings.taste.hint")}
+</p>
+<label class="inline">
+  <input type="checkbox" bind:checked={shared} data-testid="taste-shared" />
+  {t("settings.taste.shared")}
+</label>
+<p class="hint muted">
+  {t("settings.taste.sharedHint")}
 </p>
 {#if taste}
   <p class="hint muted" data-testid="taste-status">
     {#if taste.learned && taste.agreement !== null}
-      Learned from {taste.picks} picks and {taste.rejects} rejects; it scores your
-      picks above your rejects {Math.round(taste.agreement * 100)}% of the time.
+      {t("settings.taste.learned", {
+        picks: t("settings.taste.picks", { count: taste.picks }),
+        rejects: t("settings.taste.rejects", { count: taste.rejects }),
+        percent: Math.round(taste.agreement * 100),
+      })}
     {:else}
-      Pick and reject at least {taste.needed} analyzed photos each to teach it (now
-      {taste.picks}
-      {taste.picks === 1 ? "pick" : "picks"} and {taste.rejects}
-      {taste.rejects === 1 ? "reject" : "rejects"}).
+      {t("settings.taste.needs", {
+        needed: taste.needed,
+        picks: t("settings.taste.picks", { count: taste.picks }),
+        rejects: t("settings.taste.rejects", { count: taste.rejects }),
+      })}
     {/if}
   </p>
 {/if}

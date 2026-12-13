@@ -8,12 +8,21 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+# On Windows this crate is the DLL: a cdylib that re-exports `OrtGetApiBase`
+# from pyke's static build (scripts/ort-dylib.sh copies it to
+# onnxruntime.dll). It exports nothing unless the script asks (build.rs).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
 # Built on its own (`cargo build -p picturesque-ort-dylib`), ort-sys downloads
 # and verifies pyke's static ONNX Runtime with Dawn; the script links it into
 # libonnxruntime.so, which the app loads at first use (ADR-0015). In a
 # workspace build, the app's `load-dynamic` turns this download off.
 [target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
 ort-sys = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "api-24", "download-binaries", "tls-rustls", "webgpu"] }
+
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+ort-sys = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "api-24", "download-binaries", "tls-rustls", "directml"] }
 
 [lints]
 workspace = true

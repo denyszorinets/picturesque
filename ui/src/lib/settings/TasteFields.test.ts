@@ -6,7 +6,7 @@ afterEach(cleanup);
 
 describe("TasteFields", () => {
   it("flags an empty or out-of-range percentage without clamping it", async () => {
-    render(TasteFields, { percent: 50, taste: null });
+    render(TasteFields, { percent: 50, shared: true, taste: null });
     const input = screen.getByTestId("taste-weight") as HTMLInputElement;
     expect(screen.queryByTestId("taste-weight-error")).toBeNull();
     await fireEvent.input(input, { target: { value: "" } });
@@ -18,5 +18,13 @@ describe("TasteFields", () => {
     expect(input.value).toBe("150");
     await fireEvent.input(input, { target: { value: "80" } });
     expect(screen.queryByTestId("taste-weight-error")).toBeNull();
+  });
+
+  it("switches learning from every folder", async () => {
+    render(TasteFields, { percent: 50, shared: true, taste: null });
+    const box = screen.getByTestId("taste-shared") as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await fireEvent.click(box);
+    expect(box.checked).toBe(false);
   });
 });

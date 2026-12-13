@@ -12,6 +12,9 @@ import type { FinishStatus } from "./generated/FinishStatus";
 import type { ModelView } from "./generated/ModelView";
 import type { ExportArgs } from "./generated/ExportArgs";
 import type { ExportStatus } from "./generated/ExportStatus";
+import type { DeleteRejectsArgs } from "./generated/DeleteRejectsArgs";
+import type { RejectDeletePlan } from "./generated/RejectDeletePlan";
+import type { RejectDeleteStatus } from "./generated/RejectDeleteStatus";
 import type { RejectMovePlan } from "./generated/RejectMovePlan";
 import type { RejectMoveResult } from "./generated/RejectMoveResult";
 import type { SimilarPhoto } from "./generated/SimilarPhoto";
@@ -33,10 +36,12 @@ import type { PhotoDetail } from "./generated/PhotoDetail";
 import type { LibraryStats } from "./generated/LibraryStats";
 import type { LibraryInsights } from "./generated/LibraryInsights";
 import type { PhotoFacets } from "./generated/PhotoFacets";
+import type { PersonView } from "./generated/PersonView";
 import type { ReanalyzeResult } from "./generated/ReanalyzeResult";
 import type { PhotoPage } from "./generated/PhotoPage";
 import type { PhotoQuery } from "./generated/PhotoQuery";
 import type { SeriesEditView } from "./generated/SeriesEditView";
+import type { SeriesLevelView } from "./generated/SeriesLevelView";
 import type { SeriesView } from "./generated/SeriesView";
 import type { Settings } from "./generated/Settings";
 import type { SettingsUpdate } from "./generated/SettingsUpdate";
@@ -71,6 +76,9 @@ export type { AnalysisStatus } from "./generated/AnalysisStatus";
 export type { ModelView } from "./generated/ModelView";
 export type { ExportArgs } from "./generated/ExportArgs";
 export type { ExportStatus } from "./generated/ExportStatus";
+export type { DeleteRejectsArgs } from "./generated/DeleteRejectsArgs";
+export type { RejectDeletePlan } from "./generated/RejectDeletePlan";
+export type { RejectDeleteStatus } from "./generated/RejectDeleteStatus";
 export type { RejectMovePlan } from "./generated/RejectMovePlan";
 export type { RejectMoveResult } from "./generated/RejectMoveResult";
 export type { SimilarPhoto } from "./generated/SimilarPhoto";
@@ -90,12 +98,18 @@ export type { DecisionChange } from "./generated/DecisionChange";
 export type { DecisionView } from "./generated/DecisionView";
 export type { PhotoDetail } from "./generated/PhotoDetail";
 export type { PhotoFacets } from "./generated/PhotoFacets";
+export type { PersonView } from "./generated/PersonView";
+export type { FacePerson } from "./generated/FacePerson";
+export type { FaceBox } from "./generated/FaceBox";
 export type { PhotoPage } from "./generated/PhotoPage";
 export type { PhotoQuery } from "./generated/PhotoQuery";
 export type { PhotoSummary } from "./generated/PhotoSummary";
+export type { SuggestedReject } from "./generated/SuggestedReject";
 export type { PhotoSort } from "./generated/PhotoSort";
 export type { CameraKey } from "./generated/CameraKey";
 export type { SeriesEditView } from "./generated/SeriesEditView";
+export type { SeriesLevelView } from "./generated/SeriesLevelView";
+export type { SubjectView } from "./generated/SubjectView";
 export type { SeriesView } from "./generated/SeriesView";
 export type { Settings } from "./generated/Settings";
 export type { RecentFolder } from "./generated/RecentFolder";
@@ -323,7 +337,22 @@ export function imageUrl(
   size: ImageSize,
   view?: PairView,
 ): string {
-  return transport.imageUrl(photoId, size, view);
+  const url = transport.imageUrl(photoId, size, view);
+  return imageSession === 0 ? url : `${url}?s=${imageSession}`;
+}
+
+/** Counts the folders and libraries opened; see [`startImageSession`]. */
+let imageSession = 0;
+
+/**
+ * Call when another folder or the library is opened. Photo ids restart in
+ * every catalog, so `grid/12` is a different photo in each; a web view
+ * reuses an image it already has for the same URL within a page, whatever
+ * the cache headers say. A new query makes every URL new. The image
+ * request ignores it.
+ */
+export function startImageSession(): void {
+  imageSession += 1;
 }
 
 /** A page of photos matching the filters (default: newest first, 200 per page). */
@@ -340,6 +369,33 @@ export function photoFacets(filter?: PhotoQuery): Promise<PhotoFacets> {
     "photo_facets",
     filter ? { filter } : undefined,
   );
+}
+
+/**
+ * People in the photos matching `filter` (all photos without one), with at
+ * least two photos each, most photos first, with their best photo there.
+ */
+export function people(filter?: PhotoQuery): Promise<PersonView[]> {
+  return transport.call<PersonView[]>(
+    "people",
+    filter ? { filter } : undefined,
+  );
+}
+
+/** Names a person, or clears the name with `null` or a blank name. */
+export function renamePerson(id: number, name: string | null): Promise<void> {
+  return transport.call<void>("rename_person", { id, name });
+}
+
+/** Shows the people of `from` as `into` from now on; undone per person
+ * with `unmergePerson`. */
+export function mergePeople(into: number, from: number[]): Promise<void> {
+  return transport.call<void>("merge_people", { into, from });
+}
+
+/** Shows a merged person on their own again. */
+export function unmergePerson(id: number): Promise<void> {
+  return transport.call<void>("unmerge_person", { id });
 }
 
 /** Keepers per camera and lens, and focal lengths per camera. */
@@ -394,14 +450,19 @@ export function photoSeries(photoId: number): Promise<SeriesView> {
   return transport.call<SeriesView>("photo_series", { photo_id: photoId });
 }
 
-/** Splits or joins series before a photo (`null` removes the correction). */
+/**
+ * Splits or joins before a photo (`null` removes the correction): the
+ * series (default) or, with `level` "pose", the pose within it.
+ */
 export function editSeries(
   photoId: number,
   edit: SeriesEditView | null,
+  level: SeriesLevelView = "group",
 ): Promise<SeriesView> {
   return transport.call<SeriesView>("edit_series", {
     photo_id: photoId,
     edit,
+    level,
   });
 }
 
@@ -481,6 +542,39 @@ export function removeModel(id: string): Promise<ModelView> {
 /** Photos matching a description, best first (needs the CLIP models). */
 export function searchPhotos(text: string): Promise<SimilarPhoto[]> {
   return transport.call<SimilarPhoto[]>("search_photos", { text });
+}
+
+/** What deleting every reject for good would remove (ADR-0018). */
+export function planDeleteRejects(): Promise<RejectDeletePlan> {
+  return transport.call<RejectDeletePlan>("plan_delete_rejects");
+}
+
+/**
+ * Starts deleting every reject, from disk and catalog, in the background.
+ * Permanent; the plan is what the user confirmed.
+ */
+export function deleteRejects(
+  plan: Pick<RejectDeletePlan, "photos">,
+): Promise<RejectDeleteStatus> {
+  const args: DeleteRejectsArgs = { expected_photos: plan.photos };
+  return transport.call<RejectDeleteStatus>("delete_rejects", args);
+}
+
+export function deleteRejectsStatus(): Promise<RejectDeleteStatus> {
+  return transport.call<RejectDeleteStatus>("delete_rejects_status");
+}
+
+/** Stops deleting after the photo being worked on. */
+export function cancelDeleteRejects(): Promise<RejectDeleteStatus> {
+  return transport.call<RejectDeleteStatus>("cancel_delete_rejects");
+}
+
+/**
+ * Forgets the files of deleted rejects, so importing them again is no
+ * longer skipped. Returns how many were remembered.
+ */
+export function forgetDeletedRejects(): Promise<number> {
+  return transport.call<number>("forget_deleted_rejects");
 }
 
 /** How many rejected photos `moveRejects` would move, and what can be undone. */

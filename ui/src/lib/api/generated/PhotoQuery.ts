@@ -67,6 +67,10 @@ hide_closed_eyes?: boolean,
  */
 people?: boolean, 
 /**
+ * Only photos showing this person (`people`).
+ */
+person?: number, 
+/**
  * Only these photos (at most 1000).
  */
 photo_ids?: number[], 

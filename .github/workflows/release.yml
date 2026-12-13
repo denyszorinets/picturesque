@@ -17,6 +17,7 @@ on:
       - .github/workflows/release.yml
       - src-tauri/tauri*.conf.json
       - scripts/critic-libs.sh
+      - scripts/ort-dylib.sh
       - scripts/bundle-macos.sh
       - scripts/setup-windows-libvips.sh
   workflow_dispatch:
@@ -231,6 +232,9 @@ jobs:
 
       - run: npm ci
 
+      - name: ONNX Runtime library
+        run: scripts/ort-dylib.sh release
+
       - name: Critic helper with llama.cpp
         run: scripts/critic-libs.sh release
 
@@ -239,6 +243,17 @@ jobs:
         # checks resources when the app compiles, and tests do not build it.
         run: npx tauri build --bundles nsis,msi --config src-tauri/tauri.critic.windows.conf.json
 
+      - name: No load-time ONNX Runtime
+        # Loaded at first use, after a processor check (ADR-0015): imported at
+        # load time, it would end the app on older CPUs before any window (#207).
+        run: |
+          export PATH="$PATH:/c/Program Files/LLVM/bin"
+          if llvm-readobj --coff-imports target/release/picturesque-desktop.exe | grep -i onnxruntime; then
+            echo "picturesque-desktop must not import ONNX Runtime" >&2
+            exit 1
+          fi
+          llvm-readobj --coff-exports target/release/onnxruntime.dll | grep OrtGetApiBase
+
       - name: Install silently and start the app
         run: |
           ls target/release/*.dll || true
@@ -246,6 +261,7 @@ jobs:
           "$installer" //S
           dir="$LOCALAPPDATA/Picturesque"
           ls "$dir"
+          test -f "$dir/onnxruntime.dll"
           # The app opens its catalog once its libraries loaded (a missing
           # DLL stops it before, behind an error dialog).
           "$dir/picturesque-desktop.exe" &

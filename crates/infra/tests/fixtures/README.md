@@ -9,3 +9,5 @@
 
 Other JPEG fixtures are generated at test time by `tests/support/mod.rs`.
 Every image here is CC0, public domain or made by the project.
+
+`grid_items.avif`: 320×256 AVIF cut into 20 tiles (more than the 16 items libvips 8.18.3 allows by default, #255). Made from `orient_1.jpg` (project-made), resized with `vips thumbnail --size force`, then `heif-enc -A -q 50 --cut-tiles 64`.

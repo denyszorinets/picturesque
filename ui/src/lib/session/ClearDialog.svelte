@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   import * as api from "../api";
   import type { ClearPlan, ClearResult } from "../api";
   import { formatSize } from "../ai/models.svelte";
@@ -48,10 +49,6 @@
     }
   }
 
-  function plural(n: number, word: string): string {
-    return `${n} ${word}${n === 1 ? "" : "s"}`;
-  }
-
   function onkeydown(e: KeyboardEvent) {
     if (e.key === "Escape" && !busy) {
       e.preventDefault();
@@ -68,62 +65,75 @@
     class="dialog card"
     role="dialog"
     aria-modal="true"
-    aria-label="Clear folder"
+    aria-label={t("clear.title")}
     data-testid="clear-dialog"
   >
-    <h2>Clear folder</h2>
+    <h2>{t("clear.title")}</h2>
     {#if result}
       <p data-testid="clear-result">
-        Deleted {plural(result.deleted, "photo")} ({plural(
-          result.files,
-          "file",
-        )}, {formatSize(result.bytes)}).
+        {t("clear.result", {
+          photos: t("count.photos", { count: result.deleted }),
+          files: t("count.files", { count: result.files }),
+          size: formatSize(result.bytes),
+        })}
       </p>
       {#if result.kept.length > 0}
         <p class="error-text" data-testid="clear-kept">
-          {plural(result.kept.length, "photo")} kept: {result.kept[0]!
-            .reason}{result.kept.length > 1 ? ", …" : ""}
+          {t(result.kept.length > 1 ? "clear.keptMore" : "clear.kept", {
+            photos: t("count.photos", { count: result.kept.length }),
+            reason: result.kept[0]!.reason,
+          })}
         </p>
       {/if}
       <div class="actions">
-        <button class="primary" onclick={onclose}>Done</button>
+        <button class="primary" onclick={onclose}>{t("common.done")}</button>
       </div>
     {:else if plan}
       {#if plan.mode === "never"}
         <p>
-          Deleting originals is turned off in <strong
-            >Settings → After copying keepers</strong
-          >.
+          <T key="clear.off" />
         </p>
       {:else if plan.photos === 0}
         <p data-testid="clear-nothing">
-          Nothing to delete: no photo in this folder has a verified copy yet.
-          Copy the keepers first.
+          {t("clear.nothing")}
         </p>
       {:else}
         <p data-testid="clear-summary">
-          Deletes {plural(plan.photos, "photo")} ({plural(plan.files, "file")},
-          {formatSize(plan.bytes)}) from <code>{folder}</code>:
+          <T
+            key="clear.summary"
+            params={{
+              photos: t("count.photos", { count: plan.photos }),
+              files: t("count.files", { count: plan.files }),
+              size: formatSize(plan.bytes),
+              folder,
+            }}
+          />
         </p>
         <ul>
           {#if copied > 0}
             <li>
-              {plural(copied, "photo")} you copied; each copy is checked again before
-              its original is deleted.
+              {t("clear.copied", {
+                photos: t("count.photos", { count: copied }),
+              })}
             </li>
           {/if}
           {#if plan.rejects > 0}
             <li class="reject">
-              {plural(plan.rejects, "rejected photo")}
-              <strong>without a copy</strong>.
+              <T
+                key="clear.rejects"
+                params={{
+                  photos: t("count.rejectedPhotos", { count: plan.rejects }),
+                }}
+              />
             </li>
           {/if}
-          <li>Other photos stay. Deleting cannot be undone.</li>
+          <li>{t("clear.others")}</li>
         </ul>
         {#if plan.partly_copied > 0}
           <p class="muted small">
-            {plural(plan.partly_copied, "photo")} were copied only in part (for example
-            without the RAW file) and stay.
+            {t("clear.partly", {
+              photos: t("count.photos", { count: plan.partly_copied }),
+            })}
           </p>
         {/if}
         {#if plan.rejects > 0}
@@ -133,12 +143,14 @@
               bind:checked={rejectsConfirmed}
               data-testid="clear-rejects-confirm"
             />
-            Also delete the {plural(plan.rejects, "rejected photo")} for good
+            {t("clear.confirmRejects", {
+              photos: t("count.rejectedPhotos", { count: plan.rejects }),
+            })}
           </label>
         {/if}
       {/if}
       <div class="actions">
-        <button onclick={onclose} disabled={busy}>Cancel</button>
+        <button onclick={onclose} disabled={busy}>{t("common.cancel")}</button>
         {#if plan.mode !== "never" && plan.photos > 0}
           <button
             class="danger"
@@ -146,13 +158,15 @@
             disabled={busy || !canDelete}
             data-testid="clear-go"
             >{busy
-              ? "Deleting…"
-              : `Delete ${plural(plan.photos, "photo")}`}</button
+              ? t("common.deleting")
+              : t("clear.go", {
+                  photos: t("count.photos", { count: plan.photos }),
+                })}</button
           >
         {/if}
       </div>
     {:else if !error}
-      <p class="muted">Loading…</p>
+      <p class="muted">{t("common.loading")}</p>
     {/if}
     {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>

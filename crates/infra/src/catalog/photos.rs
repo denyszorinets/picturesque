@@ -4,14 +4,16 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 
 use chrono::{FixedOffset, NaiveDateTime};
-use picturesque_app::ports::catalog::{AnalyzerId, CatalogError, PhotoCatalog, StoredSeries};
+use picturesque_app::ports::catalog::{
+    AnalyzerId, CatalogError, PhotoCatalog, SeriesPhoto, StoredSeries,
+};
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{
     Camera, CaptureMetadata, CaptureTime, Exposure, ExposureTime, GeoPoint, Orientation, Place,
 };
 use picturesque_core::photo::{Asset, NewPhoto, Photo, PhotoAssets, PhotoId};
-use picturesque_core::series::SeriesEdit;
+use picturesque_core::series::{EditLevel, SeriesEdit};
 use rusqlite::{ErrorCode, OptionalExtension, Row, params};
 
 use super::{SqliteCatalog, storage};
@@ -80,38 +82,39 @@ impl PhotoCatalog for SqliteCatalog {
     }
 
     fn photo(&self, id: PhotoId) -> Result<Option<Photo>, CatalogError> {
-        let conn = self.conn();
-        let metadata = conn
-            .query_row(
-                "SELECT captured_local, captured_offset_s, camera_make, camera_model, lens,
-                        iso, f_number, exposure_num, exposure_den, focal_length_mm,
-                        gps_lat, gps_lon, place_city, place_region, place_country, place_country_code,
-                        orientation, width, height
-                 FROM photo WHERE id = ?1",
-                [id.0],
-                metadata_from_row,
-            )
-            .optional()
-            .map_err(storage)?;
-        let Some(metadata) = metadata else {
-            return Ok(None);
-        };
+        self.read(|conn| {
+            let metadata = conn
+                .query_row(
+                    "SELECT captured_local, captured_offset_s, camera_make, camera_model, lens,
+                            iso, f_number, exposure_num, exposure_den, focal_length_mm,
+                            gps_lat, gps_lon, place_city, place_region, place_country, place_country_code,
+                            orientation, width, height
+                     FROM photo WHERE id = ?1",
+                    [id.0],
+                    metadata_from_row,
+                )
+                .optional()
+                .map_err(storage)?;
+            let Some(metadata) = metadata else {
+                return Ok(None);
+            };
 
-        let mut stmt = conn
-            .prepare("SELECT format, path, size, hash FROM asset WHERE photo_id = ?1 ORDER BY id")
-            .map_err(storage)?;
-        let assets = stmt
-            .query_map([id.0], asset_from_row)
-            .map_err(storage)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(storage)?;
-        let assets =
-            PhotoAssets::new(assets).map_err(|e| storage(format!("photo {}: {e}", id.0)))?;
-        Ok(Some(Photo {
-            id,
-            metadata,
-            assets,
-        }))
+            let mut stmt = conn
+                .prepare("SELECT format, path, size, hash FROM asset WHERE photo_id = ?1 ORDER BY id")
+                .map_err(storage)?;
+            let assets = stmt
+                .query_map([id.0], asset_from_row)
+                .map_err(storage)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(storage)?;
+            let assets =
+                PhotoAssets::new(assets).map_err(|e| storage(format!("photo {}: {e}", id.0)))?;
+            Ok(Some(Photo {
+                id,
+                metadata,
+                assets,
+            }))
+        })
     }
 
     fn photo_with_media_hash(&self, hash: &ContentHash) -> Result<Option<PhotoId>, CatalogError> {
@@ -245,6 +248,51 @@ impl PhotoCatalog for SqliteCatalog {
         Ok(())
     }
 
+    fn delete_photo_remembering(
+        &self,
+        id: PhotoId,
+        media: &[picturesque_app::ports::catalog::DeletedMedia],
+    ) -> Result<(), CatalogError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction().map_err(storage)?;
+        for m in media {
+            tx.execute(
+                "INSERT OR IGNORE INTO deleted_media (hash, size, name) VALUES (?1, ?2, ?3)",
+                params![m.hash.as_bytes().as_slice(), m.size as i64, m.name],
+            )
+            .map_err(storage)?;
+        }
+        tx.execute("DELETE FROM photo WHERE id = ?1", [id.0])
+            .map_err(storage)?;
+        tx.commit().map_err(storage)
+    }
+
+    fn deleted_media_date(&self, hash: &ContentHash) -> Result<Option<String>, CatalogError> {
+        self.conn()
+            .query_row(
+                "SELECT substr(deleted_at, 1, 10) FROM deleted_media WHERE hash = ?1",
+                [hash.as_bytes().as_slice()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage)
+    }
+
+    fn deleted_media_count(&self) -> Result<usize, CatalogError> {
+        self.conn()
+            .query_row("SELECT count(*) FROM deleted_media", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map(|n| n as usize)
+            .map_err(storage)
+    }
+
+    fn forget_deleted_media(&self) -> Result<usize, CatalogError> {
+        self.conn()
+            .execute("DELETE FROM deleted_media", [])
+            .map_err(storage)
+    }
+
     fn record_copies(
         &self,
         copies: &[picturesque_app::ports::catalog::CopyRecord],
@@ -351,7 +399,10 @@ impl PhotoCatalog for SqliteCatalog {
     fn media_sizes(&self) -> Result<HashSet<u64>, CatalogError> {
         let conn = self.conn();
         let mut stmt = conn
-            .prepare("SELECT DISTINCT size FROM asset WHERE role <> 'sidecar'")
+            .prepare(
+                "SELECT size FROM asset WHERE role <> 'sidecar'
+                 UNION SELECT size FROM deleted_media",
+            )
             .map_err(storage)?;
         let sizes = stmt
             .query_map([], |row| row.get::<_, i64>(0))
@@ -410,19 +461,28 @@ impl PhotoCatalog for SqliteCatalog {
         self.load_analysis_results(analyzer)
     }
 
-    fn series_edits(&self) -> Result<Vec<(PhotoId, SeriesEdit)>, CatalogError> {
+    fn series_photos(&self) -> Result<Vec<SeriesPhoto>, CatalogError> {
+        self.load_series_photos()
+    }
+
+    fn series_edits(&self) -> Result<Vec<(PhotoId, EditLevel, SeriesEdit)>, CatalogError> {
         self.load_series_edits()
     }
 
-    fn set_series_edit(&self, id: PhotoId, edit: Option<SeriesEdit>) -> Result<(), CatalogError> {
-        self.save_series_edit(id, edit)
+    fn set_series_edit(
+        &self,
+        id: PhotoId,
+        level: EditLevel,
+        edit: Option<SeriesEdit>,
+    ) -> Result<(), CatalogError> {
+        self.save_series_edit(id, level, edit)
     }
 
     fn replace_series(&self, series: &[StoredSeries]) -> Result<(), CatalogError> {
         self.save_series(series)
     }
 
-    fn series_of(&self, id: PhotoId) -> Result<Option<(PhotoId, StoredSeries)>, CatalogError> {
+    fn series_of(&self, id: PhotoId) -> Result<Option<StoredSeries>, CatalogError> {
         self.load_series_of(id)
     }
 
@@ -470,10 +530,11 @@ impl PhotoCatalog for SqliteCatalog {
     }
 
     fn photo_count(&self) -> Result<u64, CatalogError> {
-        self.conn()
-            .query_row("SELECT count(*) FROM photo", [], |row| row.get::<_, i64>(0))
-            .map(|n| n as u64)
-            .map_err(storage)
+        self.read(|conn| {
+            conn.query_row("SELECT count(*) FROM photo", [], |row| row.get::<_, i64>(0))
+                .map(|n| n as u64)
+                .map_err(storage)
+        })
     }
 }
 

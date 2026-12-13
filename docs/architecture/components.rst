@@ -51,6 +51,11 @@ Crates
    photo's originals at once in ``immediately`` mode; the pipeline names no
    deletion logic
    (:doc:`ADR-0017 </architecture/decisions/0017-delete-originals-after-import>`).
+   ``reject_delete`` (``RejectDeleteService``) plans and runs the permanent
+   deletion of rejects in the background, verifying each photo right before
+   deleting, recording tombstones in the catalog and reporting the
+   ``reject_delete_progress`` event; it shares a lock with moving rejects
+   (:doc:`ADR-0018 </architecture/decisions/0018-permanently-deleting-rejects>`).
    ``insights`` maps stored critiques to ``core::insights`` for the
    ``library_insights`` command, including its rule-based ``advice`` (:doc:`ADR-0016
    </architecture/decisions/0016-local-vision-language-critic>`).
@@ -142,3 +147,17 @@ Photo analysis (scores, hashes, AI models) is a queue of analyzers run over
 every photo's preview, with results stored per analyzer version; photos on
 screen go first
 (:doc:`ADR-0011 </architecture/decisions/0011-resumable-background-analysis>`).
+
+People are grouped after analysis by ``PeopleService`` in ``app``, which
+the analysis hook triggers after ``AnalysisProgress`` (debounced like
+series). It groups photos in chunks of 500, stops between chunks, resumes
+from ``person_scan`` and keeps the person centroids in memory. It reads
+and writes through the ``PeopleStore`` port (``ports/people.rs``:
+``reset_people``, ``ungrouped_photos``, ``person_faces``, ``record_people``,
+``people``, ``photo_people``), implemented by the SQLite catalog in
+``infra``; the grouping rules are pure code in ``core::people``
+(:doc:`ADR-0021 </architecture/decisions/0021-library-wide-people>`).
+The user's decisions live in ``app/src/people/decisions.rs``: naming and
+merging people, and pinning their seed faces by box so that grouping keeps
+them after a regroup (``core::people::pins``,
+:doc:`ADR-0022 </architecture/decisions/0022-naming-and-merging-people>`).

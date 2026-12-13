@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import type { BackgroundCritiqueStatus } from "../api";
   import {
     critiqueExtraLines,
@@ -36,23 +37,25 @@
 
 <section class="card critique" aria-labelledby="critique-title">
   <div class="heading">
-    <h2 id="critique-title">Critique</h2>
+    <h2 id="critique-title">{t("critique.title")}</h2>
     {#if status?.enabled}
       <span class="muted" data-testid="activity-critique-state">{phase}</span>
     {/if}
   </div>
   {#if !status?.enabled}
     <p class="muted" data-testid="activity-critique-off">
-      The background critic is off.
+      {t("critique.off")}
       {#if onsettings}
-        <button class="link" onclick={onsettings}>Open Settings</button>
+        <button class="link" onclick={onsettings}
+          >{t("common.openSettings")}</button
+        >
       {/if}
     </p>
   {:else}
     <p data-testid="activity-critique-count">
-      {status.critiqued} / {status.total} photos critiqued
+      {t("critique.count", { done: status.critiqued, total: status.total })}
     </p>
-    <progress max="100" value={percent} aria-label="Critique progress"
+    <progress max="100" value={percent} aria-label={t("critique.progress")}
     ></progress>
     <ul data-testid="activity-critique-details">
       {#if status.paused && !status.running}

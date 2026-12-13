@@ -108,7 +108,9 @@ Quality priorities
 ------------------
 
 1. **Never lose a photo.** Imports are copy-only and verified; destructive
-   actions (moving rejects) require confirmation and can be undone.
+   actions require confirmation; moving rejects can be undone, permanently
+   deleting rejects cannot
+   (:doc:`ADR-0018 </architecture/decisions/0018-permanently-deleting-rejects>`).
 2. **Fast culling.** The grid and loupe stay responsive while analysis runs
    in the background.
 3. **Private and offline.** No network access is needed after models are

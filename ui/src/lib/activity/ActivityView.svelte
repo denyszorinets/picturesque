@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, t, type MessageKey } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import { logLine } from "./log";
   import type {
@@ -13,7 +14,12 @@
   import CritiqueCard from "./CritiqueCard.svelte";
   import ImmediateDeleteConfirm from "./ImmediateDeleteConfirm.svelte";
   import OriginalsOffers from "./OriginalsOffers.svelte";
-  import { STEP_LABELS, steps, type Pipeline } from "./pipeline.svelte";
+  import {
+    STEP_LABELS,
+    steps,
+    type Pipeline,
+    type Step,
+  } from "./pipeline.svelte";
 
   interface Props {
     pipeline: Pipeline;
@@ -103,25 +109,53 @@
   }
 
   const status = $derived(pipeline.status);
-  const filters = $derived<{ id: JobFilter; label: string; count?: number }[]>([
-    { id: "all", label: "All" },
-    { id: "active", label: "In progress", count: status?.queued },
-    { id: "imported", label: "Imported", count: status?.imported },
-    { id: "duplicate", label: "Duplicates", count: status?.duplicates },
-    { id: "failed", label: "Failed", count: status?.failed },
+  const filters = $derived<
+    {
+      id: JobFilter;
+      label: MessageKey & `activity.filter.${string}`;
+      count?: number;
+    }[]
+  >([
+    { id: "all", label: "activity.filter.all" },
+    { id: "active", label: "activity.filter.active", count: status?.queued },
+    {
+      id: "imported",
+      label: "activity.filter.imported",
+      count: status?.imported,
+    },
+    {
+      id: "duplicate",
+      label: "activity.filter.duplicate",
+      count: status?.duplicates,
+    },
+    { id: "failed", label: "activity.filter.failed", count: status?.failed },
   ]);
-  const LEVELS: { id: LogLevel; label: string }[] = [
-    { id: "info", label: "Everything" },
-    { id: "warn", label: "Warnings and errors" },
-    { id: "error", label: "Errors" },
+  const LEVELS: {
+    id: LogLevel;
+    label: MessageKey & `activity.level.${string}`;
+  }[] = [
+    { id: "info", label: "activity.level.info" },
+    { id: "warn", label: "activity.level.warn" },
+    { id: "error", label: "activity.level.error" },
   ];
   const STATE_TEXT = {
-    done: "done",
-    active: "in progress",
-    pending: "waiting",
-    skipped: "skipped",
-    failed: "failed",
-  } as const;
+    done: "activity.state.done",
+    active: "activity.state.active",
+    pending: "activity.state.pending",
+    skipped: "activity.state.skipped",
+    failed: "activity.state.failed",
+  } as const satisfies Record<string, MessageKey>;
+
+  function stepTitle(step: Step): string {
+    const state = t(STATE_TEXT[step.state]);
+    return step.detail
+      ? t("activity.stepStateDetail", {
+          step: step.label,
+          state,
+          detail: step.detail,
+        })
+      : t("activity.stepState", { step: step.label, state });
+  }
 
   function time(iso: string | null): string {
     if (!iso) return "";
@@ -129,24 +163,24 @@
     if (Number.isNaN(at.getTime())) return iso;
     const today = new Date().toDateString() === at.toDateString();
     return today
-      ? at.toLocaleTimeString()
-      : `${at.toLocaleDateString()} ${at.toLocaleTimeString()}`;
+      ? at.toLocaleTimeString(i18n.language)
+      : `${at.toLocaleDateString(i18n.language)} ${at.toLocaleTimeString(i18n.language)}`;
   }
 
   function outcome(job: (typeof pipeline.jobs)[number]): string {
     switch (job.stage) {
       case "queued":
-        return "Waiting";
+        return t("activity.outcome.queued");
       case "reading":
-        return "Reading metadata";
+        return t("activity.outcome.reading");
       case "copying":
-        return "Copying and verifying";
+        return t("activity.outcome.copying");
       case "imported":
-        return "In the library";
+        return t("activity.outcome.imported");
       case "duplicate":
-        return job.error ?? "Already in the library";
+        return job.error ?? t("activity.outcome.duplicate");
       case "failed":
-        return job.error ?? "Failed";
+        return job.error ?? t("activity.outcome.failed");
     }
   }
 </script>
@@ -154,47 +188,43 @@
 <div class="activity">
   <section class="card sources" aria-labelledby="sources-title">
     <div class="heading">
-      <h2 id="sources-title">{inFolder ? "Folder" : "Import folders"}</h2>
+      <h2 id="sources-title">
+        {inFolder ? t("activity.folder") : t("activity.importFolders")}
+      </h2>
       {#if pipeline.sources.length > 0}
         <button
           class="small"
           onclick={() => pipeline.scan()}
           disabled={status?.scanning}
-          data-testid="scan-all">Check now</button
+          data-testid="scan-all">{t("activity.checkNow")}</button
         >
       {/if}
     </div>
     {#if inFolder}
       <p class="muted hint" data-testid="in-place-hint">
-        Photos in this folder and its subfolders are culled where they are:
-        nothing is copied, and only XMP sidecars are written next to them. New
-        photos show up when the folder is watched. To cull another folder, use
-        the folder menu at the top left.
+        {t("activity.inPlaceHint")}
       </p>
     {:else}
       <p class="muted hint">
-        Photos in these folders and their subfolders are copied into the
-        library. Watched folders are imported automatically when new photos
-        arrive. The folders themselves are never changed.
+        {t("activity.importHint")}
       </p>
     {/if}
 
     {#if !hasLibrary}
       <div class="notice" data-testid="needs-library">
         <p>
-          Choose an output folder first: photos are copied into it, and wait
-          until it is set. Your originals are never changed.
+          {t("activity.needsLibrary")}
         </p>
         <button class="primary" onclick={() => onsetup?.()}
-          >Set up Picturesque</button
+          >{t("activity.setUp")}</button
         >
         <button class="link" onclick={() => onsettings?.()}
-          >or choose it in Settings</button
+          >{t("activity.orSettings")}</button
         >
       </div>
     {:else if status?.paused}
       <p class="notice" data-testid="paused">
-        Importing paused: {status.paused}
+        {t("activity.paused", { reason: status.paused })}
       </p>
     {/if}
 
@@ -208,13 +238,15 @@
                 <span class="error-text small-text">{source.scan_error}</span>
               {:else if source.scanned_at}
                 <span class="muted small-text"
-                  >Checked {time(source.scanned_at)}</span
+                  >{t("activity.checked", {
+                    time: time(source.scanned_at),
+                  })}</span
                 >
               {:else}
-                <span class="muted small-text">Not checked yet</span>
+                <span class="muted small-text">{t("activity.notChecked")}</span>
               {/if}
             </div>
-            <label class="watch" title="Import new photos automatically">
+            <label class="watch" title={t("activity.watchTitle")}>
               <input
                 type="checkbox"
                 checked={source.watch}
@@ -222,7 +254,7 @@
                   pipeline.setWatch(source.id, e.currentTarget.checked)}
                 data-testid="source-watch"
               />
-              Watch
+              {t("activity.watch")}
             </label>
             {#if !inFolder}
               <select
@@ -233,29 +265,31 @@
                     e.currentTarget.value as OriginalsChoice,
                     source,
                   )}
-                aria-label={`Originals in ${source.path}`}
-                title="Whether to offer deleting the originals once imported"
+                aria-label={t("activity.originalsIn", { path: source.path })}
+                title={t("activity.originalsTitle")}
                 data-testid="source-originals"
               >
-                <option value="default">Originals: as in Settings</option>
-                <option value="never">Originals: keep</option>
-                <option value="ask">Originals: offer to delete</option>
+                <option value="default"
+                  >{t("activity.originals.default")}</option
+                >
+                <option value="never">{t("activity.originals.never")}</option>
+                <option value="ask">{t("activity.originals.ask")}</option>
                 <option value="immediately"
-                  >Originals: delete right after import</option
+                  >{t("activity.originals.immediately")}</option
                 >
               </select>
             {/if}
             <button
               class="small"
               onclick={() => pipeline.scan(source.id)}
-              aria-label={`Check ${source.path} now`}>Check</button
+              aria-label={t("activity.checkPath", { path: source.path })}
+              >{t("activity.check")}</button
             >
             {#if !inFolder}<button
                 class="remove"
                 onclick={() => pipeline.removeSource(source.id)}
-                aria-label={`Remove ${source.path}`}
-                title="Stop importing from this folder (imported photos stay)"
-                ><Icon name="x-mark" /></button
+                aria-label={t("activity.removePath", { path: source.path })}
+                title={t("activity.removeTitle")}><Icon name="x-mark" /></button
               >{/if}
           </li>
         {/each}
@@ -269,7 +303,7 @@
 
     {#if !inFolder}<div class="add">
         <PathInput
-          label="Folder to import from"
+          label={t("activity.folderToImport")}
           bind:value={draft}
           multiple
           onpick={(paths) => paths.forEach((p) => void add(p))}
@@ -281,21 +315,21 @@
           value={draftOriginals}
           onchange={(e) =>
             chooseForNew(e.currentTarget.value as OriginalsChoice)}
-          aria-label="Originals in the new folder"
+          aria-label={t("activity.originalsNew")}
           data-testid="add-source-originals"
         >
-          <option value="default">Originals: as in Settings</option>
-          <option value="never">Originals: keep</option>
-          <option value="ask">Originals: offer to delete</option>
+          <option value="default">{t("activity.originals.default")}</option>
+          <option value="never">{t("activity.originals.never")}</option>
+          <option value="ask">{t("activity.originals.ask")}</option>
           <option value="immediately"
-            >Originals: delete right after import</option
+            >{t("activity.originals.immediately")}</option
           >
         </select>
         <button
           class="primary"
           onclick={() => add(draft)}
           disabled={!draft.trim()}
-          data-testid="add-source">Add folder</button
+          data-testid="add-source">{t("activity.addFolder")}</button
         >
       </div>{/if}
     {#if pipeline.error}
@@ -311,23 +345,24 @@
 
   <section class="card photos" aria-labelledby="photos-title">
     <div class="heading">
-      <h2 id="photos-title">Photos</h2>
+      <h2 id="photos-title">{t("activity.photos")}</h2>
       {#if status?.active}
         <span class="current" data-testid="current-photo">
           <span class="spinner" aria-hidden="true"></span>
-          {status.active.stage === "reading" ? "Reading" : "Copying"}
-          {status.active.file_name}
+          {status.active.stage === "reading"
+            ? t("activity.reading", { file: status.active.file_name })
+            : t("activity.copying", { file: status.active.file_name })}
         </span>
       {:else if status?.scanning}
         <span class="current">
           <span class="spinner" aria-hidden="true"></span>
-          Looking for new photos
+          {t("activity.looking")}
         </span>
       {/if}
     </div>
 
     <div class="toolbar">
-      <div class="filters" role="group" aria-label="Show photos">
+      <div class="filters" role="group" aria-label={t("activity.showPhotos")}>
         {#each filters as f (f.id)}
           <button
             class="small"
@@ -335,7 +370,7 @@
             onclick={() => pipeline.setFilter(f.id)}
             data-testid={`filter-${f.id}`}
           >
-            {f.label}{#if f.count !== undefined}<span class="count"
+            {t(f.label)}{#if f.count !== undefined}<span class="count"
                 >{f.count}</span
               >{/if}
           </button>
@@ -345,7 +380,7 @@
         <button
           class="small"
           onclick={() => pipeline.retry()}
-          data-testid="retry-failed">Retry failed</button
+          data-testid="retry-failed">{t("activity.retryFailed")}</button
         >
       {/if}
     </div>
@@ -353,19 +388,19 @@
     {#if pipeline.jobs.length === 0}
       <p class="muted empty" data-testid="no-jobs">
         {pipeline.sources.length === 0
-          ? "Add a folder to start importing."
-          : "No photos here."}
+          ? t("activity.addToStart")
+          : t("activity.noPhotos")}
       </p>
     {:else}
       <div class="table-wrap">
         <table data-testid="jobs">
           <thead>
             <tr>
-              <th scope="col">Photo</th>
+              <th scope="col">{t("activity.photo")}</th>
               {#each STEP_LABELS as label (label)}
-                <th scope="col" class="step-head"><span>{label}</span></th>
+                <th scope="col" class="step-head"><span>{t(label)}</span></th>
               {/each}
-              <th scope="col">Status</th>
+              <th scope="col">{t("activity.status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -382,14 +417,14 @@
                   {/if}
                 </td>
                 {#each steps(job) as step (step.label)}
-                  <td
-                    class="step"
-                    title={`${step.label}: ${STATE_TEXT[step.state]}${step.detail ? ` (${step.detail})` : ""}`}
-                  >
+                  <td class="step" title={stepTitle(step)}>
                     <span
                       class={`dot ${step.state}`}
                       role="img"
-                      aria-label={`${step.label}: ${STATE_TEXT[step.state]}`}
+                      aria-label={t("activity.stepState", {
+                        step: step.label,
+                        state: t(STATE_TEXT[step.state]),
+                      })}
                     ></span>
                   </td>
                 {/each}
@@ -408,7 +443,7 @@
       </div>
       {#if !pipeline.jobsComplete}
         <button class="small more" onclick={() => pipeline.moreJobs()}
-          >Show more</button
+          >{t("activity.showMore")}</button
         >
       {/if}
     {/if}
@@ -416,21 +451,21 @@
 
   <section class="card log" aria-labelledby="log-title">
     <div class="heading">
-      <h2 id="log-title">Log</h2>
+      <h2 id="log-title">{t("activity.log")}</h2>
       <select
-        aria-label="Log level"
+        aria-label={t("activity.logLevel")}
         value={pipeline.logLevel}
         onchange={(e) =>
           pipeline.setLogLevel(e.currentTarget.value as LogLevel)}
         data-testid="log-level"
       >
         {#each LEVELS as level (level.id)}
-          <option value={level.id}>{level.label}</option>
+          <option value={level.id}>{t(level.label)}</option>
         {/each}
       </select>
     </div>
     {#if pipeline.log.length === 0}
-      <p class="muted empty">Nothing yet.</p>
+      <p class="muted empty">{t("activity.nothingYet")}</p>
     {:else}
       <ol class="entries" data-testid="log">
         {#each pipeline.log as entry (entry.id)}
@@ -443,7 +478,9 @@
                   name={entry.level === "error"
                     ? "x-circle"
                     : "exclamation-triangle"}
-                  label={entry.level === "error" ? "Error" : "Warning"}
+                  label={entry.level === "error"
+                    ? t("activity.error")
+                    : t("activity.warning")}
                 />
               {/if}
               <span
@@ -466,7 +503,7 @@
       </ol>
       {#if !pipeline.logComplete}
         <button class="small more" onclick={() => pipeline.moreLog()}
-          >Show older</button
+          >{t("activity.showOlder")}</button
         >
       {/if}
     {/if}

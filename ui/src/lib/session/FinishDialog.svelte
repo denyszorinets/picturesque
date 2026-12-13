@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   import * as api from "../api";
   import type { ColorLabel, FinishResult, FinishStatus } from "../api";
 
@@ -37,9 +38,8 @@
     }
   }
 
-  function plural(n: number, word: string): string {
-    return `${n} ${word}${n === 1 ? "" : "s"}`;
-  }
+  /** A colour's name within a sentence (lower case in English). */
+  const colour = (label: ColorLabel) => t(`colour.${label}`);
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key === "Escape" && !busy) {
@@ -57,24 +57,29 @@
     class="dialog card"
     role="dialog"
     aria-modal="true"
-    aria-label="Finish folder"
+    aria-label={t("finish.title")}
     data-testid="finish-dialog"
   >
-    <h2>Finish folder</h2>
+    <h2>{t("finish.title")}</h2>
     {#if result}
       <p data-testid="finish-result">
         {#if result.failed > 0}
           <span class="error-text"
-            >{plural(result.failed, "sidecar")} could not be written: {result.error}</span
+            >{t("finish.failed", {
+              sidecars: t("count.sidecars", { count: result.failed }),
+              error: result.error ?? "",
+            })}</span
           >
         {:else}
-          Done: every decision is in the XMP sidecars{autoLabel &&
-          result.auto_labeled > 0
-            ? `, and ${plural(result.auto_labeled, "auto-picked photo")} ${result.auto_labeled === 1 ? "has" : "have"} the ${autoLabel} label`
-            : ""}.
+          {autoLabel && result.auto_labeled > 0
+            ? t("finish.doneLabelled", {
+                count: result.auto_labeled,
+                label: colour(autoLabel),
+              })
+            : t("finish.done")}
         {/if}
       </p>
-      <p class="muted">What next?</p>
+      <p class="muted">{t("finish.next")}</p>
       <div class="next">
         {#if onexport}
           <button
@@ -82,7 +87,7 @@
               onclose();
               onexport?.();
             }}
-            data-testid="finish-export">Export keepers…</button
+            data-testid="finish-export">{t("finish.export")}</button
           >
         {/if}
         {#if onnextfolder}
@@ -91,44 +96,51 @@
               onclose();
               onnextfolder?.();
             }}
-            data-testid="finish-next-folder">Open the next folder…</button
+            data-testid="finish-next-folder">{t("finish.nextFolder")}</button
           >
         {/if}
-        <button class="primary" onclick={onclose}>Done</button>
+        <button class="primary" onclick={onclose}>{t("common.done")}</button>
       </div>
       {#if status && status.rejects > 0}
         <p class="muted small">
-          {plural(status.rejects, "rejected photo")} stay where they are; use
-          <strong>Move rejects…</strong> in the toolbar to move them aside.
+          <T
+            key="finish.rejectsStay"
+            params={{
+              photos: t("count.rejectedPhotos", { count: status.rejects }),
+            }}
+          />
         </p>
       {/if}
     {:else if status}
       <ul data-testid="finish-summary">
         <li>
-          {plural(status.picks, "pick")}, {plural(status.rejects, "reject")}
+          {t("finish.decisions", {
+            picks: t("count.picks", { count: status.picks }),
+            rejects: t("count.rejects", { count: status.rejects }),
+          })}
         </li>
         <li>
-          {plural(status.auto_picked, "auto-picked photo")}
+          {t("count.autoPicked", { count: status.auto_picked })}
           {#if autoLabel && status.auto_picked > 0}
-            get the <strong>{autoLabel}</strong> colour label, so darktable and other
-            tools show them
+            <T key="finish.label" params={{ label: colour(autoLabel) }} />
           {:else if !autoLabel}
-            (no label: none is chosen in Settings)
+            {t("finish.noLabel")}
           {/if}
         </li>
-        <li>Every decision not yet in its sidecar is written now.</li>
+        <li>{t("finish.written")}</li>
       </ul>
       <div class="next">
-        <button onclick={onclose} disabled={busy}>Cancel</button>
+        <button onclick={onclose} disabled={busy}>{t("common.cancel")}</button>
         <button
           class="primary"
           onclick={() => void finish()}
           disabled={busy}
-          data-testid="finish-go">{busy ? "Finishing…" : "Finish"}</button
+          data-testid="finish-go"
+          >{busy ? t("finish.finishing") : t("finish.go")}</button
         >
       </div>
     {:else if !error}
-      <p class="muted">Loading…</p>
+      <p class="muted">{t("common.loading")}</p>
     {/if}
     {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>

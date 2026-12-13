@@ -1,7 +1,8 @@
 //! Where ONNX Runtime comes from, and whether it can run here (#154).
 //!
-//! On Linux x86-64 the runtime is a shared library, `libonnxruntime.so`,
-//! linked from pyke's static build by `scripts/ort-dylib.sh` and loaded the
+//! On Linux and Windows x86-64 the runtime is a shared library,
+//! `libonnxruntime.so` or `onnxruntime.dll`, made from pyke's static build
+//! by `scripts/ort-dylib.sh` (#207 for Windows) and loaded the
 //! first time a model is needed, never when the app starts. pyke builds it
 //! for x86-64-v3 (Intel Haswell, AMD Excavator and later): its static
 //! initializers alone use BMI2, so loading it on an older processor would
@@ -14,7 +15,7 @@
 
 /// Whether models can run here: `Err` with the reason when they cannot.
 /// Decided once, the first time it is asked.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(all(any(target_os = "linux", windows), target_arch = "x86_64"))]
 pub fn ensure() -> Result<(), String> {
     use std::sync::OnceLock;
 
@@ -22,13 +23,13 @@ pub fn ensure() -> Result<(), String> {
     READY.get_or_init(load).clone()
 }
 
-#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+#[cfg(not(all(any(target_os = "linux", windows), target_arch = "x86_64")))]
 pub fn ensure() -> Result<(), String> {
     Ok(())
 }
 
 /// Instructions of x86-64-v3 that the processor lacks.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(all(any(target_os = "linux", windows), target_arch = "x86_64"))]
 fn missing_instructions() -> Vec<&'static str> {
     let mut missing = Vec::new();
     macro_rules! need {
@@ -42,7 +43,7 @@ fn missing_instructions() -> Vec<&'static str> {
     missing
 }
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(all(any(target_os = "linux", windows), target_arch = "x86_64"))]
 fn load() -> Result<(), String> {
     let missing = missing_instructions();
     if !missing.is_empty() {
@@ -53,9 +54,10 @@ fn load() -> Result<(), String> {
         ));
     }
     let path = locate().ok_or_else(|| {
-        "ONNX Runtime (libonnxruntime.so) was not found next to the app; reinstall \
-         Picturesque, or set PICTURESQUE_ORT_DYLIB to its path."
-            .to_owned()
+        format!(
+            "ONNX Runtime ({LIBRARY}) was not found next to the app; reinstall \
+             Picturesque, or set PICTURESQUE_ORT_DYLIB to its path."
+        )
     })?;
     ort::init_from(&path)
         .map_err(|e| format!("could not load {}: {e}", path.display()))?
@@ -63,15 +65,23 @@ fn load() -> Result<(), String> {
     Ok(())
 }
 
-/// `PICTURESQUE_ORT_DYLIB`, or `libonnxruntime.so` beside the executable:
-/// next to it (development builds), one folder up (tests and examples in
-/// `target/<profile>/deps` and `examples`), or in `../lib/picturesque`
-/// (deb, rpm and AppImage).
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+/// The shared library's file name.
+#[cfg(all(any(target_os = "linux", windows), target_arch = "x86_64"))]
+const LIBRARY: &str = if cfg!(windows) {
+    "onnxruntime.dll"
+} else {
+    "libonnxruntime.so"
+};
+
+/// `PICTURESQUE_ORT_DYLIB`, or the library beside the executable: next to
+/// it (installed Windows app, development builds), one folder up (tests and
+/// examples in `target/<profile>/deps` and `examples`), or in
+/// `../lib/picturesque` (deb, rpm and AppImage).
+#[cfg(all(any(target_os = "linux", windows), target_arch = "x86_64"))]
 fn locate() -> Option<std::path::PathBuf> {
     use std::path::PathBuf;
 
-    const NAME: &str = "libonnxruntime.so";
+    const NAME: &str = LIBRARY;
     if let Some(path) = std::env::var_os("PICTURESQUE_ORT_DYLIB").filter(|p| !p.is_empty()) {
         return Some(PathBuf::from(path));
     }
@@ -86,7 +96,7 @@ fn locate() -> Option<std::path::PathBuf> {
     .find(|p| p.is_file())
 }
 
-#[cfg(all(test, target_os = "linux", target_arch = "x86_64"))]
+#[cfg(all(test, all(any(target_os = "linux", windows), target_arch = "x86_64")))]
 mod tests {
     use super::*;
 

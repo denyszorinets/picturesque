@@ -6,6 +6,7 @@ use chrono::NaiveDate;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{CaptureMetadata, CaptureTime};
 use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
+use picturesque_core::ranking::RejectReason;
 use picturesque_core::similarity::{Hash64, Signature};
 use serde_json::{Value, json};
 
@@ -16,10 +17,23 @@ use crate::api::{Api, ApiErrorCode};
 use crate::hooks::EventHooks;
 use crate::ports::catalog::PhotoCatalog;
 use crate::ports::events::{AppEvent, EventSink};
+use crate::ports::settings::SettingsStore;
+use crate::settings::SeriesSettings;
 use crate::testing::{FakeMetadata, MemFs, TestWorld, fake_hash};
+
+/// Series settings of these tests: a time group ends after 30 seconds.
+fn short_groups() -> SeriesSettings {
+    SeriesSettings {
+        group_gap_seconds: 30,
+        ..SeriesSettings::default()
+    }
+}
 
 /// Adds photos taken at the given seconds past 10:00, without signatures.
 fn add(world: &TestWorld, seconds: &[i64]) -> Vec<PhotoId> {
+    let mut settings = world.settings.load_settings().unwrap();
+    settings.series = short_groups();
+    world.settings.save_settings(&settings).unwrap();
     let start = NaiveDate::from_ymd_opt(2026, 10, 12)
         .unwrap()
         .and_hms_opt(10, 0, 0)
@@ -110,7 +124,8 @@ fn groups_by_time_and_similarity_and_reports_changes_once() {
         changes(&world),
         [SeriesStatus {
             series: 2,
-            photos: 5
+            photos: 5,
+            leaves: 2
         }]
     );
 
@@ -123,7 +138,11 @@ fn groups_by_time_and_similarity_and_reports_changes_once() {
     set_signature(&world, PhotoId(ids[1]), 0b11);
     set_signature(&world, PhotoId(ids[2]), u64::MAX);
     api.recompute_series().unwrap();
-    assert_eq!(series(&world), [vec![ids[0], ids[1]], vec![ids[3], ids[4]]]);
+    // The other scene is a leaf of its own in the same time group.
+    assert_eq!(
+        series(&world),
+        [vec![ids[0], ids[1]], vec![ids[2]], vec![ids[3], ids[4]]]
+    );
     assert_eq!(changes(&world).len(), 2);
 }
 
@@ -145,6 +164,13 @@ fn edits_apply_immediately_and_survive_reanalysis() {
             "series_id": ids[2],
             "photo_ids": [ids[2], ids[3]],
             "edit": "split",
+            "pose_edit": null,
+            "leaf_id": ids[2],
+            "leaf_photo_ids": [ids[2], ids[3]],
+            "subject": "other",
+            "pose": null,
+            "view": 1,
+            "settings_tag": "",
             "best_photo_id": ids[2],
             "best_chosen": false,
             "ranking": [
@@ -189,6 +215,13 @@ fn photo_series_describes_membership_and_validates_arguments() {
             "series_id": null,
             "photo_ids": [],
             "edit": null,
+            "pose_edit": null,
+            "leaf_id": null,
+            "leaf_photo_ids": [],
+            "subject": null,
+            "pose": null,
+            "view": null,
+            "settings_tag": null,
             "best_photo_id": null,
             "best_chosen": false,
             "ranking": [],
@@ -220,7 +253,7 @@ fn changing_thresholds_regroups_right_away() {
 
     api.call(
         "update_settings",
-        json!({ "series": { "max_gap_seconds": 60, "max_distance": 16 } }),
+        json!({ "series": { "group_gap_seconds": 60, "max_distance": 16 } }),
     )
     .unwrap();
 
@@ -511,7 +544,7 @@ fn embeddings_join_retakes_and_scores_are_stored() {
         set_scores(&world, *id, 1_000.0, 1.0);
     }
     api.recompute_series().unwrap();
-    assert_eq!(series(&world), [vec![ids[0], ids[1]]]);
+    assert_eq!(series(&world), [vec![ids[0], ids[1]], vec![ids[2]]]);
 
     // Combined scores: technical overall 1.0 averaged with the aesthetic
     // score (6.5 → 1.0, 4.5 → 0.0, 5.5 → 0.5).
@@ -598,6 +631,79 @@ fn keepers_are_the_good_best_and_single_photos() {
     assert_eq!(err.code, ApiErrorCode::InvalidArguments);
 }
 
+fn suggested(world: &TestWorld) -> Vec<(i64, Option<RejectReason>)> {
+    let mut v: Vec<_> = world
+        .catalog
+        .scores
+        .lock()
+        .unwrap()
+        .values()
+        .map(|s| (s.id.0, s.reject))
+        .collect();
+    v.sort_unstable_by_key(|(id, _)| *id);
+    v
+}
+
+#[test]
+fn suggested_rejects_follow_the_setting_and_the_decisions() {
+    // A burst of a sharp and a much blurrier photo, and a single photo.
+    let (world, api, ids) = setup(&[0, 1, 600]);
+    set_overall(&world, ids[0], 0.9);
+    set_overall(&world, ids[1], 0.1);
+    set_overall(&world, ids[2], 0.1);
+    api.recompute_series().unwrap();
+    let blurred = [
+        (ids[0], None),
+        (ids[1], Some(RejectReason::Blurred)),
+        (ids[2], None),
+    ];
+    assert_eq!(suggested(&world), blurred);
+
+    // Each step: a settings change or a decision, then whether the
+    // suggestion shows.
+    let steps = [
+        (
+            "switched off",
+            json!({ "suggest_rejects": false }),
+            None,
+            false,
+        ),
+        (
+            "switched on",
+            json!({ "suggest_rejects": true }),
+            None,
+            true,
+        ),
+        (
+            "the blurred photo rejected",
+            Value::Null,
+            Some("reject"),
+            false,
+        ),
+        ("the reject undone", Value::Null, Some("unflagged"), true),
+    ];
+    for (name, auto_pick, flag, shown) in steps {
+        if !auto_pick.is_null() {
+            api.call("update_settings", json!({ "auto_pick": auto_pick }))
+                .unwrap();
+        }
+        if let Some(flag) = flag {
+            api.call(
+                "set_decisions",
+                json!({ "changes": [{ "photo_id": ids[1], "flag": flag }] }),
+            )
+            .unwrap();
+            api.recompute_series().unwrap();
+        }
+        let expected = if shown {
+            blurred.to_vec()
+        } else {
+            ids.iter().map(|id| (*id, None)).collect()
+        };
+        assert_eq!(suggested(&world), expected, "{name}");
+    }
+}
+
 #[test]
 fn picks_and_rejects_teach_the_aesthetic_score_your_taste() {
     // 40 decided photos a minute apart, and two undecided ones: the user
@@ -654,4 +760,210 @@ fn picks_and_rejects_teach_the_aesthetic_score_your_taste() {
     )
     .unwrap();
     assert!((aesthetic(liked) - 0.5).abs() < 1e-6);
+}
+
+#[test]
+fn a_large_person_or_face_makes_a_person_photo() {
+    let (world, api, ids) = setup(&[0, 5, 10]);
+    let subject =
+        |id: i64| api.call("photo_series", json!({ "photo_id": id })).unwrap()["subject"].clone();
+    // A big pose-model person; a small one; a big face; nothing.
+    let person = |area: f32| json!({ "main": { "score": 0.9, "area": area, "keypoints": [] } });
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(ids[0]),
+            crate::analysis::pose::PoseAnalyzer::ID,
+            &person(0.3),
+        )
+        .unwrap();
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(ids[1]),
+            crate::analysis::pose::PoseAnalyzer::ID,
+            &person(0.01),
+        )
+        .unwrap();
+    api.recompute_series().unwrap();
+    assert_eq!(subject(ids[0]), json!("person"));
+    assert_eq!(subject(ids[1]), json!("other"));
+    assert_eq!(subject(ids[2]), json!("other"));
+
+    set_faces(&world, ids[2], false, 0.9);
+    api.recompute_series().unwrap();
+    assert_eq!(subject(ids[2]), json!("person"));
+}
+
+/// A person standing (arms down) or with both arms out and bent up, as
+/// stored by the pose analyzer for a square image.
+fn set_person(world: &TestWorld, id: i64, arms_up: bool) {
+    let mut k = vec![[0.0f32, 0.0, 0.0]; 17];
+    let mut put = |i: usize, x: f32, y: f32| k[i] = [x, y, 0.9];
+    put(5, 0.4, 0.3);
+    put(6, 0.6, 0.3);
+    put(11, 0.42, 0.6);
+    put(12, 0.58, 0.6);
+    put(13, 0.42, 0.8);
+    put(14, 0.58, 0.8);
+    put(15, 0.42, 0.95);
+    put(16, 0.58, 0.95);
+    if arms_up {
+        put(7, 0.25, 0.3);
+        put(8, 0.75, 0.3);
+        put(9, 0.25, 0.15);
+        put(10, 0.75, 0.15);
+    } else {
+        put(7, 0.38, 0.45);
+        put(8, 0.62, 0.45);
+        put(9, 0.38, 0.6);
+        put(10, 0.62, 0.6);
+    }
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(id),
+            crate::analysis::pose::PoseAnalyzer::ID,
+            &json!({ "people": 1, "main": {
+                "score": 0.9, "area": 0.3, "aspect": 1.0, "keypoints": k,
+            } }),
+        )
+        .unwrap();
+}
+
+#[test]
+fn different_poses_of_a_person_split_the_series() {
+    let (world, api, ids) = setup(&[0, 5, 10, 15]);
+    for (id, arms_up) in ids.iter().zip([false, false, true, true]) {
+        set_person(&world, *id, arms_up);
+    }
+    api.recompute_series().unwrap();
+    let info = |id: i64| api.call("photo_series", json!({ "photo_id": id })).unwrap();
+    let (a, b) = (info(ids[0]), info(ids[3]));
+    assert_eq!(a["subject"], json!("person"));
+    assert_eq!(a["pose"], json!(1));
+    assert_eq!(b["pose"], json!(2));
+    // One series, two poses.
+    assert_eq!(a["series_id"], b["series_id"]);
+    assert_eq!(a["leaf_photo_ids"], json!([ids[0], ids[1]]));
+    assert_eq!(b["leaf_photo_ids"], json!([ids[2], ids[3]]));
+}
+
+#[test]
+fn head_turns_split_a_poses_views() {
+    let (world, api, ids) = setup(&[0, 5, 10]);
+    for id in &ids {
+        set_person(&world, *id, false);
+    }
+    for (id, yaw) in ids.iter().zip([-40.0, -35.0, 40.0]) {
+        world
+            .catalog
+            .store_analysis(
+                PhotoId(*id),
+                crate::analysis::faces::FaceAnalyzer::ID,
+                &json!({ "faces": [{
+                    "x": 0.3, "y": 0.2, "width": 0.3, "height": 0.4, "score": 0.9,
+                    "eyes_closed": false, "eye_openness": 0.3, "yaw": yaw, "sharpness": 0.9,
+                }] }),
+            )
+            .unwrap();
+    }
+    api.recompute_series().unwrap();
+    let info = |id: i64| api.call("photo_series", json!({ "photo_id": id })).unwrap();
+    assert_eq!(info(ids[0])["pose"], json!(1));
+    assert_eq!(info(ids[0])["view"], info(ids[1])["view"]);
+    assert_ne!(info(ids[0])["view"], info(ids[2])["view"]);
+}
+
+/// Gives the photo a person with their nose in a face that has `signature`.
+fn set_person_face(world: &TestWorld, id: i64, signature: [f32; 2]) {
+    set_person(world, id, false);
+    let result = world
+        .catalog
+        .analysis_results(crate::analysis::pose::PoseAnalyzer::ID)
+        .unwrap()
+        .into_iter()
+        .find(|(p, _)| *p == PhotoId(id))
+        .unwrap()
+        .1;
+    let mut result = result;
+    result["main"]["keypoints"][0] = json!([0.45, 0.2, 0.9]);
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(id),
+            crate::analysis::pose::PoseAnalyzer::ID,
+            &result,
+        )
+        .unwrap();
+    world
+        .catalog
+        .store_analysis(
+            PhotoId(id),
+            crate::analysis::faces::FaceAnalyzer::ID,
+            &json!({ "faces": [{
+                "x": 0.3, "y": 0.1, "width": 0.3, "height": 0.3, "score": 0.9,
+                "eyes_closed": false, "eye_openness": 0.3, "yaw": 0.0, "sharpness": 0.9,
+            }], "signatures": [signature] }),
+        )
+        .unwrap();
+}
+
+#[test]
+fn two_people_in_one_pose_are_two_series() {
+    let (world, api, ids) = setup(&[0, 5, 10, 15]);
+    for (id, who) in ids
+        .iter()
+        .zip([[1.0, 0.0], [0.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+    {
+        set_person_face(&world, *id, who);
+    }
+    api.recompute_series().unwrap();
+    let info = |id: i64| api.call("photo_series", json!({ "photo_id": id })).unwrap();
+    let (a, b) = (info(ids[0]), info(ids[1]));
+    assert_ne!(a["series_id"], b["series_id"]);
+    assert_eq!(a["series_id"], info(ids[2])["series_id"]);
+    assert_eq!(b["series_id"], info(ids[3])["series_id"]);
+    assert_eq!(a["pose"], json!(1));
+    assert_eq!(b["pose"], json!(1));
+}
+
+#[test]
+fn the_face_of_the_main_person_is_picked_not_a_bystanders() {
+    use crate::analysis::faces::FaceView;
+    let face = |x: f32, w: f32| FaceView {
+        x,
+        y: 0.1,
+        width: w,
+        height: w,
+        score: 0.9,
+        eyes_closed: None,
+        eye_openness: None,
+        yaw: None,
+        sharpness: 0.5,
+    };
+    // A big bystander on the left, the person's smaller face on the right.
+    let faces = [face(0.0, 0.3), face(0.6, 0.15)];
+    let sigs = [Some(vec![1.0, 0.0]), Some(vec![0.0, 1.0])];
+    let mut keypoints = vec![[0.0f32, 0.0, 0.0]; 17];
+    keypoints[0] = [0.65, 0.15, 0.9];
+    let main = crate::analysis::pose::MainPerson {
+        score: 0.9,
+        area: 0.3,
+        aspect: 1.0,
+        keypoints,
+    };
+    assert_eq!(
+        super::main_signature(&faces, &sigs, Some(&main)),
+        Some(&[0.0, 1.0][..])
+    );
+    // The person's head is nowhere near a face: no signature at all.
+    let mut far = main.clone();
+    far.keypoints[0] = [0.9, 0.9, 0.9];
+    assert_eq!(super::main_signature(&faces, &sigs, Some(&far)), None);
+    // Without a person, the largest face.
+    assert_eq!(
+        super::main_signature(&faces, &sigs, None),
+        Some(&[1.0, 0.0][..])
+    );
 }

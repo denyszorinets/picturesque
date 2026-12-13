@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import type { PhotoSummary } from "../api";
@@ -108,7 +109,7 @@
   class="compare"
   role="dialog"
   aria-modal="true"
-  aria-label="Compare photos"
+  aria-label={t("compare.label")}
   data-testid="compare"
 >
   <div
@@ -132,7 +133,7 @@
     <button
       onclick={() => compare.move(-1)}
       disabled={compare.active === 0}
-      aria-label="Previous photo"><Icon name="chevron-left" /></button
+      aria-label={t("compare.previous")}><Icon name="chevron-left" /></button
     >
     <span data-testid="compare-position"
       >{compare.active + 1} / {ids.length}</span
@@ -140,28 +141,27 @@
     <button
       onclick={() => compare.move(1)}
       disabled={compare.active >= ids.length - 1}
-      aria-label="Next photo"><Icon name="chevron-right" /></button
+      aria-label={t("compare.next")}><Icon name="chevron-right" /></button
     >
     <button
       onclick={() => compare.togglePanes()}
       data-testid="compare-layout"
-      title="Switch between 2-up and 4-up (L)">{compare.panes}-up</button
+      title={t("compare.layoutTitle")}
+      >{t("compare.layout", { count: compare.panes })}</button
     >
     <button
       onclick={() => compare.toggleZoom()}
       aria-pressed={compare.zoomed}
-      title="Zoom every photo to 100% (Z)"
-      >{compare.zoomed ? "Fit" : "100%"}</button
+      title={t("compare.zoomTitle")}
+      >{compare.zoomed ? t("compare.fit") : t("compare.full")}</button
     >
     {#if error ?? culling.error}
       <span class="error" role="alert">{error ?? culling.error}</span>
     {/if}
-    <span class="keys"
-      >← → photo · P X U or ↑ ↓ pick/reject · 0–5 stars · B best · L layout · Z
-      zoom · Shift+arrows pan · Esc close</span
-    >
-    <button onclick={() => onclose(compare.activeId)} aria-label="Close compare"
-      ><Icon name="x-mark" /></button
+    <span class="keys">{t("compare.keys")}</span>
+    <button
+      onclick={() => onclose(compare.activeId)}
+      aria-label={t("compare.close")}><Icon name="x-mark" /></button
     >
   </div>
 </div>

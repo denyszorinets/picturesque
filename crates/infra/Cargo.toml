@@ -35,11 +35,24 @@ notify.workspace = true
 [target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
 ort = { workspace = true, features = ["webgpu", "load-dynamic"] }
 
-[target.'cfg(windows)'.dependencies]
+# On Windows x86-64 the same holds with onnxruntime.dll (ADR-0015, #207).
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+ort = { workspace = true, features = ["directml", "load-dynamic"] }
+
+[target.'cfg(all(windows, not(target_arch = "x86_64")))'.dependencies]
 ort = { workspace = true, features = ["directml"] }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
 ort = { workspace = true, features = ["coreml", "webgpu"] }
+
+# Power source (on battery or not) on Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Power"] }
+
+[[example]]
+name = "eval_people"
+# Its tests run with `cargo test --all-targets`.
+test = true
 
 [dev-dependencies]
 image.workspace = true

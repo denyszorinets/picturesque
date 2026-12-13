@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import CritiqueAdvice from "./CritiqueAdvice.svelte";
   import { ApiError, type CriticStatus, type CritiqueView } from "../api";
 
@@ -30,7 +31,9 @@
       })
       .catch((err: unknown) => {
         if (id === photoId)
-          error = `Could not load the critique: ${ApiError.from(err).message}`;
+          error = t("critique.loadFailed", {
+            error: ApiError.from(err).message,
+          });
       });
   });
 
@@ -53,11 +56,13 @@
 
 {#if status?.enabled}
   <section class="critique" data-testid="critique">
-    <h3 class="why">Critique</h3>
+    <h3 class="why">{t("critique.title")}</h3>
     {#if critique}
       <p class="summary" data-testid="critique-summary">
-        <strong title="The model's rating, from 1 to 10"
-          >{critique.rating.toFixed(1)}/10</strong
+        <strong title={t("critique.ratingTitle")}
+          >{t("critique.rating", {
+            rating: critique.rating.toFixed(1),
+          })}</strong
         >
         {critique.summary}
       </p>
@@ -77,18 +82,16 @@
       {/if}
       <CritiqueAdvice {critique} />
       <p class="muted by">
-        By {critique.model} ·
+        {t("critique.by", { model: critique.model })}
         {#if critique.outdated}
-          <span data-testid="critique-outdated"
-            >Written by an earlier model or prompt ·
-          </span>
+          <span data-testid="critique-outdated">{t("critique.outdated")} </span>
         {/if}
         <button
           class="link"
           disabled={busy}
           onclick={(e) => void ask(e, true)}
           data-testid="critique-again"
-          >{critique.outdated ? "Critique again" : "Ask again"}</button
+          >{critique.outdated ? t("critique.again") : t("critique.ask")}</button
         >
       </p>
     {:else}
@@ -96,11 +99,11 @@
         disabled={busy}
         onclick={(e) => void ask(e, false)}
         data-testid="critique-run"
-        title="Ask {status.model} what works and what does not"
-        >{busy ? "Critiquing…" : "Critique this photo"}</button
+        title={t("critique.runTitle", { model: status.model })}
+        >{busy ? t("critique.running") : t("critique.run")}</button
       >
       {#if busy}
-        <p class="muted">Can take a minute on a computer without a GPU.</p>
+        <p class="muted">{t("critique.slow")}</p>
       {:else if status.problem}
         <p class="muted" data-testid="critique-problem">{status.problem}</p>
       {/if}

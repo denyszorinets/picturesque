@@ -47,6 +47,8 @@ task that introduces them. The rest is in the schema today
      PHOTO ||--o| SERIES_MEMBER : "member of"
      PHOTO ||--o| SERIES_EDIT : "corrected by"
      PHOTO ||--o| DECISION : has
+     PHOTO ||--o{ PERSON_FACE : "shows"
+     PERSON ||--|{ PERSON_FACE : "is"
      IMPORT_SOURCE ||--o{ IMPORT_JOB : "photos found"
      IMPORT_JOB }o--o| PHOTO : "becomes"
 
@@ -85,7 +87,33 @@ task that introduces them. The rest is in the schema today
    user's corrections (split or join before a photo), which are kept and
    applied on every run (:doc:`/features/series`). Members also carry
    their rank, score and whether they are the best photo (ranked or chosen);
-   ``best_choice`` keeps the user's choices in order.
+   ``best_choice`` keeps the user's choices in order. Planned in this
+   change set (migration 0022, ADR-0019): series become a tree (time group,
+   subject, pose, view, camera settings); ``series_member`` also stores the
+   leaf, pose, view, settings tag, group start and subject, ``series_edit``
+   is keyed by ``(photo_id, level)`` with level ``group`` or ``pose``, and
+   pose results live in ``analysis`` as analyzer ``pose`` v1.
+
+``person`` / ``person_face`` / ``person_scan``
+   People across the library
+   (:doc:`ADR-0021 </architecture/decisions/0021-library-wide-people>`,
+   migration 0025), derived from the ``faces`` analysis. ``person`` has
+   only an ``AUTOINCREMENT`` id, so ids are never reused. ``person_face``
+   maps a face (photo and its index in the faces result) to its person and
+   marks seed faces (``seed``), which shape the person's centroid.
+   ``person_scan`` stores per photo the ``analyzed_at`` stamp of the faces
+   analysis it was grouped from and the grouping version, so grouping
+   resumes where it stopped and a version change regroups everything.
+   Rows go with their photo. Centroids are not stored.
+
+   Migration 0026
+   (:doc:`ADR-0022 </architecture/decisions/0022-naming-and-merging-people>`)
+   adds ``person.name`` (nullable), ``person.merged_into`` (a person id,
+   ``ON DELETE SET NULL``, partial index on non-null values) and the table
+   ``person_pin`` (``photo_id``, ``person_id``, ``x``, ``y``, ``width``,
+   ``height``; primary key photo and box; rows cascade with the photo and
+   the person). A pin holds a face box so it survives a regroup or a new
+   faces analysis.
 
 ``decision``
    Pick, reject or unflagged; star rating; timestamp of the
@@ -117,6 +145,13 @@ how many have run. Each migration runs in its own transaction.
 - A catalog whose ``user_version`` is newer than the running build is
   refused rather than modified, so downgrading the app cannot damage it.
 - The catalog uses WAL journaling and enforces foreign keys.
+- One connection writes, behind a lock. Queries the interface waits on
+  (timeline, facets, statistics, photo details, the activity log) use a
+  few read-only connections instead. Each such read runs in one snapshot
+  transaction, so it never waits for import, analysis or critique writes and
+  never sees a half-finished write. The read connections open after
+  migration and close before the writer, which then removes the WAL files.
+  The in-memory catalog used in tests reads through the writer.
 
 .. list-table::
    :header-rows: 1
@@ -196,6 +231,35 @@ how many have run. Each migration runs in its own transaction.
      - ``import_source.delete_originals`` becomes TEXT (NULL follows the
        setting, ``never``, ``ask``, ``immediately``; old 0 became
        ``never``, 1 ``ask``)
+   * - 21
+     - ``0021_deleted_rejects.sql``
+     - ``deleted_media`` (``hash`` BLOB primary key, ``size``, ``name``,
+       ``deleted_at``: tombstones of permanently deleted rejects, counted
+       in import duplicate detection;
+       :doc:`ADR-0018 </architecture/decisions/0018-permanently-deleting-rejects>`).
+       Deleting a photo row cascades to its asset, decision, analysis,
+       series_member, best_choice, photo_score, reject_move and
+       copy_record rows; ``import_job.photo_id`` is set NULL
+   * - 22
+     - ``0022_series_hierarchy.sql`` (planned in this change set)
+     - ``series_edit`` rebuilt with ``level`` (``group`` or ``pose``),
+       primary key ``(photo_id, level)``; existing rows become level
+       ``group``. ``series_member`` adds ``leaf_id``, ``pose`` (NULL =
+       none), ``view``, ``settings_tag``, ``group_start`` and ``subject``
+       (``person``, ``animal``, ``other``) and an index on
+       ``(leaf_id, rank)``
+       (:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`)
+   * - 23
+     - ``0023_taste_examples.sql``
+     - ``taste_example`` (``hash`` BLOB primary key, ``embedding`` TEXT,
+       ``picked``, ``captured``): the picks and rejects the personal taste
+       model learns from, in the main catalog only, shared by every folder
+       session (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`)
+   * - 24
+     - ``0024_suggested_reject.sql``
+     - ``photo_score.reject_reason`` (``blurred`` or ``duplicate``,
+       nullable; written with the series scores;
+       :ref:`features-library-suggested-rejects`)
 
 Conventions:
 

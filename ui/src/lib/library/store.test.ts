@@ -21,11 +21,18 @@ function photo(id: number, city: string | null = null): PhotoSummary {
     series_id: null,
     best_in_series: false,
     series_size: 0,
+    leaf_id: null,
+    leaf_size: 0,
+    subject: null,
+    pose: null,
+    view: null,
+    settings_tag: null,
     quality: null,
     aesthetic: null,
     eyes_closed: null,
     faces: 0,
     keeper: false,
+    suggested_reject: null,
   };
 }
 
@@ -41,6 +48,8 @@ function facets(total: number): PhotoFacets {
     flags: [],
     auto_picked: 0,
     ratings: [0, 0, 0, 0, 0, 0],
+    series: 0,
+    series_undecided: 0,
   };
 }
 

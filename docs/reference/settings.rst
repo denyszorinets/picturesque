@@ -6,6 +6,13 @@ restart is needed. Invalid values are rejected with a message explaining
 what to change, and nothing is saved when any value in a change is
 invalid.
 
+Language
+--------
+
+The interface language follows the system language. It can be chosen in
+Settings, under **Language**, and applies at once. The choice is stored on
+this computer only, not in the settings file.
+
 .. _reference-settings-library-root:
 
 ``library_root``
@@ -74,14 +81,25 @@ Existing sidecars are always updated where they are.
 
 When photos form a series (:doc:`/features/series`).
 
-:Type: object with ``max_gap_seconds`` and ``max_distance``
-:Default: ``{ "max_gap_seconds": 30, "max_distance": 16 }``
-:Values: ``max_gap_seconds``: the longest pause between consecutive shots
-   of a series, 1–3600. ``max_distance``: the most perceptual-hash bits a
-   photo may differ from the series' latest photos, 0–32; lower is
-   stricter (:doc:`similarity`).
+:Type: object with ``max_distance``, ``group_gap_seconds``,
+   ``gps_jump_m``, ``pose_max_deg``, ``view_max_yaw_deg`` and the unused
+   ``max_gap_seconds``
+:Default: ``{ "max_gap_seconds": 30, "max_distance": 16,
+   "group_gap_seconds": 600, "gps_jump_m": 200, "pose_max_deg": 25,
+   "view_max_yaw_deg": 30 }``
+:Values: ``group_gap_seconds``: the longest pause between consecutive
+   photos of a series (time group), 1–86400; a longer gap starts a new
+   series. ``gps_jump_m``: the distance in metres between two photos with
+   GPS that starts a new series, 10–100000. ``max_distance``: the most
+   perceptual-hash bits two photos of one view angle may differ, 0–32;
+   lower is stricter (:doc:`similarity`). ``pose_max_deg``: the largest
+   mean joint-angle difference, in degrees, for two people to share a
+   pose, 1–90. ``view_max_yaw_deg``: the largest head-turn gap, in
+   degrees, inside one view angle, 1–90. ``max_gap_seconds`` stays in
+   saved settings but is ignored.
 
-Changing it regroups series immediately.
+Changing it regroups series immediately. See :ref:`features-series-hierarchy`
+and :doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`.
 
 .. _reference-settings-ranking:
 
@@ -106,10 +124,12 @@ Changing it re-ranks series immediately.
 
 Where local AI models run (:doc:`/features/ai`).
 
-:Type: object with ``provider``
-:Default: ``{ "provider": "auto" }``
+:Type: object with ``provider`` and ``pose``
+:Default: ``{ "provider": "auto", "pose": true }``
 :Values: ``auto``, ``cpu``, ``directml``, ``coreml`` or ``webgpu``. A
    provider the build lacks, or that fails to start, falls back to the CPU.
+   ``pose`` turns pose analysis on or off
+   (:ref:`features-ai-pose`).
 
 .. _reference-settings-auto-pick:
 
@@ -117,14 +137,18 @@ Where local AI models run (:doc:`/features/ai`).
 -------------
 
 Which photos the app marks as keepers
-(:ref:`features-library-auto-pick`).
+(:ref:`features-library-auto-pick`) and which it suggests rejecting
+(:ref:`features-library-suggested-rejects`).
 
-:Type: object with ``enabled`` and ``min_quality``
-:Default: ``{ "enabled": true, "min_quality": 0.5 }``
+:Type: object with ``enabled``, ``min_quality`` and ``suggest_rejects``
+:Default: ``{ "enabled": true, "min_quality": 0.5, "suggest_rejects": true }``
 :Values: ``min_quality``: the combined quality score a photo needs,
-   0–1 (shown as a percentage in Settings).
+   0–1 (shown as a percentage in Settings). ``suggest_rejects``: show the
+   **Reject?** suggestion (**Suggest rejects** in Settings → Series).
 
-Changing it updates the suggestions immediately.
+Changing it updates the suggestions immediately. Changing
+``suggest_rejects`` rebuilds the series and clears or recomputes the
+suggested rejects.
 
 .. _reference-settings-taste:
 
@@ -135,11 +159,13 @@ How much the user's own taste counts in the aesthetic score
 (:ref:`features-ai-taste`). In the app: **Settings → Your taste**, as a
 percentage.
 
-:Type: object with ``personal_weight``
-:Default: ``{ "personal_weight": 0.5 }``
+:Type: object with ``personal_weight`` and ``shared``
+:Default: ``{ "personal_weight": 0.5, "shared": true }``
 :Values: ``personal_weight``: the share of the personal score, 0–1. 0 uses
    only the general aesthetic score, 1 only the personal one. Until enough
    picks and rejects exist, the general score is used whatever the value.
+   ``shared``: learn from the decisions of every folder and the library
+   (``true``) or only from the open one (``false``).
 
 Changing it rescores photos immediately.
 
@@ -276,13 +302,16 @@ API
 
       { "library_root": null, "path_template": "{year|Undated}/{date}/{name}.{ext}",
         "sidecar_naming": "file_extension",
-        "series": { "max_gap_seconds": 30, "max_distance": 16 },
+        "series": { "max_gap_seconds": 30, "max_distance": 16,
+                    "group_gap_seconds": 600, "gps_jump_m": 200,
+                    "pose_max_deg": 25, "view_max_yaw_deg": 30 },
         "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1,
                      "aesthetic": 0.4 },
         "ai": { "provider": "auto" },
         "import": { "rescan_minutes": 5 },
-        "auto_pick": { "enabled": true, "min_quality": 0.5 },
-        "taste": { "personal_weight": 0.5 },
+        "auto_pick": { "enabled": true, "min_quality": 0.5,
+                       "suggest_rejects": true },
+        "taste": { "personal_weight": 0.5, "shared": true },
         "critic": { "enabled": false, "backend": "builtin",
                     "server": "http://127.0.0.1:11434/v1",
                     "model": "qwen3-vl:4b",

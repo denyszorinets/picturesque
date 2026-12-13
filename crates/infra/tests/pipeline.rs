@@ -29,6 +29,7 @@ fn api(catalog: &Arc<SqliteCatalog>, cache: &Path) -> Api {
 
 fn api_with(catalog: &Arc<SqliteCatalog>, cache: &Path, watcher: Arc<dyn FolderWatcher>) -> Api {
     Api::new(AppContext {
+        people_store: catalog.clone(),
         pipeline_store: catalog.clone(),
         watcher,
         critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),

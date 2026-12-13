@@ -91,9 +91,14 @@ Available models:
    * - CLIP ViT-L/14 text encoder (OpenAI; MIT)
      - 496 MB
      - Text search (with the image encoder)
-   * - YuNet face detector (MIT) and MediaPipe face mesh (Apache-2.0)
-     - 5 MB
-     - Faces, closed eyes and face sharpness
+   * - YuNet face detector (MIT), MediaPipe face mesh and SFace face
+       recognition (Apache-2.0)
+     - 44 MB
+     - Faces, closed eyes, face sharpness, and telling people apart in
+       series
+   * - RTMO-s body7 pose model (OpenMMLab; Apache-2.0)
+     - about 40 MB
+     - Body poses for series (:ref:`features-ai-pose`)
    * - Qwen3-VL 4B, built-in critic (Apache-2.0)
      - 2.9 GB
      - Critiques of photos (:ref:`features-ai-critique`)
@@ -166,6 +171,15 @@ model on the CLIP embeddings background analysis already computed.
   a few hundred decisions and about a second at most (it uses at most
   1,000 picks and 1,000 rejects). Only flags count: stars, auto-picks and
   best-photo choices do not.
+- **Across folders.** When you cull folders in place, each folder has its
+  own catalog, but your taste does not: the picks and rejects of every
+  folder and of the library teach the same model, so a new folder starts
+  already trained. For this the main catalog keeps one row per decided
+  photo: the photo's content hash, its CLIP embedding, pick or reject and
+  capture time, never a name or a path. Taking a decision back removes its
+  row. **Settings → Your taste → Learn from every folder** (on by default)
+  turns it off, and then only the open folder's decisions count. Photos
+  decided before this existed join when their folder is next opened.
 - **Blended into the aesthetic score.** The aesthetic score used for
   ranking, sorting, auto-pick and the **Aesthetic** filter is the general
   score blended with yours, half and half by default. **Settings → Your
@@ -194,6 +208,35 @@ backwards (0.21), it learned that just as well
 (:repo:`spikes/taste/results.md`).
 
 .. _features-ai-critique:
+
+.. _features-ai-pose:
+
+Pose and subject
+----------------
+
+(:doc:`ADR-0019 </architecture/decisions/0019-hierarchical-series>`)
+
+Series use two more analyses (:ref:`features-series-hierarchy`):
+
+- **Pose.** Once the RTMO-s body7 model is downloaded, background analysis
+  also runs it on every photo. It finds the people and their 17 body
+  keypoints, in a single pass at 640 × 640 pixels; the largest confident
+  person, with their keypoints and the share of the frame they fill, is
+  stored as analyzer ``pose``. Poses are compared by joint angles, which do
+  not change with zoom or framing; series use them as planned in
+  :ref:`features-series-hierarchy`. It is switched by ``ai.pose``
+  (:ref:`reference-settings-ai`). Face analysis also stores each face's head
+  yaw, in degrees (0 facing the camera, positive toward the right of the
+  image), from how far the line between the cheeks of the face mesh leans
+  out of the image plane in the mesh's 3D landmarks; a tilted head does not
+  count as a turn. Series order a person's views by this yaw.
+- **Subject.** A photo is a *person* photo when the pose model or the face
+  detector finds a person, an *animal* photo when CLIP, comparing the
+  stored image embedding with fixed text prompts (person, animal, dog, cat,
+  bird, horse, car, street, landscape, building, food, object), favors the
+  animal prompts, and *other* otherwise. Photos not analyzed yet, or
+  without the CLIP text model, are *other*. The subject cannot be changed
+  by hand yet.
 
 Critiques
 ---------
@@ -409,8 +452,8 @@ sets how hard it works:
 - **Gentle** (default): runs the built-in helper at low operating-system
   priority and with half the processor's threads. It waits while photos
   are being imported or analyzed, and while the computer runs on battery.
-  Battery is detected on Linux only for now; elsewhere, power counts as
-  mains.
+  Battery is detected on Linux, macOS and Windows; where the power source
+  cannot be read, it counts as mains.
 - **When idle**: full speed, but only after three minutes without using
   the app.
 - **Full**: full speed whenever critiques are on.
@@ -530,6 +573,14 @@ Faces and closed eyes
 With the face models downloaded, background analysis finds the faces in
 every photo and judges each one:
 
+- **Faces, not muzzles.** A detection is kept as a face when the face mesh
+  confirms it (presence logit at least 6) or the detector is very sure of
+  it (score at least 0.9); faces too small for the mesh (under 40 pixels)
+  are kept as found. Animal faces that the detector takes for faces fail
+  both, so they neither make a photo a person photo nor join people. A
+  real face the mesh cannot place (a strong profile, sunglasses, a mask) and
+  that the detector is less sure of may be dropped too; the pose model
+  still finds the person.
 - **Closed eyes.** The face mesh places landmarks on the eyelids; the
   *eye aspect ratio* (the lids' opening relative to the eye's width) is
   about 0.3 for open eyes and falls under 0.17 when they close. Eyes are
@@ -539,6 +590,22 @@ every photo and judges each one:
 - **Face sharpness.** The technical sharpness measure
   (:doc:`/reference/quality-scores`) applied to the face alone, so a photo
   whose background is sharp but whose face is soft is caught.
+
+- **Who is who.** SFace turns each aligned face into a 128-number
+  signature, stored with the face (analyzer ``faces`` version 4, which also fixed the
+  head yaw and drops animal faces; faces are re-analyzed once after the
+  update, and people are regrouped as it goes, so they fill in again while
+  the re-analysis runs, and the face models are one download
+  of 44 MB). Series use it to keep two people apart
+  (:ref:`features-series-hierarchy`). Signatures never leave the device
+  and are not shown. Only faces at least 40 pixels tall get one.
+- **People.** After analysis, faces are also grouped into people across
+  the whole library, in the background. Good views of a face (large,
+  frontal, clearly found) start and shape a person; other faces only join
+  one they clearly resemble. A person is listed once they are in at least
+  two photos. People are unnamed for now and are called **Person N**; a
+  regroup after an update of the face models can renumber them. Browse
+  them in the filter panel (:doc:`library`, Filters) and the loupe.
 
 The loupe lists the faces, how many have closed eyes and how sharp the
 sharpest face is. Up to eight faces per photo are examined, largest first.

@@ -23,6 +23,7 @@ fn api() -> Arc<Api> {
 fn api_with(catalog: Arc<SqliteCatalog>, cache_dir: std::path::PathBuf) -> Arc<Api> {
     Arc::new(
         Api::new(AppContext {
+            people_store: catalog.clone(),
             pipeline_store: catalog.clone(),
             watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
             critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),

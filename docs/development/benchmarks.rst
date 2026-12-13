@@ -167,3 +167,35 @@ Before :issue:`42`, the WebGPU runs failed within a minute with
 Runtime's WebGPU provider shares one device between sessions, and a
 session was created or freed while another ran. GPU sessions are now
 created, run and dropped under one lock.
+
+Performance budgets in tests
+----------------------------
+
+Some ordinary tests fail when a hot path becomes much slower, so a
+regression shows up in CI instead of in the hands of someone with a large
+library. They take the best of three runs (shared CI machines pause
+processes at random) and leave a wide margin: they catch a change that
+makes things several times slower, not noise.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Test
+     - What it times
+     - Budget
+   * - ``queries_over_ten_thousand_photos_are_fast``
+       (:repo:`crates/infra/tests/query.rs`)
+     - Timeline pages (first and next) for typical filters and sorts, and
+       the filter counts, on 10,000 photos
+     - 50 ms a page, 100 ms the counts
+   * - ``a_thousand_photo_group_of_people_builds_quickly``
+       (:repo:`crates/core/src/series/tree.rs`)
+     - Building the series tree for one time group of 1,000 photos of
+       twelve people, as at an event shot without a pause
+     - 4 s (unoptimized test build)
+
+Telling people apart compares faces pairwise, so its cost grows with the
+square of a time group's size: a group of 5,000 photos of people takes
+about 0.7 s in a release build. Signatures are normalized once and pairs
+already known to be one person are skipped, which made it three times
+faster (and over fifty times when a few people dominate).

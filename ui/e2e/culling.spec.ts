@@ -56,3 +56,39 @@ test("culls with the keyboard, undoes, and keeps decisions", async ({
   await page.keyboard.press("Escape");
   await expect(tile(3).getByTitle("Pick")).toBeVisible();
 });
+
+test("working through the Unflagged filter leaves nothing unflagged", async ({
+  page,
+  request,
+}) => {
+  const files = Object.fromEntries(
+    [0, 1, 2, 3, 4, 5].map((i) => [
+      `unflagged/IMG_${i}.JPG`,
+      { bytes: jpeg(7100 + i), time: new Date(`2098-01-01T10:0${i}:00`) },
+    ]),
+  );
+  await importFiles(request, files);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Unflagged/ }).click();
+  const tiles = page.getByTestId("timeline").locator("button.tile");
+  const STEPS = 5;
+  await expect(tiles.nth(STEPS)).toBeVisible();
+  const first = await tiles.evaluateAll(
+    (els, n) => els.slice(0, n).map((e) => e.getAttribute("data-photo-id")),
+    STEPS,
+  );
+
+  // Shift+P picks and moves on. Each decision removes its photo from the
+  // filtered list, yet every photo must be visited, in order, once.
+  await tiles.first().click();
+  for (const id of first) {
+    await expect(page.locator("button.tile.focused")).toHaveAttribute(
+      "data-photo-id",
+      id!,
+    );
+    await page.keyboard.press("Shift+p");
+    await expect(
+      page.locator(`button.tile[data-photo-id="${id}"]`),
+    ).toHaveCount(0);
+  }
+});

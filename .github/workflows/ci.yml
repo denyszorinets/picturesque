@@ -148,6 +148,11 @@ jobs:
         if: runner.os == 'Windows'
         run: scripts/setup-windows-libvips.sh
 
+      - name: ONNX Runtime library (Windows)
+        # Loaded at first use there (ADR-0015, #207); tests find it in target/debug.
+        if: runner.os == 'Windows'
+        run: scripts/ort-dylib.sh debug
+
       - name: Build
         run: cargo build --workspace --all-targets --locked
 

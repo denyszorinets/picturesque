@@ -1,5 +1,5 @@
-ADR-0015: ONNX Runtime Loaded at First Use on Linux
-===================================================
+ADR-0015: ONNX Runtime Loaded at First Use on Linux and Windows
+===============================================================
 
 :Status: Accepted
 :Date: 2026-10-21
@@ -47,8 +47,35 @@ model is needed, never when the app starts:
 - deb, rpm and AppImage install both libraries in ``lib/picturesque``; the
   release workflow fails if the executable links either at load time.
 
-Windows and Apple Silicon keep the static runtime: every Apple Silicon
-processor has the instructions, and Windows was not reported or measured.
+Apple Silicon keeps the static runtime: every Apple Silicon processor has
+the instructions. Windows was first left static, "not reported or
+measured"; see the amendment below.
+
+Amendment: Windows x86-64 (2026-12-02, :issue:`207`)
+----------------------------------------------------
+
+pyke's Windows build is a static library as well, built the same way, and
+a Windows 10 desktop with an Ivy Bridge processor (no AVX2) reported the
+app exiting without a window, with exception ``0xC000001D`` (illegal
+instruction), in v0.1.5 and v0.2.0 (:issue:`266`). Windows therefore
+follows the Linux decision:
+
+- ``picturesque-ort-dylib`` is, on Windows, a ``cdylib`` that exports
+  ``OrtGetApiBase`` from pyke's static build; ``scripts/ort-dylib.sh``
+  (Git Bash) builds it with the export enabled and installs it as
+  ``onnxruntime.dll`` next to the executable. DirectML comes from the
+  system, as before.
+- ``ort`` uses ``load-dynamic`` on Windows x86-64. The processor check, the
+  ``PICTURESQUE_ORT_DYLIB`` override and the "AI unavailable" reporting are
+  the same as on Linux.
+- The msi and setup exe install ``onnxruntime.dll`` beside
+  ``picturesque-desktop.exe``; the release workflow fails if the executable
+  imports ONNX Runtime (``llvm-readobj --coff-imports``).
+
+This was written without a Windows machine to run it on; the Windows CI and
+release jobs are its check, and the reporter of :issue:`266` was asked to
+confirm. Whether static initializers are the cause there is not proven
+until then.
 
 Alternatives Considered
 -----------------------

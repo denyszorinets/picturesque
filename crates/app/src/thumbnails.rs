@@ -142,6 +142,14 @@ impl ThumbnailService {
             .join(format!("{hex}.jpg"))
     }
 
+    /// Deletes the cached images of content `hash` (best effort: a cached
+    /// image that stays only wastes space).
+    pub fn evict(&self, hash: &ContentHash) {
+        for size in [ImageSize::Grid, ImageSize::Preview, ImageSize::Full] {
+            let _ = self.fs.remove_file(&self.cache_path(hash, size));
+        }
+    }
+
     /// Which file of a RAW+JPEG pair is shown, from the settings.
     pub fn pair_view(&self) -> Result<PairView, ThumbnailError> {
         Ok(self.settings.load_settings()?.pair_view)

@@ -1,5 +1,7 @@
+import { t, type MessageKey } from "../i18n";
 import { SvelteSet } from "svelte/reactivity";
 import type { CameraKey, PhotoQuery, PhotoSort, PhotoSummary } from "../api";
+import { personLabel } from "./person-names.svelte";
 
 type Flag = PhotoSummary["flag"];
 
@@ -17,23 +19,25 @@ export interface Chip {
 }
 
 const STORAGE_KEY = "picturesque.library.filters";
-const FLAG_LABELS: Record<Flag, string> = {
-  pick: "Picks",
-  unflagged: "Unflagged",
-  reject: "Rejects",
-};
+/** The timeline order, kept across runs and folders. */
+const SORT_KEY = "picturesque.library.sort";
+const FLAG_LABELS = {
+  pick: "filter.flag.pick",
+  unflagged: "filter.flag.unflagged",
+  reject: "filter.flag.reject",
+} as const satisfies Record<Flag, MessageKey>;
 
 /** A technical score that can be filtered on. */
 export type Score =
   "sharpness" | "exposure" | "noise" | "aesthetic" | "critique";
 
-export const SCORE_LABELS: Record<Score, string> = {
-  sharpness: "Sharpness",
-  exposure: "Exposure",
-  noise: "Low noise",
-  aesthetic: "Aesthetic",
-  critique: "Critique score",
-};
+export const SCORE_LABELS = {
+  sharpness: "filter.score.sharpness",
+  exposure: "filter.score.exposure",
+  noise: "filter.score.noise",
+  aesthetic: "filter.score.aesthetic",
+  critique: "filter.score.critique",
+} as const satisfies Record<Score, MessageKey>;
 
 interface Saved {
   from: string;
@@ -48,6 +52,7 @@ interface Saved {
   bestOnly: boolean;
   hideClosedEyes: boolean;
   people: boolean | null;
+  person: number | null;
   search: string;
   stacked: boolean;
   sort: PhotoSort;
@@ -81,6 +86,8 @@ export class Filters {
   hideClosedEyes = $state(false);
   /** Only photos with (`true`) or without (`false`) people. */
   people = $state<boolean | null>(null);
+  /** Only photos of this person (`people`). */
+  person = $state<number | null>(null);
   /** A description to search for; results replace the timeline. */
   search = $state("");
   /** Timeline order. Not a filter: kept by `clear`. */
@@ -95,7 +102,18 @@ export class Filters {
       Storage,
       "getItem" | "setItem"
     > | null = sessionStorageOrNull(),
+    /** Where the sort order is kept for good (the filters last one run). */
+    private readonly remembered: Pick<
+      Storage,
+      "getItem" | "setItem"
+    > | null = null,
   ) {
+    try {
+      const sort = this.remembered?.getItem(SORT_KEY);
+      if (sort) this.sort = sort as PhotoSort;
+    } catch {
+      // Unreadable: the default order.
+    }
     try {
       const saved = JSON.parse(
         this.storage?.getItem(STORAGE_KEY) ?? "null",
@@ -114,6 +132,7 @@ export class Filters {
         this.search = saved.search ?? "";
         this.hideClosedEyes = saved.hideClosedEyes ?? false;
         this.people = saved.people ?? null;
+        this.person = saved.person ?? null;
         this.stacked = saved.stacked ?? false;
         this.sort = saved.sort ?? "captured_desc";
       }
@@ -145,6 +164,7 @@ export class Filters {
     if (this.minScores.critique > 0) q.min_critique = this.minScores.critique;
     if (this.hideClosedEyes) q.hide_closed_eyes = true;
     if (this.people !== null) q.people = this.people;
+    if (this.person !== null) q.person = this.person;
     if (this.bestOnly) q.best_only = true;
     if (this.sort !== "captured_desc") q.sort = this.sort;
     if (this.stacked) {
@@ -164,26 +184,26 @@ export class Filters {
     if (this.from || this.to) {
       const label =
         this.from && this.to
-          ? `${this.from} – ${this.to}`
+          ? t("filter.chip.range", { from: this.from, to: this.to })
           : this.from
-            ? `From ${this.from}`
-            : `Until ${this.to}`;
+            ? t("filter.chip.from", { from: this.from })
+            : t("filter.chip.until", { to: this.to });
       chips.push({ label, clear: () => ((this.from = ""), (this.to = "")) });
     }
     for (const flag of this.flags) {
       chips.push({
-        label: FLAG_LABELS[flag],
+        label: t(FLAG_LABELS[flag]),
         clear: () => this.toggleFlag(flag),
       });
     }
     if (this.autoPicked)
       chips.push({
-        label: "Auto-picked",
+        label: t("filter.chip.auto"),
         clear: () => (this.autoPicked = false),
       });
     if (this.minRating > 0)
       chips.push({
-        label: `${"★".repeat(this.minRating)} or more`,
+        label: t("filter.chip.rating", { stars: "★".repeat(this.minRating) }),
         clear: () => (this.minRating = 0),
       });
     if (this.camera)
@@ -199,25 +219,38 @@ export class Filters {
       const min = this.minScores[score];
       if (min > 0)
         chips.push({
-          label: `${SCORE_LABELS[score]} ≥ ${Math.round(min * 100)}%`,
+          label: t("filter.chip.score", {
+            score: t(SCORE_LABELS[score]),
+            percent: Math.round(min * 100),
+          }),
           clear: () => (this.minScores = { ...this.minScores, [score]: 0 }),
         });
     }
     if (this.bestOnly)
-      chips.push({ label: "Best only", clear: () => (this.bestOnly = false) });
+      chips.push({
+        label: t("filter.chip.best"),
+        clear: () => (this.bestOnly = false),
+      });
     if (this.hideClosedEyes)
       chips.push({
-        label: "No closed eyes",
+        label: t("filter.chip.eyes"),
         clear: () => (this.hideClosedEyes = false),
       });
     if (this.people !== null)
       chips.push({
-        label: this.people ? "With people" : "Without people",
+        label: this.people
+          ? t("filter.chip.people")
+          : t("filter.chip.noPeople"),
         clear: () => (this.people = null),
+      });
+    if (this.person !== null)
+      chips.push({
+        label: personLabel(this.person),
+        clear: () => (this.person = null),
       });
     if (this.search)
       chips.push({
-        label: `“${this.search}”`,
+        label: t("filter.chip.search", { search: this.search }),
         clear: () => (this.search = ""),
       });
     return chips;
@@ -247,6 +280,7 @@ export class Filters {
     this.bestOnly = false;
     this.hideClosedEyes = false;
     this.people = null;
+    this.person = null;
     this.search = "";
   }
 
@@ -265,6 +299,7 @@ export class Filters {
       bestOnly: this.bestOnly,
       hideClosedEyes: this.hideClosedEyes,
       people: this.people,
+      person: this.person,
       search: this.search,
       stacked: this.stacked,
       sort: this.sort,
@@ -274,6 +309,20 @@ export class Filters {
     } catch {
       // Storage may be unavailable (private mode); filters still work.
     }
+    try {
+      this.remembered?.setItem(SORT_KEY, this.sort);
+    } catch {
+      // The order is then forgotten when the app closes.
+    }
+  }
+}
+
+/** Browser storage that outlives the run, or `null` without it. */
+export function persistentStorageOrNull(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
   }
 }
 

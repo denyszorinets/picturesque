@@ -73,7 +73,8 @@ distribution it was built on.
      - Windows 10 or later, 64-bit
      - Self-contained: the libvips, LibRaw and libheif DLLs from
        ``target/windows-runtime`` are installed next to the executable
-       (:repo:`src-tauri/tauri.windows.conf.json`). The setup ``.exe``
+       (:repo:`src-tauri/tauri.windows.conf.json`), with ``onnxruntime.dll``
+       (``make dist-windows`` makes it first; :issue:`207`). The setup ``.exe``
        installs for the current user without administrator rights; the
        ``.msi`` installs for all users. The WebView2 runtime, part of
        Windows 11 and current Windows 10, is installed if missing. The
@@ -104,7 +105,8 @@ Linux
    make dist-appimage
 
 Each target first makes ``libonnxruntime.so`` (``scripts/ort-dylib.sh
-release``). The AppImage build runs linuxdeploy extracted
+release``; on Windows, ``onnxruntime.dll``, installed next to the
+executable by the msi and setup exe). The AppImage build runs linuxdeploy extracted
 (``APPIMAGE_EXTRACT_AND_RUN=1``) so no FUSE is needed.
 
 The executable does not link ONNX Runtime or Dawn: it loads
@@ -113,7 +115,8 @@ the processor has the instructions pyke's build uses
 (:doc:`/architecture/decisions/0015-onnx-runtime-loaded-at-first-use`). It
 looks next to itself (development builds) and in ``../lib/picturesque``
 (deb, rpm and AppImage); ``libonnxruntime.so`` finds Dawn beside it. The
-release workflow fails if the executable links either at load time.
+release workflow fails if the executable links either at load time (on
+Windows: if it imports ONNX Runtime, ``llvm-readobj --coff-imports``).
 
 .. _development-packaging-check:
 

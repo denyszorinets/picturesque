@@ -36,6 +36,12 @@ pub const CLIP_MERGES_FILE: &str = "textual/merges.txt";
 pub const FACES: &str = "faces";
 pub const FACE_DETECTOR_FILE: &str = "face_detection_yunet_2023mar.onnx";
 pub const FACE_MESH_FILE: &str = "face_mesh.onnx";
+/// SFace face recognition, to tell people apart in series.
+pub const FACE_ID_FILE: &str = "face_recognition_sface_2021dec.onnx";
+
+/// RTMO-s body pose estimation (`analysis::pose`).
+pub const POSE: &str = "pose";
+pub const POSE_FILE: &str = "rtmo-s.onnx";
 
 /// Qwen3-VL 4B Instruct for the built-in critic (`critic`, ADR-0016): the
 /// language model and its vision projector, as GGUF for llama.cpp.
@@ -102,9 +108,11 @@ pub fn catalog() -> Vec<ModelSpec> {
         },
         ModelSpec {
             id: FACES.into(),
-            name: "YuNet face detector and MediaPipe face mesh".into(),
-            purpose: "Finds faces and checks whether eyes are closed and faces are sharp.".into(),
-            version: 1,
+            name: "YuNet face detector, MediaPipe face mesh and SFace".into(),
+            purpose: "Finds faces, checks whether eyes are closed and faces are sharp, and tells \
+                      people apart so a series never mixes two people."
+                .into(),
+            version: 2,
             license: "MIT AND Apache-2.0".into(),
             license_url:
                 "https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE"
@@ -132,7 +140,37 @@ pub fn catalog() -> Vec<ModelSpec> {
                         .into(),
                     size: 5_133_323,
                 },
+                ModelFile {
+                    // SFace face recognition (Apache-2.0).
+                    name: FACE_ID_FILE.into(),
+                    url: format!(
+                        "https://huggingface.co/opencv/face_recognition_sface/resolve/\
+                         3d7082438a6e4551e840c9b2bb60b71e8da4b524/{FACE_ID_FILE}"
+                    ),
+                    sha256: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
+                        .into(),
+                    size: 38_696_353,
+                },
             ],
+        },
+        ModelSpec {
+            id: POSE.into(),
+            name: "RTMO-s body pose".into(),
+            purpose: "Finds people and their body pose, to split a shoot into poses.".into(),
+            version: 1,
+            license: "Apache-2.0".into(),
+            license_url: "https://github.com/open-mmlab/mmpose/blob/main/LICENSE".into(),
+            homepage: "https://github.com/open-mmlab/mmpose/tree/main/projects/rtmo".into(),
+            files: vec![ModelFile {
+                // OpenMMLab's RTMO-s (body7, 640 × 640) as ONNX, exported by
+                // Xenova for Transformers.js (Apache-2.0); pinned to a commit.
+                name: POSE_FILE.into(),
+                url: "https://huggingface.co/Xenova/RTMO-s/resolve/\
+                      d8c526187f341d287753831c9c8b1ecc4855bba1/onnx/model.onnx"
+                    .into(),
+                sha256: "1cd6a3517658903233e9ccb78666554862f57f0944b6886e2048093594aef4e7".into(),
+                size: 39_636_400,
+            }],
         },
         ModelSpec {
             id: CRITIC.into(),

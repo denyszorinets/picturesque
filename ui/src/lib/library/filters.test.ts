@@ -10,6 +10,19 @@ function memoryStorage() {
 }
 
 describe("Filters", () => {
+  it("remembers the sort order across runs, but not the filters", () => {
+    const remembered = memoryStorage();
+    const first = new Filters(memoryStorage(), remembered);
+    first.sort = "quality_desc";
+    first.autoPicked = true;
+    first.save();
+
+    // A new run: the session storage is empty, the remembered one is not.
+    const next = new Filters(memoryStorage(), remembered);
+    expect(next.sort).toBe("quality_desc");
+    expect(next.autoPicked).toBe(false);
+  });
+
   it("has no query and no chips by default", () => {
     const f = new Filters(memoryStorage());
 
@@ -194,6 +207,21 @@ describe("Filters", () => {
     ]);
     f.save();
     expect(new Filters(storage).toQuery()).toEqual(f.toQuery());
+    f.clear();
+    expect(f.toQuery()).toEqual({});
+  });
+
+  it("filters by person", () => {
+    const storage = memoryStorage();
+    const f = new Filters(storage);
+    f.person = 12;
+    expect(f.toQuery()).toEqual({ person: 12 });
+    expect(f.chips.map((c) => c.label)).toEqual(["Person 12"]);
+    f.save();
+    expect(new Filters(storage).person).toBe(12);
+    f.chips[0]!.clear();
+    expect(f.person).toBeNull();
+    f.person = 3;
     f.clear();
     expect(f.toQuery()).toEqual({});
   });

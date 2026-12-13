@@ -28,7 +28,15 @@ if [ ! -f "$root/lib/libvips.lib" ] || [ ! -f "$root/bin/libvips-42.dll" ]; then
   curl -fsSL -o "$work/$ZIP" \
     "https://github.com/libvips/build-win64-mxe/releases/download/v$VERSION/$ZIP"
   echo "$SHA256  $work/$ZIP" | sha256sum -c -
-  unzip -q -o "$work/$ZIP" -d "$work"
+  # Runner images do not always ship unzip; 7-Zip and Windows' own tar
+  # (bsdtar, which reads zip) are fallbacks.
+  if command -v unzip >/dev/null; then
+    unzip -q -o "$work/$ZIP" -d "$work"
+  elif command -v 7z >/dev/null; then
+    7z x -y -bd -o"$work" "$work/$ZIP" >/dev/null
+  else
+    (cd "$work" && /c/Windows/System32/tar.exe -xf "$ZIP")
+  fi
 fi
 
 link="$work/link"

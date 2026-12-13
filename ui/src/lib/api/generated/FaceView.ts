@@ -21,6 +21,11 @@ eyes_closed: boolean | null,
  */
 eye_openness: number | null, 
 /**
+ * Head turn in degrees: 0 facing the camera, positive toward the right
+ * of the image; `null` when the face mesh could not judge it.
+ */
+yaw: number | null, 
+/**
  * Sharpness of the face, 0–1, like the photo's technical sharpness.
  */
 sharpness: number, };

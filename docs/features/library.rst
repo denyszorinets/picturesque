@@ -52,6 +52,12 @@ by side (:doc:`/features/compare`).
 
 The number of selected photos is shown above the timeline.
 
+Next to the photo count, **12 of 40 series left** shows how far culling
+has come: a series is left while one of its photos in view is neither
+picked nor rejected (auto-picked photos still count as undecided). It
+follows the filters, and reads **All 40 series decided** when nothing is
+left.
+
 .. _features-library-loupe:
 
 Loupe
@@ -86,7 +92,11 @@ The bar at the top of the loupe shows the photo's decision and does the
 same with the mouse: **Pick**, **Reject**, **Unflag** and the stars
 (click the current rating again to clear it). With **Auto-advance** ticked,
 every decision (button or key) moves on to the next photo, so you can go
-through a shoot with P and X alone; the choice is remembered.
+through a shoot with P and X alone; the choice is remembered. The order
+is series by series: inside a series you get its undecided photos best
+first, and only when all of them are decided does the loupe move on to
+the next series (again at its best undecided photo). Plain arrow keys
+still move strictly through the timeline.
 
 The information panel shows when and where the photo was taken (with the
 UTC offset when known), camera, lens, exposure (aperture, shutter speed,
@@ -168,6 +178,36 @@ suggestions, click **Pick all N auto-picked** under **Flag** in the
 filters: every auto-picked photo becomes a pick, in one step that
 **Undo** reverses. Filter by **Auto-picked** to go through them first.
 
+.. _features-library-suggested-rejects:
+
+Suggested rejects
+~~~~~~~~~~~~~~~~~
+
+In each series leaf of two or more photos, the app compares every other
+photo with the leaf's best photo and may suggest rejecting it. A photo
+shows **Reject?** (an x-mark badge on the tile, with the reason in its
+tooltip; *Reject? <reason>* next to *Auto-picked* in the loupe) for one of
+two reasons:
+
+- **Much blurrier than the best**: its relative sharpness is 0.5 or less,
+  that is a quarter of the detail or less;
+- **Nearly the same as the best**: it is a near-duplicate of the best
+  photo and its rank score is at least 0.05 lower. If you chose the best
+  photo yourself (**B**), no score margin is needed.
+
+Photos that are already rejected, photos without analysis, and every photo
+of a series whose best photo is rejected get no suggestion. When you
+reject the best photo, the suggestions of its leaf disappear at once and
+come back measured against the new best once the series is rebuilt.
+
+A suggestion is never a decision. It shows only while the photo is
+unflagged; picking or rejecting hides it. Nothing is moved or deleted.
+Press **A** to reject all suggested rejects of the selected photo's
+series in one step; the toolbar says how many it rejected, and **Ctrl+Z**
+undoes it. Turn the suggestions off with
+**Suggest rejects** in **Settings → Series**
+(:ref:`reference-settings-auto-pick`).
+
 Decisions are saved immediately. **Undo** and **Redo** (the two arrow
 buttons at the right of the toolbar, or Ctrl+Z / Ctrl+Shift+Z) step back and forward through the
 last 200 changes; undoing restores each photo's previous flag and rating,
@@ -216,6 +256,24 @@ The **Filters** panel beside the timeline (toggle it with the
      - Hides photos that are in a series but are not its best photo
        (:ref:`features-series`); photos in no series stay.
 
+**People in view** (in the Quality section, under People) shows a face for each person in the
+photos currently shown, with a photo count. Click one to show only that
+person's photos; the chip shows the person's name, or **Person N** without
+one. The loupe info panel has a **People** row with a link for each person
+in the photo (*Ana · K photos*) that applies the same filter.
+
+**Naming people.** With a person chosen, type a name in the field under the
+faces and press Enter (Escape cancels; an empty name clears it). In the
+loupe, the pencil next to a person renames them the same way.
+
+**Merging people.** When one person was split into two, choose one of them,
+click **Same person as…**, pick the other faces of that person and click
+**Merge**. If more than one of them has a name, you are asked again, since
+only the chosen person's name stays shown. **Undo** in the message after the
+merge separates them again. Names and merges stay when the library is
+grouped again, for example after a new face model
+(:doc:`/architecture/decisions/0022-naming-and-merging-people`).
+
 Filters combine: *Picks* with *3★+* in *Lisbon* shows picked photos of
 three stars or more taken in Lisbon. Every option shows how many photos
 in the library have it. Active filters appear as chips above the
@@ -237,6 +295,9 @@ The menu above the timeline orders it:
 - **Best quality first** orders by the combined score
   (:ref:`features-series-score`: technical, aesthetic and faces) and shows
   each photo's score on its tile; photos not analyzed yet come last.
+
+The chosen order is remembered across folders and runs of the app (filters
+are kept only for the run).
 
 The last two show one list without day headers. Sorting works with every
 filter and with **Stack series**, and is kept while the app is open.

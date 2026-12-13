@@ -8,4 +8,9 @@ export type AiSettings = {
 /**
  * Hardware models run on.
  */
-provider: ProviderChoice, };
+provider: ProviderChoice, 
+/**
+ * Whether to find people and their poses, to split series by pose
+ * (`docs/features/ai.rst`).
+ */
+pose: boolean, };

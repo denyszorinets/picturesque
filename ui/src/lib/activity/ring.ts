@@ -1,4 +1,5 @@
 import type { AnalysisStatus, PipelineStatus } from "../api";
+import { t } from "../i18n";
 
 /** What the header's progress ring shows. */
 export interface Ring {
@@ -13,32 +14,40 @@ export interface Ring {
   details: string[];
 }
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
+const photos = (count: number) => t("count.photos", { count });
 
 function importLine(p: PipelineStatus | null): string | null {
   if (!p) return null;
   if (p.paused && p.queued > 0)
-    return `Import paused: ${p.paused} (${plural(p.queued, "photo")} waiting)`;
+    return t("ring.importPausedLine", {
+      reason: p.paused,
+      photos: photos(p.queued),
+    });
   if (p.queued > 0) {
-    const doing = p.active
-      ? ` — ${p.active.stage === "reading" ? "reading" : "copying"} ${p.active.file_name}`
-      : "";
-    return `Importing: ${p.queued} left${doing}`;
+    if (!p.active) return t("ring.importingLine", { count: p.queued });
+    return t(
+      p.active.stage === "reading"
+        ? "ring.importingReading"
+        : "ring.importingCopying",
+      { count: p.queued, file: p.active.file_name },
+    );
   }
-  if (p.scanning) return "Looking for new photos in the import folders";
-  return `Import: ${plural(p.imported, "photo")} imported, nothing waiting`;
+  if (p.scanning) return t("ring.lookingLine");
+  return t("ring.importDoneLine", { photos: photos(p.imported) });
 }
 
 function analysisLine(a: AnalysisStatus | null): string | null {
   if (!a) return null;
   const remaining = a.total - a.analyzed;
   if (a.paused && remaining > 0)
-    return `Analysis paused: ${a.paused.split(";")[0]} (${a.analyzed} / ${a.total})`;
+    return t("ring.analysisPausedLine", {
+      reason: a.paused.split(";")[0]!,
+      done: a.analyzed,
+      total: a.total,
+    });
   if (remaining > 0)
-    return `Analyzing: ${a.analyzed} / ${a.total} (photos on screen go first)`;
-  return `Analysis: all ${plural(a.total, "photo")} analyzed`;
+    return t("ring.analyzingLine", { done: a.analyzed, total: a.total });
+  return t("ring.analysisDoneLine", { photos: photos(a.total) });
 }
 
 /**
@@ -55,7 +64,7 @@ export function ringState(
     (line): line is string => line !== null,
   );
   if (failed > 0)
-    details.push(`${plural(failed, "photo")} could not be imported`);
+    details.push(t("ring.failedLine", { photos: photos(failed) }));
   const ring = (
     tone: Ring["tone"],
     label: string,
@@ -70,19 +79,22 @@ export function ringState(
 
   if (pipeline && pipeline.queued > 0) {
     return pipeline.paused
-      ? ring("paused", "Import paused", null)
-      : ring("busy", `Importing · ${pipeline.queued} left`, null);
+      ? ring("paused", t("ring.importPaused"), null)
+      : ring("busy", t("ring.importing", { count: pipeline.queued }), null);
   }
-  if (pipeline?.scanning) return ring("busy", "Looking for photos", null);
+  if (pipeline?.scanning) return ring("busy", t("ring.looking"), null);
   if (analysis && analysis.analyzed < analysis.total) {
     const progress = analysis.analyzed / analysis.total;
     return analysis.paused
-      ? ring("paused", "Analysis paused", progress)
+      ? ring("paused", t("ring.analysisPaused"), progress)
       : ring(
           "busy",
-          `Analyzing ${analysis.analyzed} / ${analysis.total}`,
+          t("ring.analyzing", {
+            done: analysis.analyzed,
+            total: analysis.total,
+          }),
           progress,
         );
   }
-  return ring("done", "Up to date", 1);
+  return ring("done", t("ring.upToDate"), 1);
 }

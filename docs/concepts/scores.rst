@@ -51,7 +51,8 @@ How they are used:
   the critic says editing could reach (``critic.potential_weight``).
 - The **best photo of a series** is ranked from sharpness (relative to
   the series, with faces counting), exposure, noise and the aesthetic
-  score; closed eyes halve a photo's score. The weights are settings.
+  score; closed eyes halve a photo's score, more when several people in a
+  group blink. The weights are settings.
 - Every photo gets a combined **score** (0–100%) to compare photos across
   the library; **Best quality first** sorts by it
   (:ref:`features-series-score`).

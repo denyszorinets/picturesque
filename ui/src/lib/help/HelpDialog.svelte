@@ -1,13 +1,19 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import ExternalLink from "../components/ExternalLink.svelte";
-  import { GUIDES, SHORTCUTS } from "./shortcuts";
+  import { GUIDES, KEY_PLACEHOLDERS, SHORTCUTS } from "./shortcuts";
 
   interface Props {
     onclose: () => void;
   }
 
   let { onclose }: Props = $props();
+
+  function placeholder(key: string): string {
+    const k = KEY_PLACEHOLDERS[key];
+    return k ? t(k) : key;
+  }
 
   // Captured first, so dialogs below (the setup wizard) do not also close.
   function onkeydown(e: KeyboardEvent) {
@@ -30,32 +36,34 @@
     data-testid="help-dialog"
   >
     <header>
-      <h2 id="help-title">Help</h2>
-      <button class="close" aria-label="Close" onclick={onclose}
+      <h2 id="help-title">{t("help.title")}</h2>
+      <button class="close" aria-label={t("common.close")} onclick={onclose}
         ><Icon name="x-mark" /></button
       >
     </header>
 
-    <nav class="guides" aria-label="Guides">
+    <nav class="guides" aria-label={t("help.guides")}>
       {#each GUIDES as guide (guide.url)}
-        <ExternalLink href={guide.url}>{guide.label}</ExternalLink>
+        <ExternalLink href={guide.url}>{t(guide.label)}</ExternalLink>
       {/each}
     </nav>
 
-    <h3 class="section">Keyboard shortcuts</h3>
+    <h3 class="section">{t("help.shortcuts")}</h3>
     <div class="groups">
-      {#each SHORTCUTS as group (group.title)}
-        <section data-testid={`shortcuts-${group.title}`}>
-          <h4>{group.title}</h4>
-          {#if group.note}<p class="muted note">{group.note}</p>{/if}
+      {#each SHORTCUTS as group (group.id)}
+        <section data-testid={`shortcuts-${group.id}`}>
+          <h4>{t(group.title)}</h4>
+          {#if group.note}<p class="muted note">{t(group.note)}</p>{/if}
           <dl>
             {#each group.items as item (item.keys.join("+") + item.action)}
               <dt>
                 {#each item.keys as key, i (i)}
-                  {#if i > 0}<span class="plus">+</span>{/if}<kbd>{key}</kbd>
+                  {#if i > 0}<span class="plus">+</span>{/if}<kbd
+                    >{placeholder(key)}</kbd
+                  >
                 {/each}
               </dt>
-              <dd>{item.action}</dd>
+              <dd>{t(item.action)}</dd>
             {/each}
           </dl>
         </section>

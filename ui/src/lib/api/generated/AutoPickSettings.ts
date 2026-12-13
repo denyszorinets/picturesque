@@ -9,4 +9,9 @@ export type AutoPickSettings = { enabled: boolean,
 /**
  * 0–1.
  */
-min_quality: number, };
+min_quality: number, 
+/**
+ * Suggest rejecting photos of a series clearly worse than its best
+ * (`core::ranking::suggest_reject`).
+ */
+suggest_rejects: boolean, };

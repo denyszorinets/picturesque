@@ -8,6 +8,7 @@ use crate::export::ExportStatus;
 use crate::models::ModelView;
 use crate::originals::OriginalsStatus;
 use crate::pipeline::PipelineStatus;
+use crate::reject_delete::RejectDeleteStatus;
 use crate::series::SeriesStatus;
 use crate::sidecars::SidecarStatus;
 
@@ -22,6 +23,7 @@ pub enum AppEvent {
     ModelProgress(ModelView),
     ExportProgress(ExportStatus),
     OriginalsProgress(OriginalsStatus),
+    RejectDeleteProgress(RejectDeleteStatus),
     PipelineProgress(PipelineStatus),
     SidecarProgress(SidecarStatus),
     BackgroundCritiqueProgress(crate::critic::background::BackgroundCritiqueStatus),

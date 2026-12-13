@@ -781,6 +781,54 @@ fn in_place_catalogs_photos_where_they_are() {
 }
 
 #[test]
+fn in_place_lightroom_acr_sidecars_are_catalogued_with_their_photo() {
+    let world = in_place_world();
+    world.fs.write(Path::new("/shoot/IMG_1.acr"), b"<acr/>");
+    world.fs.write(Path::new("/shoot/sub/IMG_2.ACR"), b"<acr/>");
+    let p = world.pipeline();
+    p.add_source(Path::new("/shoot"), true).unwrap();
+    scan_all(&p);
+    assert_eq!(p.run_until_idle(), 2);
+
+    assert_eq!(
+        asset_paths(&world),
+        [
+            "IMG_1.CR3",
+            "IMG_1.CR3.xmp",
+            "IMG_1.JPG",
+            "IMG_1.acr",
+            "sub/IMG_2.ACR",
+            "sub/IMG_2.JPG"
+        ]
+    );
+}
+
+#[test]
+fn lightroom_acr_sidecars_are_imported_with_their_photo() {
+    let fs = MemFs::new()
+        .file("/src/IMG_1.CR3", b"raw")
+        .file("/src/IMG_1.xmp", b"<x/>")
+        .file("/src/IMG_1.acr", b"<acr/>");
+    let world = TestWorld::new(fs.dir("/lib"), FakeMetadata::default());
+    world
+        .settings
+        .save_settings(&Settings {
+            library_root: Some("/lib".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    let p = world.pipeline();
+    p.add_source(Path::new("/src"), false).unwrap();
+    scan_all(&p);
+    assert_eq!(p.run_until_idle(), 1);
+    let names: Vec<String> = asset_paths(&world)
+        .iter()
+        .map(|p| p.rsplit('/').next().unwrap().to_owned())
+        .collect();
+    assert_eq!(names, ["IMG_1.CR3", "IMG_1.acr", "IMG_1.xmp"]);
+}
+
+#[test]
 fn in_place_writing_a_sidecar_does_not_import_the_photo_again() {
     let world = in_place_world();
     let p = world.pipeline();
@@ -825,4 +873,82 @@ fn in_place_works_in_a_read_only_folder() {
 
     assert_eq!(p.run_until_idle(), 1);
     assert!(p.status().paused.is_none());
+}
+
+/// Imports the card, deletes IMG_2 as a reject (hash remembered, photo
+/// gone), then scans a backup folder holding another copy of it.
+fn import_then_delete_a_reject(world: &TestWorld, p: &ImportPipeline) {
+    p.add_source(Path::new("/card"), true).unwrap();
+    scan_all(p);
+    p.run_until_idle();
+    let (id, photo) = world
+        .catalog
+        .all_photos()
+        .unwrap()
+        .into_iter()
+        .map(|photo| (photo.id, photo))
+        .find(|(_, photo)| {
+            photo
+                .assets
+                .image()
+                .is_some_and(|a| a.path.ends_with("IMG_2.JPG"))
+        })
+        .unwrap();
+    let image = photo.assets.image().unwrap();
+    let media = crate::ports::catalog::DeletedMedia {
+        hash: image.hash,
+        size: image.size,
+        name: "IMG_2.JPG".into(),
+    };
+    world.fs.delete(&Path::new("/lib").join(&image.path));
+    world
+        .catalog
+        .delete_photo_remembering(id, &[media])
+        .unwrap();
+    p.add_source(Path::new("/backup"), false).unwrap();
+    scan_all(p);
+}
+
+#[test]
+fn skips_a_file_that_was_deleted_as_a_reject() {
+    let world = world();
+    let p = world.pipeline();
+    import_then_delete_a_reject(&world, &p);
+
+    p.run_until_idle();
+
+    let jobs = p
+        .jobs(JobFilter::Duplicate, 10, None, &|_| (false, [0, 0]))
+        .unwrap();
+    assert_eq!(jobs.len(), 1);
+    assert!(jobs[0].photo_id.is_none(), "no library copy exists");
+    assert!(
+        jobs[0]
+            .error
+            .as_deref()
+            .is_some_and(|m| m.starts_with("copy.JPG was deleted as a reject on "))
+    );
+    assert_eq!(world.catalog.photo_count().unwrap(), 1);
+    assert!(
+        world.fs.exists(Path::new("/backup/old/copy.JPG")),
+        "the source is never touched"
+    );
+}
+
+#[test]
+fn forgetting_deleted_rejects_imports_the_skipped_files() {
+    let world = world();
+    let p = world.pipeline();
+    import_then_delete_a_reject(&world, &p);
+    p.run_until_idle();
+
+    assert_eq!(p.forget_deleted_rejects().unwrap(), 1);
+    p.run_until_idle();
+
+    assert_eq!(world.catalog.photo_count().unwrap(), 2);
+    assert!(
+        p.jobs(JobFilter::Duplicate, 10, None, &|_| (false, [0, 0]))
+            .unwrap()
+            .is_empty()
+    );
 }

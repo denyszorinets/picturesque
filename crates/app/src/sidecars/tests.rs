@@ -422,3 +422,40 @@ fn the_pick_label_follows_the_settings() {
         Some(ColorLabel::Purple)
     );
 }
+
+#[test]
+fn decisions_never_go_into_an_acr_sidecar() {
+    let w = world(FakeSidecars::default(), SidecarNaming::BaseName);
+    // Only Lightroom's Camera Raw file: the XMP is a new file beside it.
+    let only_acr = add(
+        &w.catalog,
+        vec![asset("2026/IMG_1.CR2", 1), asset("2026/IMG_1.acr", 2)],
+    );
+    let photo = w.catalog.photo(only_acr).unwrap().unwrap();
+    assert_eq!(
+        sidecar_path(&photo, SidecarNaming::BaseName),
+        Path::new("2026/IMG_1.xmp")
+    );
+    assert_eq!(
+        sidecar_paths(&photo, SidecarNaming::BaseName, true),
+        [
+            PathBuf::from("2026/IMG_1.xmp"),
+            // Nothing else: the .acr stays as Lightroom wrote it.
+        ]
+    );
+
+    // With an XMP too, the XMP takes the decision.
+    let both = add(
+        &w.catalog,
+        vec![
+            asset("2026/IMG_2.CR2", 3),
+            asset("2026/IMG_2.acr", 4),
+            asset("2026/IMG_2.xmp", 5),
+        ],
+    );
+    let photo = w.catalog.photo(both).unwrap().unwrap();
+    assert_eq!(
+        sidecar_path(&photo, SidecarNaming::BaseName),
+        Path::new("2026/IMG_2.xmp")
+    );
+}

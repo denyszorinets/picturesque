@@ -24,3 +24,8 @@ reused; superseded decisions stay in place and link to their replacement.
    0015-onnx-runtime-loaded-at-first-use
    0016-local-vision-language-critic
    0017-delete-originals-after-import
+   0018-permanently-deleting-rejects
+   0019-hierarchical-series
+   0020-interface-translations
+   0021-library-wide-people
+   0022-naming-and-merging-people

@@ -456,7 +456,7 @@ impl ExportService {
                 match asset {
                     Some(asset) => {
                         self.copy_verified(&root.join(&asset.path), &dest, asset)?;
-                        if asset.format != picturesque_core::media::MediaFormat::Xmp {
+                        if asset.format.role() != picturesque_core::media::AssetRole::Sidecar {
                             copies.push(CopyRecord {
                                 photo_id: photo.id,
                                 source: asset.path.clone(),
@@ -474,7 +474,9 @@ impl ExportService {
                 let media: Vec<&String> = outputs
                     .iter()
                     .filter(|(a, _)| {
-                        a.is_some_and(|a| a.format != picturesque_core::media::MediaFormat::Xmp)
+                        a.is_some_and(|a| {
+                            a.format.role() != picturesque_core::media::AssetRole::Sidecar
+                        })
                     })
                     .map(|(_, rest)| rest)
                     .collect();
@@ -566,7 +568,7 @@ impl ExportService {
         let check = || -> Result<(), String> {
             // Sidecars are rewritten as decisions change; only media files
             // must match the catalog.
-            if asset.format != picturesque_core::media::MediaFormat::Xmp
+            if asset.format.role() != picturesque_core::media::AssetRole::Sidecar
                 && (hash != asset.hash || size != asset.size)
             {
                 return Err(format!(

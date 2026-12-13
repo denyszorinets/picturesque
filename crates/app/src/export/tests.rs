@@ -153,6 +153,7 @@ fn exported_sidecars_carry_the_current_decision_and_label() {
             eyes_closed: None,
             faces: 0,
             keeper: true,
+            reject: None,
         }])
         .unwrap();
 
@@ -326,4 +327,45 @@ fn validates_the_destination_and_options() {
         quality: Some(0),
         ..args(ExportFormat::Jpeg)
     }));
+}
+
+#[test]
+fn lightroom_acr_sidecars_are_copied_with_their_photo() {
+    let (world, service, _) = world();
+    world.fs.write(Path::new("/lib/2026/d.NEF"), b"raw d");
+    world.fs.write(Path::new("/lib/2026/d.xmp"), b"xmp d");
+    world.fs.write(Path::new("/lib/2026/d.acr"), b"acr d");
+    let day = NaiveDate::from_ymd_opt(2026, 10, 12).unwrap();
+    let d = world
+        .catalog
+        .insert_photo(&NewPhoto {
+            metadata: CaptureMetadata {
+                captured_at: Some(CaptureTime::new(day.and_hms_opt(12, 0, 0).unwrap(), None)),
+                ..Default::default()
+            },
+            assets: PhotoAssets::new(vec![
+                asset("2026/d.NEF", MediaFormat::Raw, b"raw d"),
+                asset("2026/d.xmp", MediaFormat::Xmp, b"xmp d"),
+                asset("2026/d.acr", MediaFormat::Acr, b"acr d"),
+            ])
+            .unwrap(),
+        })
+        .unwrap();
+    world
+        .catalog
+        .set_decision(
+            d,
+            Decision {
+                flag: Flag::Pick,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+    let status = service.run_now(args(ExportFormat::Original)).unwrap();
+    assert!(status.failed.is_empty(), "{:?}", status.failed);
+    assert_eq!(read(&world, "/out/d.NEF").unwrap(), b"raw d");
+    assert_eq!(read(&world, "/out/d.acr").unwrap(), b"acr d");
+    // The XMP is the one that takes the decision; the .acr is copied as is.
+    assert!(read(&world, "/out/d.xmp").is_some());
 }

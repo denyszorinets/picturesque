@@ -107,7 +107,7 @@ fn moved_path(path: &Path, to_rejected: bool) -> Option<PathBuf> {
     }
 }
 
-fn in_rejected(path: &Path) -> bool {
+pub(crate) fn in_rejected(path: &Path) -> bool {
     path.starts_with(REJECTED_DIR)
 }
 
@@ -129,8 +129,9 @@ pub struct RejectsService {
     catalog: Arc<dyn PhotoCatalog>,
     fs: Arc<dyn FileSystem>,
     settings: Arc<dyn SettingsStore>,
-    /// One move or undo at a time.
-    running: Mutex<()>,
+    /// One move or undo at a time; also held by a deletion of rejects
+    /// (`reject_delete`), which neither runs with a move.
+    running: Arc<Mutex<()>>,
 }
 
 impl fmt::Debug for RejectsService {
@@ -149,8 +150,21 @@ impl RejectsService {
             catalog,
             fs,
             settings,
-            running: Mutex::new(()),
+            running: Arc::new(Mutex::new(())),
         }
+    }
+
+    /// The lock shared with the deletion of rejects.
+    pub(crate) fn running_lock(&self) -> Arc<Mutex<()>> {
+        Arc::clone(&self.running)
+    }
+
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, ()>, RejectsError> {
+        self.running.try_lock().map_err(|_| {
+            RejectsError::Invalid(
+                "Rejects are being moved or deleted; wait for it to finish.".into(),
+            )
+        })
     }
 
     fn root(&self) -> Result<PathBuf, RejectsError> {
@@ -200,7 +214,7 @@ impl RejectsService {
 
     /// Moves every rejected photo to `_Rejected`, as a new batch.
     pub fn move_rejects(&self) -> Result<RejectMoveResult, RejectsError> {
-        let _running = self.running.lock().expect("rejects lock");
+        let _running = self.lock()?;
         let root = self.root()?;
         let photos = self.to_move()?;
         for photo in &photos {
@@ -231,7 +245,7 @@ impl RejectsService {
 
     /// Moves the photos of the latest batch back where they were.
     pub fn undo(&self, batch: i64) -> Result<RejectMoveResult, RejectsError> {
-        let _running = self.running.lock().expect("rejects lock");
+        let _running = self.lock()?;
         let root = self.root()?;
         let Some((latest, ids)) = self.catalog.last_reject_move()? else {
             return Err(RejectsError::Invalid("There is no move to undo.".into()));

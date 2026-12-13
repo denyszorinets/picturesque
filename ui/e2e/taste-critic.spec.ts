@@ -5,7 +5,7 @@ import { jpeg } from "./fixtures";
 import { call, importFiles, LIBRARY } from "./helpers";
 
 type Settings = {
-  taste: { personal_weight: number };
+  taste: { personal_weight: number; shared: boolean };
   critic: {
     enabled: boolean;
     backend: string;
@@ -43,7 +43,7 @@ function body(req: IncomingMessage): Promise<string> {
 
 test.afterEach(async ({ request }) => {
   await call(request, "update_settings", {
-    taste: { personal_weight: 0.5 },
+    taste: { personal_weight: 0.5, shared: true },
     critic: CRITIC_DEFAULTS,
   });
 });
@@ -79,10 +79,14 @@ test("sets how much your taste counts and says what it learned", async ({
   await expect(page.getByTestId("save-settings")).toBeDisabled();
   await page.getByTestId("taste-weight").fill("80");
   await expect(page.getByTestId("taste-weight-error")).toHaveCount(0);
+  // Learning from every folder is on by default.
+  await expect(page.getByTestId("taste-shared")).toBeChecked();
+  await page.getByTestId("taste-shared").uncheck();
   await page.getByTestId("save-settings").click();
   await expect(page.getByTestId("save-settings")).toBeDisabled();
   const settings = await call<Settings>(request, "get_settings", null);
   expect(settings.taste.personal_weight).toBeCloseTo(0.8);
+  expect(settings.taste.shared).toBe(false);
 });
 
 test("sets up the critic and critiques a photo in the loupe", async ({

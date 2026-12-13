@@ -126,6 +126,15 @@ pub fn error(what: &str) -> String {
     }
 }
 
+fn is_heif(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        matches!(
+            e.to_ascii_lowercase().as_str(),
+            "heic" | "heif" | "hif" | "avif"
+        )
+    })
+}
+
 fn c_path(path: &Path) -> Result<CString, String> {
     CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())
 }
@@ -182,7 +191,14 @@ impl Image {
         init();
         let name = c_path(path)?;
         // SAFETY: valid C string; the option list is empty.
-        let ptr = unsafe { vips_image_new_from_file(name.as_ptr(), END) };
+        let mut ptr = unsafe { vips_image_new_from_file(name.as_ptr(), END) };
+        if ptr.is_null() && is_heif(path) {
+            // libvips 8.18.3 caps HEIF files at 16 items; phone grids have more.
+            // SAFETY: as above; "unlimited" takes a boolean (C int).
+            ptr = unsafe {
+                vips_image_new_from_file(name.as_ptr(), c"unlimited".as_ptr(), 1 as c_int, END)
+            };
+        }
         Self::wrap(ptr, None, "open")
     }
 
@@ -224,7 +240,21 @@ impl Image {
     /// upright from its EXIF orientation; never enlarged.
     pub fn thumbnail(path: &Path, edge: i32) -> Result<Self, String> {
         init();
-        let name = c_path(path)?;
+        match Self::thumbnail_named(&c_path(path)?, edge) {
+            Err(first) if is_heif(path) => {
+                // libvips 8.18.3 caps HEIF files at 16 items; phone grids have
+                // more. Retry with the loader's `unlimited` option (HEIF only:
+                // other loaders reject it).
+                let mut name = path.to_string_lossy().into_owned();
+                name.push_str("[unlimited]");
+                let name = CString::new(name).map_err(|e| e.to_string())?;
+                Self::thumbnail_named(&name, edge).map_err(|_| first)
+            }
+            result => result,
+        }
+    }
+
+    fn thumbnail_named(name: &CString, edge: i32) -> Result<Self, String> {
         let mut out = null_mut();
         // SAFETY: valid strings and ints; the list ends with END.
         let failed = unsafe {

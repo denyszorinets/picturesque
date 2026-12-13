@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, type MessageKey } from "../i18n";
   import type { CritiqueView, Fixable, Issue } from "../api";
 
   interface Props {
@@ -7,31 +8,31 @@
 
   let { critique }: Props = $props();
 
-  const ISSUES: Record<Issue, string> = {
-    exposure: "Exposure",
-    focus: "Focus",
-    composition: "Composition",
-    noise: "Noise",
-    colour: "Colour",
-    horizon: "Horizon",
-    light: "Light",
-    timing: "Timing",
-    other: "Other",
-    overexposed: "Overexposed",
-    underexposed: "Underexposed",
-    missed_focus: "Missed focus",
-    motion_blur: "Motion blur",
-    subject_placement: "Subject placement",
-    subject_cut_off: "Subject cut off",
-    busy_background: "Busy background",
-  };
+  const ISSUES = {
+    exposure: "critique.issue.exposure",
+    focus: "critique.issue.focus",
+    composition: "critique.issue.composition",
+    noise: "critique.issue.noise",
+    colour: "critique.issue.colour",
+    horizon: "critique.issue.horizon",
+    light: "critique.issue.light",
+    timing: "critique.issue.timing",
+    other: "critique.issue.other",
+    overexposed: "critique.issue.overexposed",
+    underexposed: "critique.issue.underexposed",
+    missed_focus: "critique.issue.missed_focus",
+    motion_blur: "critique.issue.motion_blur",
+    subject_placement: "critique.issue.subject_placement",
+    subject_cut_off: "critique.issue.subject_cut_off",
+    busy_background: "critique.issue.busy_background",
+  } as const satisfies Record<Issue, MessageKey>;
 
-  const FIXABLE: Record<Fixable, string> = {
-    not_needed: "Nothing to fix in editing",
-    easy: "Easy to improve with editing",
-    needs_skill: "Can be improved with editing skill",
-    not_fixable: "Not fixable in editing",
-  };
+  const FIXABLE = {
+    not_needed: "critique.fixable.not_needed",
+    easy: "critique.fixable.easy",
+    needs_skill: "critique.fixable.needs_skill",
+    not_fixable: "critique.fixable.not_fixable",
+  } as const satisfies Record<Fixable, MessageKey>;
 
   const reach = $derived(
     critique.potential !== null && critique.potential > critique.rating + 0.4
@@ -49,17 +50,21 @@
 </script>
 
 {#if critique.issues.length > 0}
-  <ul class="tags" data-testid="critique-issues" aria-label="Issues">
+  <ul
+    class="tags"
+    data-testid="critique-issues"
+    aria-label={t("critique.issues")}
+  >
     {#each critique.issues as issue (issue)}
-      <li>{ISSUES[issue]}</li>
+      <li>{t(ISSUES[issue])}</li>
     {/each}
   </ul>
 {/if}
 {#if hasAdvice}
   <details class="advice" data-testid="critique-advice">
-    <summary>Advice</summary>
+    <summary>{t("critique.advice")}</summary>
     {#if critique.improvements.length > 0}
-      <h4>How to improve</h4>
+      <h4>{t("critique.improve")}</h4>
       <ul data-testid="critique-improvements">
         {#each critique.improvements as point, i (i)}
           <li>{point}</li>
@@ -67,7 +72,7 @@
       </ul>
     {/if}
     {#if critique.camera_tips.length > 0}
-      <h4>Camera settings</h4>
+      <h4>{t("critique.cameraSettings")}</h4>
       <ul data-testid="critique-camera">
         {#each critique.camera_tips as point, i (i)}
           <li>{point}</li>
@@ -76,12 +81,12 @@
     {/if}
     {#if hasRaw}
       <div data-testid="critique-raw">
-        <h4>Editing</h4>
+        <h4>{t("critique.editing")}</h4>
         {#if critique.fixable}
           <p>
-            {FIXABLE[critique.fixable]}{#if reach !== null}
+            {t(FIXABLE[critique.fixable])}{#if reach !== null}
               <span data-testid="critique-potential"
-                >, could reach {reach.toFixed(1)}/10</span
+                >{t("critique.reach", { rating: reach.toFixed(1) })}</span
               >{/if}
           </p>
         {/if}

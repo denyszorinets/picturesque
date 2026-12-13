@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::series::SubjectView;
+
 /// A camera, as stored (make and model) and as shown.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -92,6 +94,9 @@ pub struct PhotoQuery {
     /// not yet analyzed by the face models).
     #[ts(optional)]
     pub people: Option<bool>,
+    /// Only photos showing this person (`people`).
+    #[ts(optional, type = "number")]
+    pub person: Option<i64>,
     /// Only these photos (at most 1000).
     #[ts(optional, type = "number[]")]
     pub photo_ids: Option<Vec<i64>>,
@@ -174,13 +179,27 @@ pub struct PhotoSummary {
     pub has_image: bool,
     /// The file the grid shows, relative to the library folder.
     pub file_name: String,
-    /// The series the photo is in (its first photo's id), if any.
+    /// The series (time group) the photo is in (its first photo's id), if
+    /// any.
     #[ts(type = "number | null")]
     pub series_id: Option<i64>,
-    /// Whether this is the best photo of its series.
+    /// Whether this is the best photo of its leaf, which has other photos.
     pub best_in_series: bool,
     /// Photos in the photo's series (0 when in none).
     pub series_size: u32,
+    /// The photo's leaf within its series (same subject, pose, view and
+    /// camera settings): its first photo's id.
+    #[ts(type = "number | null")]
+    pub leaf_id: Option<i64>,
+    /// Photos in the photo's leaf (0 when in no series).
+    pub leaf_size: u32,
+    pub subject: Option<SubjectView>,
+    /// 1-based pose number; `null` for subjects without poses.
+    pub pose: Option<u32>,
+    /// 1-based view angle number within the pose.
+    pub view: Option<u32>,
+    /// Camera settings, for example `45mm f/4 1/250`.
+    pub settings_tag: Option<String>,
     /// Combined quality score, 0–1; `null` until analyzed.
     pub quality: Option<f32>,
     /// Aesthetic score, 0–1, once the CLIP model ran.
@@ -193,6 +212,28 @@ pub struct PhotoSummary {
     /// Suggested as a keeper by auto-pick. It shows as *auto-picked* while
     /// the photo is unflagged; the user's pick or reject wins.
     pub keeper: bool,
+    /// Suggested for rejection, and why; only while the photo is unflagged.
+    pub suggested_reject: Option<SuggestedReject>,
+}
+
+/// Why a photo is suggested for rejection (`core::ranking::RejectReason`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SuggestedReject {
+    /// Far less detail than the best photo of its series.
+    Blurred,
+    /// Nearly the same as the best photo of its series, and scored lower.
+    Duplicate,
+}
+
+impl From<picturesque_core::ranking::RejectReason> for SuggestedReject {
+    fn from(r: picturesque_core::ranking::RejectReason) -> Self {
+        match r {
+            picturesque_core::ranking::RejectReason::Blurred => Self::Blurred,
+            picturesque_core::ranking::RejectReason::Duplicate => Self::Duplicate,
+        }
+    }
 }
 
 /// A page of results.
@@ -257,6 +298,11 @@ pub struct PhotoFacets {
     pub auto_picked: usize,
     /// Photos per star rating, index 0–5.
     pub ratings: Vec<usize>,
+    /// Series (time groups) with a photo matching the filter.
+    pub series: usize,
+    /// Of those, series where a matching photo is still undecided (neither
+    /// picked nor rejected; auto-picked photos are undecided).
+    pub series_undecided: usize,
 }
 
 /// One file of a photo, for the info panel.
@@ -314,6 +360,8 @@ pub struct PhotoDetail {
     /// Faces found, largest first; `null` until the face models analyzed
     /// the photo.
     pub faces: Option<Vec<crate::analysis::faces::FaceView>>,
+    /// The person of each face grouped into one (`people`).
+    pub people: Vec<crate::people::FacePerson>,
     /// Combined quality, 0–1, from every analysis so far
     /// (`core::ranking::photo_quality`); `null` before technical analysis.
     pub score: Option<f32>,
@@ -447,6 +495,7 @@ impl PhotoDetail {
             taste: None,
             critique_score: None,
             faces: None,
+            people: Vec::new(),
             score: None,
             reasons: Vec::new(),
             files: photo

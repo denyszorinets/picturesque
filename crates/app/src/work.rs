@@ -13,6 +13,7 @@ use crate::models::{ModelState, ModelView};
 use crate::originals::{OriginalsState, OriginalsStatus};
 use crate::pipeline::PipelineStatus;
 use crate::ports::events::AppEvent;
+use crate::reject_delete::{RejectDeleteState, RejectDeleteStatus};
 
 #[derive(Debug, Default)]
 struct Latest {
@@ -21,6 +22,7 @@ struct Latest {
     critique: Option<BackgroundCritiqueStatus>,
     export: Option<ExportStatus>,
     originals: Option<OriginalsStatus>,
+    reject_delete: Option<RejectDeleteStatus>,
     /// Models being downloaded, by id.
     downloads: Vec<(String, String)>,
 }
@@ -39,6 +41,7 @@ impl WorkTracker {
             AppEvent::BackgroundCritiqueProgress(s) => latest.critique = Some(s.clone()),
             AppEvent::ExportProgress(s) => latest.export = Some(s.clone()),
             AppEvent::OriginalsProgress(s) => latest.originals = Some(s.clone()),
+            AppEvent::RejectDeleteProgress(s) => latest.reject_delete = Some(s.clone()),
             AppEvent::ModelProgress(m) => latest.model(m),
             AppEvent::SeriesChanged(_) | AppEvent::SidecarProgress(_) => {}
         }
@@ -82,6 +85,11 @@ impl Latest {
             && o.state == OriginalsState::Running
         {
             return Some(format!("Deleting originals: {} of {}", o.done, o.total));
+        }
+        if let Some(r) = &self.reject_delete
+            && r.state == RejectDeleteState::Running
+        {
+            return Some(format!("Deleting rejects: {} of {}", r.done, r.total));
         }
         if let Some(e) = &self.export
             && e.state == ExportState::Running

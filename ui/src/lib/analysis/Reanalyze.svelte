@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import Icon from "../components/Icon.svelte";
   import { ApiError, type ReanalyzeResult } from "../api";
   import { waitingNote } from "./models";
@@ -48,8 +49,8 @@
       modelsNote = waitingNote(waiting_for_models);
       message =
         photos === 0
-          ? "No photos to analyze."
-          : `Analyzing ${photos} ${photos === 1 ? "photo" : "photos"} again.`;
+          ? t("reanalyze.none")
+          : t("reanalyze.started", { count: photos });
       clearTimeout(timer);
       timer = setTimeout(() => (message = null), MESSAGE_MS);
     } catch (e) {
@@ -69,9 +70,11 @@
       class="primary"
       class:small
       onclick={start}
-      data-testid="reanalyze-start">Re-analyze</button
+      data-testid="reanalyze-start">{t("reanalyze.go")}</button
     >
-    <button class:small onclick={() => (asking = false)}>Cancel</button>
+    <button class:small onclick={() => (asking = false)}
+      >{t("common.cancel")}</button
+    >
   {:else}
     <button
       class:small

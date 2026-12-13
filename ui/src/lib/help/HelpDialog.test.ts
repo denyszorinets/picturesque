@@ -8,6 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import HelpDialog from "./HelpDialog.svelte";
 import { GUIDES, SHORTCUTS } from "./shortcuts";
+import { t } from "../i18n";
 
 const openExternal = vi.fn<(url: string) => Promise<void>>(async () => {});
 vi.mock("../api/links", () => ({
@@ -35,7 +36,7 @@ describe("SHORTCUTS", () => {
       "?",
     ])
       expect(keys).toContain(key);
-    expect(SHORTCUTS.map((g) => g.title)).toEqual([
+    expect(SHORTCUTS.map((g) => t(g.title))).toEqual([
       "Culling",
       "Moving around",
       "Series",
@@ -52,7 +53,7 @@ describe("HelpDialog", () => {
 
     for (const group of SHORTCUTS)
       expect(
-        screen.getByRole("heading", { name: group.title }),
+        screen.getByRole("heading", { name: t(group.title) }),
       ).toBeInTheDocument();
     const culling = screen.getByTestId("shortcuts-Culling");
     expect(within(culling).getByText("Pick")).toBeInTheDocument();
@@ -61,7 +62,9 @@ describe("HelpDialog", () => {
   it("opens the guides in the browser", async () => {
     render(HelpDialog, { onclose: vi.fn() });
 
-    await fireEvent.click(screen.getByRole("link", { name: GUIDES[0]!.label }));
+    await fireEvent.click(
+      screen.getByRole("link", { name: t(GUIDES[0]!.label) }),
+    );
     expect(openExternal).toHaveBeenCalledWith(GUIDES[0]!.url);
     expect(GUIDES.every((g) => g.url.startsWith("https://"))).toBe(true);
   });

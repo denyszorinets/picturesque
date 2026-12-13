@@ -10,6 +10,7 @@ pub mod images;
 pub mod inference;
 pub mod metadata;
 pub mod models;
+pub mod people;
 pub mod pipeline;
 pub mod pixels;
 pub mod power;

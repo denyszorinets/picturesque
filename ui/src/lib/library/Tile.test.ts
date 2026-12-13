@@ -25,11 +25,18 @@ function photo(over: Partial<PhotoSummary> = {}): PhotoSummary {
     series_id: null,
     best_in_series: false,
     series_size: 1,
+    leaf_id: null,
+    leaf_size: 0,
+    subject: null,
+    pose: null,
+    view: null,
+    settings_tag: null,
     quality: null,
     aesthetic: null,
     eyes_closed: null,
     faces: 0,
     keeper: false,
+    suggested_reject: null,
     ...over,
   };
 }
@@ -62,6 +69,32 @@ describe("Tile ring", () => {
 
   it("leaves other photos without a ring", () => {
     expect(ring(photo())).toBeNull();
+  });
+});
+
+describe("Tile suggested reject", () => {
+  function badge(p: PhotoSummary): HTMLElement | null {
+    render(Tile, {
+      photo: p,
+      size: 200,
+      selected: false,
+      focused: false,
+      onclick: () => {},
+      ondblclick: () => {},
+    });
+    return screen.queryByTestId("tile-suggested-reject");
+  }
+
+  it("marks an undecided suggested reject with its reason", () => {
+    const b = badge(photo({ suggested_reject: "blurred" }));
+    expect(b).not.toBeNull();
+    expect(b?.getAttribute("title")).toMatch(/much blurrier/);
+  });
+
+  it("hides the suggestion once the photo is decided", () => {
+    expect(
+      badge(photo({ suggested_reject: "duplicate", flag: "pick" })),
+    ).toBeNull();
   });
 });
 

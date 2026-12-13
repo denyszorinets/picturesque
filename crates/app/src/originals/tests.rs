@@ -919,3 +919,30 @@ fn switching_to_deleting_right_away_clears_what_was_imported_before() {
     assert!(exists(&world, "/lib/2026/2026-10-13/IMG_2.JPG"));
     assert!(warnings(&world).is_empty());
 }
+
+/// A file skipped because it was deleted as a reject has no library copy,
+/// so its original is never offered or deleted, in either mode (ADR-0018).
+#[test]
+fn the_original_of_a_deleted_reject_is_never_deleted() {
+    for mode in [DeleteAfterImport::Ask, DeleteAfterImport::Immediately] {
+        let world = world_with(fs(), mode);
+        world.catalog.deleted_media.lock().unwrap().push((
+            crate::ports::catalog::DeletedMedia {
+                hash: crate::testing::fake_hash(b"jpg two"),
+                size: 7,
+                name: "IMG_2.JPG".into(),
+            },
+            "2026-12-01".into(),
+        ));
+        let id = import(&world, "/card");
+        let svc = service(&world);
+
+        let plan = svc.plan(id).unwrap();
+        let status = svc.run_now(id, plan.through_job_id).unwrap();
+
+        let case = format!("{mode:?}");
+        assert!(exists(&world, "/card/DCIM/IMG_2.JPG"), "{case}");
+        assert_eq!(world.catalog.photo_count().unwrap(), 1, "{case}");
+        assert_eq!(status.deleted + status.gone, 1, "{case}: only the pair");
+    }
+}

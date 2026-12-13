@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t, type MessageKey } from "../i18n";
   import type {
     BackgroundCritiqueStatus,
     CriticEngine,
@@ -73,26 +74,30 @@
     );
   }
 
-  const presets: { value: CriticPreset; label: string; note: string }[] = [
+  const presets: {
+    value: CriticPreset;
+    label: MessageKey & `critic.preset.${string}`;
+    note: MessageKey & `critic.preset.${string}`;
+  }[] = [
     {
       value: "professional",
-      label: "Professional",
-      note: "Strict, academic juror: for professionals and competition-level critique",
+      label: "critic.preset.professional",
+      note: "critic.preset.professionalNote",
     },
     {
       value: "amateur",
-      label: "Amateur",
-      note: "Firm but constructive coach for enthusiasts",
+      label: "critic.preset.amateur",
+      note: "critic.preset.amateurNote",
     },
     {
       value: "beginner",
-      label: "Beginner",
-      note: "Plain language, encouraging, easiest fix first",
+      label: "critic.preset.beginner",
+      note: "critic.preset.beginnerNote",
     },
   ];
 
   function gigabytes(size: number): string {
-    return `${(size / 1e9).toFixed(1)} GB`;
+    return t("critic.gigabytes", { size: (size / 1e9).toFixed(1) });
   }
 </script>
 
@@ -103,14 +108,13 @@
       bind:checked={enabled}
       data-testid="critic-enabled"
     />
-    Critique photos with a local vision-language model
+    {t("critic.enable")}
   </label>
   <p class="hint muted">
-    The loupe gets a <strong>Critique this photo</strong> button: a rating and what
-    works and what does not, written on this computer.
+    <T key="critic.enableHint" />
   </p>
   {#if enabled}
-    <div class="backends" role="radiogroup" aria-label="Critic">
+    <div class="backends" role="radiogroup" aria-label={t("critic.label")}>
       <label class="inline">
         <input
           type="radio"
@@ -118,7 +122,7 @@
           value="builtin"
           data-testid="critic-builtin"
         />
-        Built-in: Qwen3-VL 4B, downloaded once under <em>AI models</em> below
+        <T key="critic.builtin" />
       </label>
       <label class="inline">
         <input
@@ -127,17 +131,18 @@
           value="server"
           data-testid="critic-use-server"
         />
-        A model server you run (<a
+        {t("critic.serverBefore")}<a
           href="https://ollama.com"
           target="_blank"
           rel="noreferrer">Ollama</a
-        >, llama.cpp, LM Studio)
+        >{t("critic.serverAfter")}
       </label>
     </div>
   {/if}
   {#if enabled && backend === "server"}
     <label class="inline">
-      Server
+      {t("critic.server")}
+
       <input
         type="url"
         class="wide"
@@ -148,11 +153,12 @@
     </label>
     {#if !local}
       <p class="warning" role="note" data-testid="critic-remote">
-        This server is not on this computer: photos you critique are sent to it.
+        {t("critic.remote")}
       </p>
     {/if}
     <label class="inline">
-      Model
+      {t("critic.model")}
+
       <input
         type="text"
         class="wide"
@@ -174,7 +180,7 @@
             <button
               class="link"
               onclick={() => (model = s.name)}
-              title="Use this model">{s.name}</button
+              title={t("critic.useModel")}>{s.name}</button
             >
             · {gigabytes(s.size)} ·
             <a href={s.license_url} target="_blank" rel="noreferrer"
@@ -187,8 +193,8 @@
     {/if}
   {/if}
   {#if enabled}
-    <div class="backends" role="radiogroup" aria-label="Critique style">
-      <span class="sub">Critique style</span>
+    <div class="backends" role="radiogroup" aria-label={t("critic.style")}>
+      <span class="sub">{t("critic.style")}</span>
       {#each presets as p (p.value)}
         <label class="inline">
           <input
@@ -197,17 +203,15 @@
             value={p.value}
             data-testid="critic-preset-{p.value}"
           />
-          <span><strong>{p.label}</strong>: {p.note}</span>
+          <span><strong>{t(p.label)}</strong>: {t(p.note)}</span>
         </label>
       {/each}
     </div>
     <p class="hint muted" data-testid="critic-preset-hint">
-      Changing the style marks earlier critiques as outdated. They are redone
-      slowly in the background (if background critique is on) or when you ask
-      again.
+      {t("critic.styleHint")}
     </p>
     <label class="field">
-      <span>What to judge: optional custom rubric</span>
+      <span>{t("critic.rubric")}</span>
       <textarea
         rows="6"
         bind:value={rubric}
@@ -218,24 +222,24 @@
       <button
         class="link"
         onclick={() => (rubric = "")}
-        data-testid="critic-rubric-default">Use the default rubric</button
+        data-testid="critic-rubric-default">{t("critic.defaultRubric")}</button
       >
     {/if}
     <p class="hint muted" data-testid="critic-status">
       {#if unsaved}
-        Save to use these settings.
+        {t("critic.saveFirst")}
       {:else if !status}
-        Checking…
+        {t("settings.ai.checking")}
       {:else if status.problem}
         <span class="problem">{status.problem}</span>
       {:else if status.reachable && status.backend === "builtin"}
-        Ready: the built-in critic runs on this computer.
+        {t("critic.readyBuiltin")}
       {:else if status.reachable}
-        Ready: {status.model} is installed.
+        {t("critic.ready", { model: status.model })}
       {/if}
       {#if !unsaved}
         <button class="link" onclick={oncheck} data-testid="critic-check"
-          >Check again</button
+          >{t("critic.checkAgain")}</button
         >
       {/if}
     </p>

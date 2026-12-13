@@ -23,6 +23,7 @@ use crate::thumbnails::{ImageSize, ThumbnailService};
 
 pub mod clip;
 pub mod faces;
+pub mod pose;
 pub mod similarity;
 pub mod technical;
 

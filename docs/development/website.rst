@@ -70,8 +70,9 @@ It runs three steps (:repo:`scripts/screenshots`):
    (``target/screenshots/data``; downloaded AI models are kept between
    runs) and Vite.
 3. ``capture.mjs`` imports the card, waits for analysis, makes some
-   decisions, and captures the library, the loupe, Compare, Statistics and
-   Activity, then a folder session (the darktable note and **Copy
+   decisions, names the people of the portraits, and captures the library,
+   the loupe, Compare, the portraits' day as series (with suggested
+   rejects) and by person (People in view), Statistics and Activity, then a folder session (the darktable note and **Copy
    keepers…**), each at 1600 × 1000 with a device scale factor of 2, in
    light and dark mode, saved as WebP (quality 80).
 

@@ -16,6 +16,9 @@ pub enum MediaFormat {
     Webp,
     /// XMP metadata sidecar.
     Xmp,
+    /// Adobe Camera Raw settings sidecar (`IMG_1.acr`). Kept with its photo,
+    /// never read or written.
+    Acr,
 }
 
 /// What a file contributes to a photo.
@@ -58,6 +61,7 @@ impl MediaFormat {
             "tif" | "tiff" => Self::Tiff,
             "webp" => Self::Webp,
             "xmp" => Self::Xmp,
+            "acr" => Self::Acr,
             e if RAW_EXTENSIONS.contains(&e) => Self::Raw,
             _ => return None,
         };
@@ -80,6 +84,7 @@ impl MediaFormat {
             Self::Tiff => "tiff",
             Self::Webp => "webp",
             Self::Xmp => "xmp",
+            Self::Acr => "acr",
         }
     }
 
@@ -93,15 +98,22 @@ impl MediaFormat {
             Self::Tiff,
             Self::Webp,
             Self::Xmp,
+            Self::Acr,
         ]
         .into_iter()
         .find(|f| f.as_str() == name)
     }
 
+    /// Whether this is an XMP sidecar, the only sidecar format whose
+    /// content Picturesque reads and writes.
+    pub fn is_xmp(self) -> bool {
+        self == Self::Xmp
+    }
+
     pub fn role(self) -> AssetRole {
         match self {
             Self::Raw => AssetRole::Raw,
-            Self::Xmp => AssetRole::Sidecar,
+            Self::Xmp | Self::Acr => AssetRole::Sidecar,
             Self::Jpeg | Self::Heif | Self::Png | Self::Tiff | Self::Webp => AssetRole::Image,
         }
     }
@@ -119,6 +131,10 @@ mod tests {
         assert_eq!(MediaFormat::from_extension("HEIC"), Some(MediaFormat::Heif));
         assert_eq!(MediaFormat::from_extension("tif"), Some(MediaFormat::Tiff));
         assert_eq!(MediaFormat::from_extension("xmp"), Some(MediaFormat::Xmp));
+        assert_eq!(MediaFormat::from_extension("ACR"), Some(MediaFormat::Acr));
+        assert_eq!(MediaFormat::Acr.role(), AssetRole::Sidecar);
+        assert_eq!(MediaFormat::from_name("acr"), Some(MediaFormat::Acr));
+        assert!(!MediaFormat::Acr.is_xmp());
     }
 
     #[test]

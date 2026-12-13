@@ -6,13 +6,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
+use picturesque_core::hash::ContentHash;
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::api::{Api, ApiError, ApiErrorCode, AppContext};
 use crate::ports::catalog::CatalogError;
 use crate::ports::events::{AppEvent, EventSink};
-use crate::ports::settings::SettingsStore;
+use crate::ports::settings::{SettingsStore, TasteExample};
 use crate::settings::{RecentFolder, Settings};
 
 /// Folders not opened for this long are forgotten and their catalogs
@@ -56,6 +57,19 @@ impl SettingsStore for SessionSettings {
             recent_folders: stored.recent_folders,
             ..settings.clone()
         })
+    }
+
+    // The taste examples live in the main catalog, shared by every session.
+    fn taste_examples(&self) -> Result<Vec<TasteExample>, CatalogError> {
+        self.home.taste_examples()
+    }
+
+    fn sync_taste_examples(
+        &self,
+        examples: &[TasteExample],
+        forget: &[ContentHash],
+    ) -> Result<(), CatalogError> {
+        self.home.sync_taste_examples(examples, forget)
     }
 }
 

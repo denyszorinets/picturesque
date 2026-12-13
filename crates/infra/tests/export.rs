@@ -75,6 +75,7 @@ fn exports_verified_originals_and_upright_jpegs_with_metadata() {
         })
         .unwrap();
     let api = Api::new(AppContext {
+        people_store: catalog.clone(),
         pipeline_store: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
         critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),

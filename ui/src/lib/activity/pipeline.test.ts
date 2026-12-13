@@ -148,7 +148,12 @@ describe("Pipeline", () => {
     expect(pipeline.status?.queued).toBe(3);
     expect(pipeline.busy).toBe(true);
     expect(
-      pipeline.handle({ type: "series_changed", series: 1, photos: 2 }),
+      pipeline.handle({
+        type: "series_changed",
+        series: 1,
+        photos: 2,
+        leaves: 1,
+      }),
     ).toBe(false);
   });
 

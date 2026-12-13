@@ -42,6 +42,9 @@ to every selected photo.
    * - B
      - Make the photo the best of its series; again to withdraw the choice
        (:ref:`features-series`)
+   * - A
+     - Reject all suggested rejects of the selected photo's series; Ctrl+Z
+       undoes it (:ref:`features-library-suggested-rejects`)
    * - Ctrl+Z
      - Undo the last change
    * - Ctrl+Shift+Z, Ctrl+Y
@@ -77,6 +80,9 @@ Timeline
    * - J
      - Join the selected photo to the series of the photo taken before it;
        again to undo
+   * - Shift+S, Shift+J
+     - Split or join at the pose level; ignored on photos without a pose
+       (:ref:`features-series-hierarchy`)
 
 Loupe
 -----
@@ -85,7 +91,8 @@ Loupe
 R switches between the RAW and the JPEG of a pair, V shows the best photo of
 the series beside this one (and hides it again), Esc
 closes; the culling keys above apply to the photo shown, and with
-**Auto-advance** on every decision moves to the next photo. See
+**Auto-advance** on every decision moves to the next undecided photo of
+the same series (best first), then to the next series. See
 :ref:`features-library-loupe`.
 
 Compare

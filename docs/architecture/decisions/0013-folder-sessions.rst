@@ -52,6 +52,12 @@ time.
   The transports (Tauri, development server) hold the current ``Api``
   behind a lock and swap it. Nothing from one session can run against
   another session's catalog.
+- **Taste stays global.** The picks and rejects the personal taste model
+  learns from are kept in the main catalog (``taste_example``, one row per
+  decided photo: content hash, embedding, decision) and reach a session
+  through the same adapter as the settings, so culling a new folder starts
+  from what earlier folders taught (:issue:`298`). Turning
+  ``taste.shared`` off keeps a session to its own folder.
 - **Settings stay global.** They are stored in ``catalog.sqlite``. A
   session reads them through a settings adapter that reports the session
   folder as ``library_root`` and marks the mode as *in place*; saving from

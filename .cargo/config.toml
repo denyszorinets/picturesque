@@ -1,3 +1,10 @@
 [env]
 # ts-rs writes TypeScript bindings for API types here when tests run.
 TS_RS_EXPORT_DIR = { value = "ui/src/lib/api/generated", relative = true }
+
+# llama.cpp links OpenSSL (for HTTPS downloads) when CMake finds it. The
+# critic never downloads anything, and a build machine's OpenSSL is not
+# shipped, so picturesque-critic.exe failed to start on Windows with
+# "libssl-3-x64.dll was not found" (#299). build.rs forwards CMAKE_*
+# variables to CMake.
+CMAKE_DISABLE_FIND_PACKAGE_OpenSSL = "ON"

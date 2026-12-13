@@ -18,8 +18,8 @@ several **files** (assets) that share a base name in the same folder:
      - JPEG, HEIC/HEIF/AVIF, PNG, TIFF, WebP
      - At most one per photo.
    * - Sidecar
-     - XMP
-     - Metadata written by editing tools; any number.
+     - XMP, ACR
+     - Metadata and edit settings written by editing tools; any number.
 
 Every photo has at least one RAW or image file. Other files, such as
 videos and text files, are ignored.
@@ -50,6 +50,11 @@ recognized:
 - ``IMG_0042.xmp`` (Lightroom style) belongs to the photo with base name
   ``IMG_0042``.
 - ``IMG_0042.CR3.xmp`` (darktable style) belongs to that exact file.
+
+``IMG_0042.acr`` is Lightroom's Camera Raw settings file (Adobe Camera
+Raw writes it where XMP cannot go). It is treated like an XMP sidecar by
+name, and is copied, exported and moved or deleted with its photo, but its
+content is never read or changed: decisions go into the XMP only.
 
 A sidecar that matches no photo is not copied.
 

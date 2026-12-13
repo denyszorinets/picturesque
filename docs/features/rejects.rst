@@ -15,7 +15,8 @@ keeping its place in the folder structure::
 
 The photos stay in the catalog, keep their decisions and still appear in
 the timeline (filter by *Rejects* to see them). Delete the ``_Rejected``
-folder yourself when you are sure; Picturesque never deletes photos.
+folder yourself when you are sure, or use **Delete rejects…** (see
+:ref:`features-rejects-delete`).
 
 Undo
 ----
@@ -37,3 +38,29 @@ failure cannot lose a photo:
   the files go back.
 - If the app stops between moving files and updating the catalog, the next
   move or undo finds the files at their new place and fixes the catalog.
+
+.. _features-rejects-delete:
+
+Delete rejects for good
+-----------------------
+
+**Delete rejects…** in the library toolbar permanently deletes every
+photo flagged as reject, whether it is still in place or in
+``_Rejected``, from the disk and the catalog. The dialog shows how many
+photos and files and how much space, and says the deletion is permanent:
+the files do not go to the trash and there is no undo.
+
+Before each photo is deleted, Picturesque checks that it is still a
+reject and that every media file is the one in the catalog (same size and
+hash). If anything differs, the photo stays and is listed afterwards. If
+the library folder cannot be read (for example an unmounted disk), nothing
+is deleted. You can cancel; the run stops after the current photo and
+resumes with the rest next time.
+
+Deleted media files are remembered by their hash, so importing the card
+again does not bring them back: they are reported as duplicates ("was
+deleted as a reject on ..."), and their originals are never deleted by
+**Delete originals** either. Settings shows how many files are remembered
+and **Forget** clears them, so those files import again.
+
+Not available in a folder session; there, use Clear folder.

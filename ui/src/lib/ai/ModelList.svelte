@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../i18n";
   import * as api from "../api";
   import ExternalLink from "../components/ExternalLink.svelte";
   import { formatSize, Models } from "./models.svelte";
@@ -13,7 +14,7 @@
 
 <div class="models" data-testid="model-list">
   {#if models.list.length === 0}
-    <p class="hint muted">No models are available yet.</p>
+    <p class="hint muted">{t("models.none")}</p>
   {/if}
   {#each models.list as model (model.id)}
     <div class="model" data-testid="model" data-model-id={model.id}>
@@ -24,26 +25,29 @@
           {formatSize(model.size)} ·
           <ExternalLink href={model.license_url}>{model.license}</ExternalLink>
           ·
-          <ExternalLink href={model.homepage}>Source</ExternalLink>
+          <ExternalLink href={model.homepage}>{t("models.source")}</ExternalLink
+          >
         </span>
       </div>
       <div class="state" data-testid="model-state" data-state={model.state}>
         {#if model.state === "installed"}
-          <span class="ok">Downloaded</span>
+          <span class="ok">{t("models.downloaded")}</span>
           <button class="small" onclick={() => models.remove(model.id)}
-            >Remove</button
+            >{t("models.remove")}</button
           >
         {:else if model.state === "downloading"}
           <progress max={model.size} value={model.downloaded}></progress>
           <button class="small" onclick={() => models.cancel(model.id)}
-            >Cancel</button
+            >{t("common.cancel")}</button
           >
         {:else}
           {#if model.error}
-            <span class="error-text" title={model.error}>Failed</span>
+            <span class="error-text" title={model.error}
+              >{t("models.failed")}</span
+            >
           {/if}
           <button class="small" onclick={() => models.install(model.id)}
-            >{model.error ? "Retry" : "Download"}</button
+            >{model.error ? t("models.retry") : t("models.download")}</button
           >
         {/if}
       </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, T, t, type MessageKey } from "../i18n";
   import { ApiError, imageUrl, type Issue, type LibraryInsights } from "../api";
 
   interface Props {
@@ -38,96 +39,101 @@
       });
   });
 
-  const ISSUES: Record<Issue, string> = {
-    exposure: "Exposure",
-    focus: "Focus",
-    composition: "Composition",
-    noise: "Noise",
-    colour: "Colour",
-    horizon: "Horizon",
-    light: "Light",
-    timing: "Timing",
-    other: "Other problems",
-    overexposed: "Overexposed",
-    underexposed: "Underexposed",
-    missed_focus: "Missed focus",
-    motion_blur: "Motion blur",
-    subject_placement: "Subject placement",
-    subject_cut_off: "Subject cut off",
-    busy_background: "Busy background",
-  };
+  const ISSUES = {
+    exposure: "critique.issue.exposure",
+    focus: "critique.issue.focus",
+    composition: "critique.issue.composition",
+    noise: "critique.issue.noise",
+    colour: "critique.issue.colour",
+    horizon: "critique.issue.horizon",
+    light: "critique.issue.light",
+    timing: "critique.issue.timing",
+    other: "insights.other",
+    overexposed: "critique.issue.overexposed",
+    underexposed: "critique.issue.underexposed",
+    missed_focus: "critique.issue.missed_focus",
+    motion_blur: "critique.issue.motion_blur",
+    subject_placement: "critique.issue.subject_placement",
+    subject_cut_off: "critique.issue.subject_cut_off",
+    busy_background: "critique.issue.busy_background",
+  } as const satisfies Record<Issue, MessageKey>;
 
   const percent = (share: number) => `${Math.round(share * 100)}%`;
-  const plural = (n: number, word: string) =>
-    `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+  const critiques = (count: number) => t("count.critiques", { count });
   const quarterLabel = (q: string) => q.replace("-", " ");
 
   /** In words, for a slope in rating points per year. */
   function slopeText(slope: number): string {
     const points = Math.abs(slope).toFixed(1);
-    if (Math.abs(slope) < 0.1) return "Your ratings are steady.";
+    if (Math.abs(slope) < 0.1) return t("insights.steady");
     return slope > 0
-      ? `Your ratings are rising by about ${points} points a year.`
-      : `Your ratings are falling by about ${points} points a year.`;
+      ? t("insights.rising", { points })
+      : t("insights.falling", { points });
   }
 </script>
 
 <div class="insights" data-testid="insights">
-  <h2>Insights</h2>
+  <h2>{t("insights.title")}</h2>
   <!-- A failure while drawing shows instead of a page stuck loading. -->
   <svelte:boundary>
     {#if error}
       <p class="error-text" role="alert">{error}</p>
     {:else if !insights}
-      <p class="muted">Loading…</p>
+      <p class="muted">{t("common.loading")}</p>
     {:else if insights.critiques === 0}
       <div class="empty" data-testid="insights-empty">
         <p class="muted">
-          No critiques yet. Insights summarize what the critic found across your
-          photos.
+          {t("insights.empty")}
         </p>
         {#if onsettings}
-          <button class="primary" onclick={onsettings}>Open settings</button>
+          <button class="primary" onclick={onsettings}
+            >{t("insights.openSettings")}</button
+          >
         {/if}
       </div>
     {:else}
       <div class="tiles">
         <div class="tile">
-          <span class="label">Critiques</span>
-          <span class="big">{insights.critiques.toLocaleString()}</span>
+          <span class="label">{t("insights.critiques")}</span>
+          <span class="big"
+            >{insights.critiques.toLocaleString(i18n.language)}</span
+          >
           {#if insights.as_of}
-            <span class="muted">Up to {insights.as_of}</span>
+            <span class="muted"
+              >{t("insights.upTo", { date: insights.as_of })}</span
+            >
           {/if}
         </div>
         <div class="tile">
-          <span class="label">Average rating</span>
+          <span class="label">{t("insights.average")}</span>
           <span class="big" data-testid="insights-rating">
             {insights.weighted_rating?.toFixed(1) ?? "–"}
           </span>
           <span class="muted"
-            >Recent photos count more (plain average {insights.mean_rating?.toFixed(
-              1,
-            ) ?? "–"})</span
+            >{t("insights.recent", {
+              mean: insights.mean_rating?.toFixed(1) ?? "–",
+            })}</span
           >
         </div>
       </div>
 
       {#if insights.critiques < insights.min_critiques}
         <p class="muted note" data-testid="insights-few">
-          Based on {plural(insights.critiques, "critique")}; {insights.min_critiques}
-          or more give steadier insights.
+          {t("insights.few", {
+            critiques: critiques(insights.critiques),
+            min: insights.min_critiques,
+          })}
         </p>
       {/if}
 
       {#if insights.with_issues === 0}
         <p class="muted note" data-testid="insights-no-issues">
-          These critiques name no problem categories. Redo them from the loupe
-          or in the background to see what recurs.
+          {t("insights.noIssues")}
         </p>
       {:else}
         {#if insights.advice.length > 0}
           <section data-testid="insights-advice">
-            <h3>What to work on</h3>
+            <h3>{t("insights.workOn")}</h3>
             <ul class="advice">
               {#each insights.advice as item (item.issue)}
                 <li data-testid={`insights-advice-${item.issue}`}>
@@ -138,7 +144,9 @@
                     {#each item.examples as id (id)}
                       <img
                         src={imageSrc(id)}
-                        alt={`Example of ${ISSUES[item.issue].toLowerCase()}`}
+                        alt={t("insights.example", {
+                          issue: t(ISSUES[item.issue]),
+                        })}
                         loading="lazy"
                       />
                     {/each}
@@ -150,23 +158,23 @@
         {/if}
 
         <section>
-          <h3>Recurring problems</h3>
+          <h3>{t("insights.recurring")}</h3>
           <p class="muted note">
-            Share of {plural(insights.with_issues, "critique")} that name each problem.
-            Critiques lose half their weight every {Math.round(
-              insights.half_life_days / 30.4,
-            )} months.
+            {t("insights.share", {
+              critiques: critiques(insights.with_issues),
+              count: Math.round(insights.half_life_days / 30.4),
+            })}
           </p>
           {#if insights.issues.length === 0}
             <p class="muted" data-testid="insights-none">
-              No problem comes up in these critiques.
+              {t("insights.none")}
             </p>
           {/if}
           <ul class="issues">
             {#each insights.issues as issue (issue.issue)}
               <li data-testid={`insights-issue-${issue.issue}`}>
                 <div class="head">
-                  <span class="name">{ISSUES[issue.issue]}</span>
+                  <span class="name">{t(ISSUES[issue.issue])}</span>
                   <div class="track" aria-hidden="true">
                     <span
                       class="bar"
@@ -175,7 +183,8 @@
                   </div>
                   <span class="value"
                     >{percent(issue.weighted_share)}
-                    <span class="muted">({issue.count.toLocaleString()})</span
+                    <span class="muted"
+                      >({issue.count.toLocaleString(i18n.language)})</span
                     ></span
                   >
                 </div>
@@ -183,7 +192,9 @@
                   {#each issue.examples as id (id)}
                     <img
                       src={imageSrc(id)}
-                      alt={`Example of ${ISSUES[issue.issue].toLowerCase()}`}
+                      alt={t("insights.example", {
+                        issue: t(ISSUES[issue.issue]),
+                      })}
                       loading="lazy"
                       data-testid="insights-example"
                     />
@@ -196,17 +207,24 @@
 
         {#if insights.habits.length > 0}
           <section>
-            <h3>Settings habits</h3>
+            <h3>{t("insights.habits")}</h3>
             <ul class="habits">
               {#each insights.habits as habit (`${habit.issue}-${habit.setting}-${habit.label}`)}
                 <li data-testid="insights-habit">
-                  {ISSUES[habit.issue]} shows up {habit.lift.toFixed(1)}× as
-                  often at <strong>{habit.label}</strong>
+                  <T
+                    key="insights.habit"
+                    params={{
+                      issue: t(ISSUES[habit.issue]),
+                      lift: habit.lift.toFixed(1),
+                      label: habit.label,
+                    }}
+                  />
                   <span class="muted"
-                    >({percent(habit.share)} of {plural(
-                      habit.critiques,
-                      "photo",
-                    )}, against {percent(habit.baseline)} overall)</span
+                    >{t("insights.habitDetail", {
+                      share: percent(habit.share),
+                      photos: t("count.photos", { count: habit.critiques }),
+                      baseline: percent(habit.baseline),
+                    })}</span
                   >
                 </li>
               {/each}
@@ -217,12 +235,15 @@
 
       {#if insights.trend.length > 0}
         <section data-testid="insights-trend">
-          <h3>Rating over time</h3>
+          <h3>{t("insights.trend")}</h3>
           <div class="quarters">
             {#each insights.trend as q (q.quarter)}
               <div
                 class="quarter"
-                title={`${plural(q.critiques, "critique")}, average ${q.mean_rating.toFixed(1)}`}
+                title={t("insights.quarterTitle", {
+                  critiques: critiques(q.critiques),
+                  rating: q.mean_rating.toFixed(1),
+                })}
               >
                 <span class="value">{q.mean_rating.toFixed(1)}</span>
                 <span class="column" aria-hidden="true">
@@ -239,7 +260,7 @@
             </p>
           {:else}
             <p class="muted note">
-              A trend appears once critiqued photos span three quarters.
+              {t("insights.trendLater")}
             </p>
           {/if}
         </section>
@@ -247,7 +268,7 @@
     {/if}
     {#snippet failed(e)}
       <p class="error-text" role="alert">
-        Could not show the insights: {ApiError.from(e).message}
+        {t("insights.failed", { error: ApiError.from(e).message })}
       </p>
     {/snippet}
   </svelte:boundary>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T, t } from "../i18n";
   import * as api from "../api";
   import type { OriginalsPlan, OriginalsStatus } from "../api";
   import { formatSize } from "../ai/models.svelte";
@@ -62,10 +63,6 @@
     }
   }
 
-  function plural(n: number, word: string): string {
-    return `${n} ${word}${n === 1 ? "" : "s"}`;
-  }
-
   function onkeydown(e: KeyboardEvent) {
     if (e.key === "Escape" && !running && !busy) {
       e.preventDefault();
@@ -82,87 +79,104 @@
     class="dialog card"
     role="dialog"
     aria-modal="true"
-    aria-label="Delete originals"
+    aria-label={t("originals.title")}
     data-testid="originals-dialog"
   >
-    <h2>Delete originals</h2>
+    <h2>{t("originals.title")}</h2>
     {#if finished && status}
       <p data-testid="originals-result">
-        {status.state === "cancelled" ? "Stopped. " : ""}Deleted the originals
-        of
-        {plural(status.deleted, "photo")} ({plural(status.files, "file")},
-        {formatSize(status.bytes)}). Your library was not changed.
+        {t(
+          status.state === "cancelled"
+            ? "originals.resultStopped"
+            : "originals.result",
+          {
+            photos: t("count.photos", { count: status.deleted }),
+            files: t("count.files", { count: status.files }),
+            size: formatSize(status.bytes),
+          },
+        )}
         {#if status.gone > 0}
-          {plural(status.gone, "photo")} had no originals left.
+          {t("originals.gone", {
+            photos: t("count.photos", { count: status.gone }),
+          })}
         {/if}
       </p>
       {#if status.kept.length > 0}
         <div class="error-text" data-testid="originals-kept">
-          <p>{plural(status.kept.length, "photo")} kept:</p>
+          <p>
+            {t("originals.kept", {
+              photos: t("count.photos", { count: status.kept.length }),
+            })}
+          </p>
           <ul>
             {#each status.kept.slice(0, 5) as kept (kept.photo_id)}
               <li>{kept.reason}</li>
             {/each}
             {#if status.kept.length > 5}
-              <li>and {status.kept.length - 5} more</li>
+              <li>{t("common.andMore", { count: status.kept.length - 5 })}</li>
             {/if}
           </ul>
         </div>
       {/if}
       <div class="actions">
-        <button class="primary" onclick={onclose}>Done</button>
+        <button class="primary" onclick={onclose}>{t("common.done")}</button>
       </div>
     {:else if running && status}
       <p data-testid="originals-progress">
-        Checking and deleting… {status.done} of {status.total}
+        {t("originals.progress", { done: status.done, total: status.total })}
       </p>
       <progress max={Math.max(status.total, 1)} value={status.done}></progress>
       <div class="actions">
         <button onclick={() => void stop()} data-testid="originals-stop"
-          >Stop</button
+          >{t("common.stop")}</button
         >
       </div>
     {:else if plan}
       {#if plan.photos === 0}
         <p data-testid="originals-nothing">
-          Nothing to delete{plan.changed > 0
-            ? `: ${plural(plan.changed, "photo")} changed since they were imported and stay`
-            : ""}.
+          {plan.changed > 0
+            ? t("originals.nothingChanged", {
+                photos: t("count.photos", { count: plan.changed }),
+              })
+            : t("originals.nothing")}
         </p>
       {:else}
         <p data-testid="originals-summary">
-          Deletes the originals of {plural(plan.photos, "photo")} ({plural(
-            plan.files,
-            "file",
-          )}, {formatSize(plan.bytes)}) from <code>{source.path}</code>:
+          <T
+            key="originals.summary"
+            params={{
+              photos: t("count.photos", { count: plan.photos }),
+              files: t("count.files", { count: plan.files }),
+              size: formatSize(plan.bytes),
+              path: source.path,
+            }}
+          />
         </p>
         <ul>
           <li>
-            Each photo is checked first: its original files must be unchanged
-            since the import and match the copies in your library, byte for
-            byte, and those copies must be intact. Sidecars (XMP) must be
-            unchanged since the import.
+            {t("originals.checked")}
           </li>
           {#if plan.duplicates > 0}
             <li>
-              {plural(plan.duplicates, "photo")} were already in your library; their
-              originals go once an identical file is found there.
+              {t("originals.duplicates", {
+                photos: t("count.photos", { count: plan.duplicates }),
+              })}
             </li>
           {/if}
           {#if plan.changed > 0}
             <li>
-              {plural(plan.changed, "photo")} changed since they were imported and
-              stay.
+              {t("originals.changed", {
+                photos: t("count.photos", { count: plan.changed }),
+              })}
             </li>
           {/if}
           <li>
-            <strong>Deleting is permanent</strong>: the files do not go to the
-            trash. Your library keeps its copies.
+            <T key="originals.permanent" />
           </li>
         </ul>
       {/if}
       <div class="actions">
-        <button onclick={onclose} disabled={busy}>Cancel</button>
+        <button onclick={onclose} disabled={busy}>{t("common.cancel")}</button>
         {#if plan.photos > 0}
           <button
             class="danger"
@@ -170,18 +184,22 @@
             disabled={busy}
             data-testid="originals-go"
             >{busy
-              ? "Starting…"
-              : `Delete ${plural(plan.photos, "original")}`}</button
+              ? t("common.starting")
+              : t("originals.go", {
+                  originals: t("count.originals", { count: plan.photos }),
+                })}</button
           >
         {/if}
       </div>
     {:else if !error}
-      <p class="muted">Loading…</p>
+      <p class="muted">{t("common.loading")}</p>
     {/if}
     {#if error}
       <p class="error-text" role="alert">{error}</p>
       {#if !plan}
-        <div class="actions"><button onclick={onclose}>Close</button></div>
+        <div class="actions">
+          <button onclick={onclose}>{t("common.close")}</button>
+        </div>
       {/if}
     {/if}
   </div>

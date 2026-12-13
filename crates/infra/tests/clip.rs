@@ -96,6 +96,7 @@ fn library(model: &Path, text: Option<(&Path, &Path)>) -> Library {
         })
         .unwrap();
     let api = Api::new(AppContext {
+        people_store: catalog.clone(),
         pipeline_store: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
         critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),
@@ -198,8 +199,8 @@ fn ranks_like_colours_together(model: &Path) {
         l.api.call("analysis_status", Value::Null).unwrap(),
         json!({
             "analyzed": 3, "total": 3, "running": false, "paused": null,
-            // CLIP is downloaded, the face models are not.
-            "waiting_for_models": ["faces and closed eyes"],
+            // CLIP is downloaded, the face and pose models are not.
+            "waiting_for_models": ["faces and closed eyes", "people and poses"],
             "ai_unavailable": null,
         })
     );

@@ -184,9 +184,97 @@ pub fn eye_openness(mesh: &[f32]) -> Option<(f32, f32)> {
     ))
 }
 
+/// Face mesh landmarks for the head turn: the cheek outlines at the level
+/// of the ears (left in the image, right in the image).
+const CHEEK_LEFT: usize = 234;
+const CHEEK_RIGHT: usize = 454;
+
+/// Head yaw in degrees from the face mesh's flat output: 0 facing the
+/// camera, positive when the nose points toward the right of the image,
+/// negative toward the left. From the line between the cheeks in the
+/// mesh's 3D landmarks: how far it leans out of the image plane. A tilted
+/// head (roll) does not count as a turn, and the angle does not saturate
+/// before profile.
+pub fn head_yaw(mesh: &[f32]) -> Option<f32> {
+    let (landmarks, _) = mesh.as_chunks::<3>();
+    let (left, right) = (landmarks.get(CHEEK_LEFT)?, landmarks.get(CHEEK_RIGHT)?);
+    let across = (right[0] - left[0]).hypot(right[1] - left[1]);
+    let depth = right[2] - left[2];
+    (across.hypot(depth) > 1e-3).then(|| depth.atan2(across).to_degrees())
+}
+
+/// The face mesh confirms a face when its presence logit reaches this.
+/// People measured 8.7–26 on the face fixtures and the demo portraits (the
+/// lowest a face with closed eyes), animal faces that the detector took for
+/// faces −21 to 3.8.
+pub const MESH_MIN_PRESENCE: f32 = 6.0;
+/// A detection this confident is a face even when the face mesh does not
+/// confirm it. Animal faces measured 0.63–0.85, people 0.92–0.93.
+pub const SURE_FACE_SCORE: f32 = 0.9;
+
+/// Whether a detection is kept as a face, from the detector's score and
+/// the face mesh's presence logit (`None` when the face is too small for
+/// the mesh to examine; such faces are kept).
+pub fn is_face(score: f32, presence: Option<f32>) -> bool {
+    presence.is_none_or(|p| p >= MESH_MIN_PRESENCE) || score >= SURE_FACE_SCORE
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn head_yaw_follows_the_cheek_line() {
+        // Cheeks 100 pixels apart across the image, `dy` apart up and down
+        // (a tilted head), the right one `dz` deeper.
+        let yaw = |dy: f32, dz: f32| {
+            let mut mesh = vec![0.0f32; 478 * 3];
+            mesh[CHEEK_LEFT * 3] = 100.0;
+            mesh[CHEEK_RIGHT * 3] = 200.0;
+            mesh[CHEEK_RIGHT * 3 + 1] = dy;
+            mesh[CHEEK_RIGHT * 3 + 2] = dz;
+            head_yaw(&mesh).unwrap()
+        };
+        let cases = [
+            (0.0, 0.0, 0.0),
+            (0.0, 100.0, 45.0),
+            (0.0, -100.0, -45.0),
+            (0.0, 57.735, 30.0),
+            // Tilted 30° without turning: still facing the camera.
+            (-57.735, 0.0, 0.0),
+            // Tilted and turned.
+            (-57.735, 66.667, 30.0),
+        ];
+        for (dy, dz, expected) in cases {
+            let got = yaw(dy, dz);
+            assert!((got - expected).abs() < 0.1, "{dy} {dz}: {got}");
+        }
+        assert_eq!(head_yaw(&[0.0; 30]), None);
+        assert_eq!(head_yaw(&vec![0.0; 478 * 3]), None);
+    }
+
+    #[test]
+    fn keeps_faces_the_mesh_or_the_detector_is_sure_of() {
+        let cases = [
+            // People on the demo portraits.
+            (0.92, Some(24.3), true),
+            (0.93, Some(17.6), true),
+            // Closed eyes, the least sure face of the fixtures.
+            (0.87, Some(8.7), true),
+            // Fox faces.
+            (0.85, Some(1.6), false),
+            (0.67, Some(3.8), false),
+            (0.65, Some(-20.9), false),
+            // Too small for the mesh: kept as before.
+            (0.65, None, true),
+            // A sure detection the mesh cannot place.
+            (0.95, Some(-3.0), true),
+            (0.7, Some(MESH_MIN_PRESENCE), true),
+        ];
+        for (score, presence, kept) in cases {
+            assert_eq!(is_face(score, presence), kept, "{score} {presence:?}");
+        }
+    }
 
     #[test]
     fn detector_input_letterboxes_bgr() {

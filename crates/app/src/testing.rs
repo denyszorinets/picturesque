@@ -52,6 +52,9 @@ struct State {
     sync_fails: bool,
 }
 
+mod people;
+pub use people::MemoryPeople;
+
 /// In-memory file system with failure injection. Paths are absolute.
 #[derive(Default)]
 pub struct MemFs {
@@ -429,13 +432,20 @@ pub struct MemoryCatalog {
     pub analysis: Mutex<HashMap<(PhotoId, String), (u32, serde_json::Value)>>,
     /// Results marked for analysis again.
     pub stale: Mutex<StdHashSet<(PhotoId, String)>>,
-    pub series_edits: Mutex<HashMap<PhotoId, picturesque_core::series::SeriesEdit>>,
+    pub series_edits: Mutex<
+        HashMap<
+            (PhotoId, picturesque_core::series::EditLevel),
+            picturesque_core::series::SeriesEdit,
+        >,
+    >,
     pub series: Mutex<Vec<crate::ports::catalog::StoredSeries>>,
     pub best_choices: Mutex<Vec<PhotoId>>,
     /// Combined scores and AI signals.
     pub scores: Mutex<HashMap<PhotoId, crate::ports::catalog::PhotoScore>>,
     /// Photos moved to the rejected folder → batch.
     pub reject_moves: Mutex<HashMap<PhotoId, i64>>,
+    /// Media files of rejects deleted for good, with the date.
+    pub deleted_media: Mutex<Vec<(crate::ports::catalog::DeletedMedia, String)>>,
     /// Writes of photos and analysis fail as if the disk were full.
     pub full: std::sync::atomic::AtomicBool,
 }
@@ -609,11 +619,18 @@ impl PhotoCatalog for MemoryCatalog {
                     series_id: None,
                     best_in_series: false,
                     series_size: 0,
+                    leaf_id: None,
+                    leaf_size: 0,
+                    subject: None,
+                    pose: None,
+                    view: None,
+                    settings_tag: None,
                     quality: None,
                     aesthetic: None,
                     eyes_closed: None,
                     faces: 0,
                     keeper: keeper(&p.id),
+                    suggested_reject: None,
                 }
             })
             .collect();
@@ -904,32 +921,55 @@ impl PhotoCatalog for MemoryCatalog {
         Ok(results)
     }
 
+    fn series_photos(&self) -> Result<Vec<crate::ports::catalog::SeriesPhoto>, CatalogError> {
+        Ok(self
+            .photos
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|p| crate::ports::catalog::SeriesPhoto {
+                id: p.id,
+                captured: p.metadata.captured_at.map(|t| t.local),
+                gps: p.metadata.gps,
+                exposure: p.metadata.exposure,
+            })
+            .collect())
+    }
+
     fn series_edits(
         &self,
-    ) -> Result<Vec<(PhotoId, picturesque_core::series::SeriesEdit)>, CatalogError> {
+    ) -> Result<
+        Vec<(
+            PhotoId,
+            picturesque_core::series::EditLevel,
+            picturesque_core::series::SeriesEdit,
+        )>,
+        CatalogError,
+    > {
         let mut edits: Vec<_> = self
             .series_edits
             .lock()
             .unwrap()
             .iter()
-            .map(|(id, e)| (*id, *e))
+            .map(|((id, level), e)| (*id, *level, *e))
             .collect();
-        edits.sort_by_key(|(id, _)| *id);
+        edits.sort_by_key(|(id, level, _)| (*id, level.as_str()));
         Ok(edits)
     }
 
     fn set_series_edit(
         &self,
         id: PhotoId,
+        level: picturesque_core::series::EditLevel,
         edit: Option<picturesque_core::series::SeriesEdit>,
     ) -> Result<(), CatalogError> {
         let mut edits = self.series_edits.lock().unwrap();
         match edit {
             Some(e) => {
-                edits.insert(id, e);
+                edits.insert((id, level), e);
             }
             None => {
-                edits.remove(&id);
+                edits.remove(&(id, level));
             }
         }
         Ok(())
@@ -946,14 +986,14 @@ impl PhotoCatalog for MemoryCatalog {
     fn series_of(
         &self,
         id: PhotoId,
-    ) -> Result<Option<(PhotoId, crate::ports::catalog::StoredSeries)>, CatalogError> {
+    ) -> Result<Option<crate::ports::catalog::StoredSeries>, CatalogError> {
         Ok(self
             .series
             .lock()
             .unwrap()
             .iter()
             .find(|s| s.members.contains(&id))
-            .map(|s| (s.members[0], s.clone())))
+            .cloned())
     }
 
     fn best_choices(&self) -> Result<Vec<PhotoId>, CatalogError> {
@@ -1048,7 +1088,54 @@ impl PhotoCatalog for MemoryCatalog {
                     .map(|a| a.size)
                     .collect::<Vec<_>>()
             })
+            .chain(
+                self.deleted_media
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|(m, _)| m.size),
+            )
             .collect())
+    }
+
+    fn delete_photo_remembering(
+        &self,
+        id: PhotoId,
+        media: &[crate::ports::catalog::DeletedMedia],
+    ) -> Result<(), CatalogError> {
+        {
+            let mut deleted = self.deleted_media.lock().unwrap();
+            for m in media {
+                if !deleted.iter().any(|(d, _)| d.hash == m.hash) {
+                    deleted.push((m.clone(), "2026-12-04".to_string()));
+                }
+            }
+        }
+        self.reject_moves.lock().unwrap().remove(&id);
+        self.best_choices.lock().unwrap().retain(|p| *p != id);
+        self.scores.lock().unwrap().remove(&id);
+        self.remove_photo(id)
+    }
+
+    fn deleted_media_date(&self, hash: &ContentHash) -> Result<Option<String>, CatalogError> {
+        Ok(self
+            .deleted_media
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(m, _)| m.hash == *hash)
+            .map(|(_, date)| date.clone()))
+    }
+
+    fn deleted_media_count(&self) -> Result<usize, CatalogError> {
+        Ok(self.deleted_media.lock().unwrap().len())
+    }
+
+    fn forget_deleted_media(&self) -> Result<usize, CatalogError> {
+        let mut deleted = self.deleted_media.lock().unwrap();
+        let n = deleted.len();
+        deleted.clear();
+        Ok(n)
     }
 }
 
@@ -1426,6 +1513,7 @@ impl crate::ports::sidecars::SidecarStore for MemorySidecars {
 
 /// Everything a test needs, with handles to inspect afterwards.
 pub struct TestWorld {
+    pub people: Arc<MemoryPeople>,
     pub fs: Arc<MemFs>,
     pub settings: Arc<MemorySettings>,
     pub catalog: Arc<MemoryCatalog>,
@@ -1588,13 +1676,15 @@ impl TestWorld {
     pub fn with_decoder(fs: MemFs, metadata: FakeMetadata, decoder: FakeDecoder) -> Self {
         let fs = Arc::new(fs);
         let _ = decoder.fs.set(Arc::clone(&fs));
+        let catalog: Arc<MemoryCatalog> = Arc::default();
         Self {
+            people: Arc::new(MemoryPeople::new(Arc::clone(&catalog))),
             decoder: Arc::new(decoder),
             sidecars: Arc::default(),
             pixels: Arc::default(),
             fs,
             settings: Arc::default(),
-            catalog: Arc::default(),
+            catalog,
             metadata: Arc::new(metadata),
             events: Arc::default(),
             pipeline: Arc::default(),
@@ -1637,6 +1727,7 @@ impl TestWorld {
             inference: Arc::new(FakeInference::new(&[])),
             models: Vec::new(),
             model_store: Arc::new(MemoryModelStore::default()),
+            people_store: self.people.clone(),
             pipeline_store: self.pipeline.clone(),
             watcher: self.watcher.clone(),
             critic: self.critic.clone(),
@@ -1839,6 +1930,20 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
         let mut n = 0;
         for (_, job) in &mut s.jobs {
             if job.stage == JobStage::Failed && ids.is_none_or(|ids| ids.contains(&job.id)) {
+                job.stage = JobStage::Queued;
+                job.error = None;
+                n += 1;
+            }
+        }
+        Ok(n)
+    }
+
+    fn requeue_deleted_duplicates(&self) -> Result<usize, CatalogError> {
+        use crate::ports::pipeline::JobStage;
+        let mut s = self.state.lock().unwrap();
+        let mut n = 0;
+        for (_, job) in &mut s.jobs {
+            if job.stage == JobStage::Duplicate && job.photo_id.is_none() {
                 job.stage = JobStage::Queued;
                 job.error = None;
                 n += 1;

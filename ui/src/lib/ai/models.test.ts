@@ -47,7 +47,7 @@ describe("Models", () => {
     models.handle({ type: "model_progress", ...view("installed") });
     expect(models.list[0]!.state).toBe("installed");
     // Other events are ignored.
-    models.handle({ type: "series_changed", series: 1, photos: 2 });
+    models.handle({ type: "series_changed", series: 1, photos: 2, leaves: 1 });
 
     await models.remove("clip");
     expect(models.error).toContain("cancel the download");
