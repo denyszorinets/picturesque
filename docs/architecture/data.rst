@@ -67,7 +67,11 @@ task that introduces them. The rest is in the schema today
    analyzer's version changes
    (:doc:`ADR-0011 </architecture/decisions/0011-resumable-background-analysis>`),
    or when the user asks (``stale``: the result stays in use until the
-   analyzer replaces it).
+   analyzer replaces it). The ``analysis_pending`` index (migration 0027)
+   holds only ``photo_id``, ``analyzer``, ``version`` and ``stale``, so the
+   "which photos need analysis?" query never reads the large results; the
+   query names it (``INDEXED BY``), as SQLite's planner ignores it
+   otherwise.
 
 ``scores`` (planned)
    Technical scores are stored as the ``technical`` analysis result

@@ -70,6 +70,10 @@ impl ImageDecoder for VipsDecoder {
     }
 }
 
+/// Largest edge asked of libvips; above it `vips_thumbnail` fails with
+/// "parameter width not set", so "full size" requests are clamped.
+const MAX_EDGE: u32 = 1 << 20;
+
 fn save_jpeg(
     source: &Path,
     format: MediaFormat,
@@ -79,7 +83,7 @@ fn save_jpeg(
     keep_metadata: bool,
     dest: &Path,
 ) -> Result<Rendered, String> {
-    let edge = i32::try_from(max_edge).map_err(|e| e.to_string())?;
+    let edge = i32::try_from(max_edge.min(MAX_EDGE)).map_err(|e| e.to_string())?;
     let (image, source_size) = match format {
         MediaFormat::Raw => render_raw(source, orientation, edge)?,
         MediaFormat::Xmp | MediaFormat::Acr => return Err("sidecars are not images".into()),
@@ -215,6 +219,23 @@ mod tests {
             .map(|(x, y)| (f64::from(*x) - f64::from(*y)).abs())
             .sum::<f64>()
             / a.len() as f64
+    }
+
+    #[test]
+    fn full_size_export_does_not_overflow_libvips() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("out.jpg");
+        let rendered = save_jpeg(
+            &fixture("orient_1.jpg"),
+            MediaFormat::Jpeg,
+            Orientation::Normal,
+            u32::MAX >> 1,
+            90,
+            true,
+            &dest,
+        )
+        .unwrap();
+        assert!(rendered.width > 0 && dest.exists());
     }
 
     #[test]

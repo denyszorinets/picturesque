@@ -7,7 +7,9 @@ use rusqlite::{params, params_from_iter};
 
 use super::{SqliteCatalog, storage};
 
-/// `p.id` lacks a current result from at least one of `analyzers`.
+/// `p.id` lacks a current result from at least one of `analyzers`. The
+/// `analysis_pending` index is named because SQLite ignores it otherwise;
+/// without it the query reads every stored result (#345).
 fn pending_clause(analyzers: &[AnalyzerId]) -> (String, Vec<Value>) {
     if analyzers.is_empty() {
         return ("0".into(), Vec::new());
@@ -18,7 +20,7 @@ fn pending_clause(analyzers: &[AnalyzerId]) -> (String, Vec<Value>) {
         .map(|a| {
             values.push(Value::Text(a.name.to_owned()));
             values.push(Value::Integer(a.version.into()));
-            "NOT EXISTS (SELECT 1 FROM analysis a WHERE a.photo_id = p.id AND a.analyzer = ? AND a.version = ? AND a.stale = 0)"
+            "NOT EXISTS (SELECT 1 FROM analysis a INDEXED BY analysis_pending WHERE a.photo_id = p.id AND a.analyzer = ? AND a.version = ? AND a.stale = 0)"
         })
         .collect();
     (format!("({})", clauses.join(" OR ")), values)

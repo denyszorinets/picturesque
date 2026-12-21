@@ -94,6 +94,7 @@ fn args(format: ExportFormat) -> ExportArgs {
         include_sidecars: None,
         max_edge: None,
         quality: None,
+        use_camera_jpeg: None,
     }
 }
 
@@ -300,6 +301,22 @@ fn exports_resized_jpegs() {
     assert!(read(&world, "/out/a.CR3").is_none());
     let calls = world.decoder.calls.lock().unwrap().clone();
     assert!(calls.contains(&(PathBuf::from("/lib/2026/a.JPG"), 1600)));
+}
+
+#[test]
+fn full_size_jpegs_copy_the_camera_jpeg() {
+    let (world, service, _) = world();
+    let status = service.run_now(args(ExportFormat::Jpeg)).unwrap();
+    assert_eq!(status.done, 2);
+    assert_eq!(read(&world, "/out/a.JPG").unwrap(), b"jpg a");
+    assert!(world.decoder.calls.lock().unwrap().is_empty());
+    service
+        .run_now(ExportArgs {
+            use_camera_jpeg: Some(false),
+            ..args(ExportFormat::Jpeg)
+        })
+        .unwrap();
+    assert!(read(&world, "/out/a.jpg").is_some());
 }
 
 #[test]
