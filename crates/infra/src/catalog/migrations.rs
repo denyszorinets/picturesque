@@ -96,6 +96,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0026_people_names",
         include_str!("migrations/0026_people_names.sql"),
     ),
+    (
+        "0027_analysis_pending_index",
+        include_str!("migrations/0027_analysis_pending_index.sql"),
+    ),
 ];
 
 /// Schema version after all migrations have run.
@@ -130,6 +134,30 @@ pub fn migrate(conn: &mut Connection) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pending-analysis query must stay on the covering index; reading
+    /// the stored results instead made imports crawl (#345).
+    #[test]
+    fn the_pending_analysis_query_uses_the_covering_index() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+        let plan: Vec<String> = conn
+            .prepare(
+                "EXPLAIN QUERY PLAN SELECT p.id FROM photo p WHERE NOT EXISTS \
+                 (SELECT 1 FROM analysis a INDEXED BY analysis_pending \
+                  WHERE a.photo_id = p.id AND a.analyzer = ?1 AND a.version = ?2 AND a.stale = 0)",
+            )
+            .unwrap()
+            .query_map(rusqlite::params!["sharpness", 1], |r| r.get(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(
+            plan.iter()
+                .any(|d| d.contains("COVERING INDEX analysis_pending")),
+            "{plan:?}"
+        );
+    }
 
     /// The 0/1 flag of 0019 becomes 'never' / 'ask'; no choice stays none.
     #[test]
