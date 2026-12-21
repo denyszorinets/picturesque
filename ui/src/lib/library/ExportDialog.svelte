@@ -51,6 +51,7 @@
     includeSidecars: boolean;
     maxEdge: number;
     quality: number;
+    useCameraJpeg: boolean;
   }
 
   function load(): Partial<Saved> {
@@ -72,6 +73,7 @@
   let includeRaw = $state(saved.includeRaw ?? true);
   let includeSidecars = $state(saved.includeSidecars ?? true);
   let maxEdge = $state(saved.maxEdge ?? 0);
+  let useCameraJpeg = $state(saved.useCameraJpeg ?? true);
   let quality = $state(saved.quality ?? 90);
   let status = $state<ExportStatus | null>(null);
   let error = $state<string | null>(null);
@@ -122,6 +124,7 @@
           includeSidecars,
           maxEdge,
           quality,
+          useCameraJpeg,
         } satisfies Saved),
       );
     } catch {
@@ -138,6 +141,7 @@
         include_sidecars: includeSidecars,
         max_edge: format === "jpeg" && maxEdge > 0 ? maxEdge : undefined,
         quality: format === "jpeg" ? quality : undefined,
+        use_camera_jpeg: format === "jpeg" ? useCameraJpeg : undefined,
       });
       // Progress may already have arrived (even the end of a small export).
       if (events === seen) status = started;
@@ -299,6 +303,16 @@
                 {/each}
               </select></label
             >
+            {#if maxEdge === 0}
+              <label class="radio"
+                ><input
+                  type="checkbox"
+                  bind:checked={useCameraJpeg}
+                  data-testid="export-camera-jpeg"
+                />
+                {t("export.cameraJpeg")}</label
+              >
+            {/if}
             <label class="radio"
               >{t("export.quality")}
               <input

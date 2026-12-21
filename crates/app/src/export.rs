@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use picturesque_core::decision::Flag;
+use picturesque_core::media::MediaFormat;
 use picturesque_core::photo::{Asset, Photo, PhotoId};
 use picturesque_core::template::{PathTemplate, TemplateValues, unique_stem};
 use serde::{Deserialize, Serialize};
@@ -37,6 +38,9 @@ use crate::settings::{Settings, SidecarNaming};
 /// File names when no template is given: the original names.
 pub const DEFAULT_NAMING: &str = "{name}.{ext}";
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
+
+/// Longest edge meaning "full size" (a sane bound libvips accepts).
+const FULL_SIZE: u32 = 1 << 20;
 
 /// What to write for each photo.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -80,6 +84,11 @@ pub struct ExportArgs {
     /// JPEG quality 1–100, default 90.
     #[ts(optional)]
     pub quality: Option<u8>,
+    /// JPEG at full size: copy the camera's own JPEG of a RAW+JPEG pair
+    /// instead of rendering a new one (default true). Ignored when
+    /// `max_edge` is set, as the file must then be resized.
+    #[ts(optional)]
+    pub use_camera_jpeg: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -155,6 +164,7 @@ struct Job {
     include_sidecars: bool,
     max_edge: u32,
     quality: u8,
+    use_camera_jpeg: bool,
 }
 
 /// Runs one export at a time in the background.
@@ -254,8 +264,9 @@ impl ExportService {
             template,
             include_raw: args.include_raw.unwrap_or(true),
             include_sidecars: args.include_sidecars.unwrap_or(true),
-            max_edge: args.max_edge.unwrap_or(u32::MAX >> 1),
+            max_edge: args.max_edge.unwrap_or(FULL_SIZE),
             quality: args.quality.unwrap_or(90),
+            use_camera_jpeg: args.use_camera_jpeg.unwrap_or(true) && args.max_edge.is_none(),
         })
     }
 
@@ -440,7 +451,12 @@ impl ExportService {
                     }
                 }
             }
-            ExportFormat::Jpeg => outputs.push((None, ".jpg".into())),
+            ExportFormat::Jpeg => match photo.assets.image() {
+                Some(jpeg) if job.use_camera_jpeg && jpeg.format == MediaFormat::Jpeg => {
+                    outputs.push((Some(jpeg), suffix(jpeg)));
+                }
+                _ => outputs.push((None, ".jpg".into())),
+            },
         }
         let stem = unique_stem(&rendered.stem, |candidate| {
             outputs

@@ -363,7 +363,8 @@ Commands
 ``start_export``
    ``{ "destination": "/home/me/Export", "query": { "flags": ["pick"] },
    "format": "jpeg", "naming": "{date}_{seq}.{ext}", "include_raw": true,
-   "include_sidecars": true, "max_edge": 2048, "quality": 90 }``; only
+   "include_sidecars": true, "max_edge": 2048, "quality": 90,
+   "use_camera_jpeg": true }``; only
    ``destination`` is required (default: the picks, originals, original
    names). Starts an export in the background (:doc:`/features/export`)
    and returns an ``ExportStatus``: ``{ "state": "running", "destination":

@@ -666,6 +666,8 @@ export const en = {
   "export.originals": "Originals, unchanged",
   "export.raw": "RAW files too",
   "export.sidecars": "XMP sidecars",
+  "export.cameraJpeg":
+    "Use the camera's JPEG when there is one (no re-encoding)",
   "export.jpeg": "JPEG",
   "export.size": "Size",
   "export.fullSize": "Full size",
