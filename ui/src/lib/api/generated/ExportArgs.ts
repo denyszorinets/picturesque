@@ -34,4 +34,10 @@ max_edge?: number,
 /**
  * JPEG quality 1–100, default 90.
  */
-quality?: number, };
+quality?: number, 
+/**
+ * JPEG at full size: copy the camera's own JPEG of a RAW+JPEG pair
+ * instead of rendering a new one (default true). Ignored when
+ * `max_edge` is set, as the file must then be resized.
+ */
+use_camera_jpeg?: boolean, };

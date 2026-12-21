@@ -35,6 +35,9 @@ Files
   upright, at **full size** or with its longest edge at most 4096, 2048 or
   1024 pixels (never enlarged), at the chosen quality (default 90). The
   photo's metadata (EXIF capture details, XMP, colour profile) is kept.
+  At full size, a RAW+JPEG pair's own camera JPEG is copied and verified
+  as it is, without re-encoding (option "Use the camera's JPEG", on by
+  default); resizing always renders a new file.
 
 Names
 -----
