@@ -30,6 +30,14 @@ test("tours the library once, and again from Settings", async ({
     );
   };
   await expect.poll(onScreen).toBe(true);
+  const firstPhoto = page.locator("[data-photo-id]").first();
+  await expect(firstPhoto).toBeVisible();
+  await expect
+    .poll(async () => {
+      const photo = (await firstPhoto.boundingBox())!;
+      return (await tour.boundingBox())!.y >= photo.y + photo.height;
+    })
+    .toBe(true);
 
   // Arrow keys and buttons move through it; the library ignores them.
   await page.keyboard.press("ArrowRight");

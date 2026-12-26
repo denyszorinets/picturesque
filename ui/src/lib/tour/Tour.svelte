@@ -57,7 +57,8 @@
     let top: number;
     if (below + h + GAP <= viewport.height) top = below;
     else if (above >= GAP) top = above;
-    else top = rect.top + GAP;
+    // Leave the first row visible when the timeline fills the window.
+    else top = rect.bottom - h - GAP;
     return `left: ${left}px; top: ${clamp(top, viewport.height - h - GAP)}px;`;
   });
 
