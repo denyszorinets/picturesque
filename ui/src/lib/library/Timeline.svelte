@@ -185,7 +185,7 @@
           <span class="muted">
             {[
               ...store.places(row.section),
-              `${row.section.count} photo${row.section.count === 1 ? "" : "s"}`,
+              t("count.photos", { count: row.section.count }),
             ].join(" · ")}
           </span>
         </div>

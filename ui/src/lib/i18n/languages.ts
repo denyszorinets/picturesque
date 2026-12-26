@@ -1,5 +1,6 @@
 import type { Message } from "./format";
 import { en } from "./messages/en";
+import { zhHans } from "./messages/zh-Hans";
 
 type English = typeof en;
 export type MessageKey = keyof English;
@@ -41,6 +42,7 @@ export const SOURCE_LANGUAGE = "en";
  * (docs/development/translations.rst). */
 export const LANGUAGES: Record<string, Language> = {
   en: { name: "English", messages: en },
+  "zh-Hans": { name: "简体中文", messages: zhHans },
 };
 
 export { en as sourceMessages };
