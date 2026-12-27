@@ -6,8 +6,8 @@
 //! be the full-resolution decode, not a preview. The constants were
 //! calibrated on 20 MP RAW files from one camera (Sony RX100 VII).
 //!
-//! Ported from <https://github.com/eanderson608/photo-tools>. Not used for
-//! the stored scores yet; see the `eval_sharpness` example.
+//! Ported from <https://github.com/eanderson608/photo-tools>. This is the
+//! stored sharpness of photos and faces.
 
 use std::f32::consts::PI;
 
@@ -24,6 +24,9 @@ const BEST_TILES: usize = 5;
 /// (width that scores 1, width that scores 0).
 const FRAME_WIDTHS: (f32, f32) = (3.6, 9.0);
 const FACE_WIDTHS: (f32, f32) = (4.0, 9.5);
+
+/// A brightened face with more grain than this cannot be judged.
+const MAX_FACE_GRAIN: f32 = 3.0;
 
 /// What makes a pixel part of a strong edge.
 #[derive(Debug, Clone, Copy)]
@@ -101,20 +104,48 @@ pub fn frame_edge_width(image: &RgbImage) -> Option<f32> {
 }
 
 /// Edge width inside `face` (a crop of the full-resolution image); `None`
-/// when it has too few edges to judge.
+/// when it has too few edges to judge. Grain makes false narrow edges, so
+/// check [`face_too_grainy`] first.
 pub fn face_edge_width(face: &RgbImage) -> Option<f32> {
+    let plane = face_plane(face)?;
+    let [across, down] = edge_widths(&plane, FACE_RULE);
+    let mut all = [across, down].concat();
+    (all.len() > 30).then(|| percentile(&mut all, 20.0))
+}
+
+/// Whether `face` is so grainy, typically dim and brightened, that its
+/// edges are mostly noise and its width means nothing.
+pub fn face_too_grainy(face: &RgbImage) -> bool {
+    face_plane(face).is_some_and(|plane| grain(&plane) > MAX_FACE_GRAIN)
+}
+
+/// The face at its measuring size, brightened if dim.
+fn face_plane(face: &RgbImage) -> Option<Plane> {
     let mut plane = Plane::of(&shrink_to(face, FACE_EDGE));
     if plane.w < 3 || plane.h < 3 {
         return None;
     }
-    // Brighten dim faces.
     let gain = 220.0 / percentile(&mut plane.data.clone(), 99.0).max(1.0);
     for v in &mut plane.data {
         *v = (*v * gain).min(255.0);
     }
-    let [across, down] = edge_widths(&plane, FACE_RULE);
-    let mut all = [across, down].concat();
-    (all.len() > 30).then(|| percentile(&mut all, 20.0))
+    Some(plane)
+}
+
+/// Pixel-to-pixel noise: the typical second difference, which smooth shading
+/// and straight edges leave near zero.
+fn grain(plane: &Plane) -> f32 {
+    let w = plane.w;
+    let mut found = Vec::new();
+    for y in 1..plane.h - 1 {
+        for x in 1..w - 1 {
+            let row = |y: usize| {
+                plane.data[y * w + x - 1] - 2.0 * plane.data[y * w + x] + plane.data[y * w + x + 1]
+            };
+            found.push((row(y - 1) - 2.0 * row(y) + row(y + 1)).abs());
+        }
+    }
+    percentile(&mut found, 50.0) / 4.05
 }
 
 /// Frame width as a score in `0.0..=1.0`; 0 when it could not be measured.
