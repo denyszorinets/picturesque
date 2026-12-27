@@ -58,9 +58,9 @@
             {#each group.items as item (item.keys.join("+") + item.action)}
               <dt>
                 {#each item.keys as key, i (i)}
-                  {#if i > 0}<span class="plus">+</span>{/if}<kbd
-                    >{placeholder(key)}</kbd
-                  >
+                  {#if i > 0}<span class="separator"
+                      >{item.alternatives ? "/" : "+"}</span
+                    >{/if}<kbd>{placeholder(key)}</kbd>
                 {/each}
               </dt>
               <dd>{t(item.action)}</dd>
@@ -163,7 +163,7 @@
     text-align: center;
   }
 
-  .plus {
+  .separator {
     margin: 0 0.15em;
     color: var(--muted);
   }

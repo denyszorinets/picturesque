@@ -118,7 +118,7 @@
       })}
     </p>
     <h3>{t(step.title)}</h3>
-    <p>{t(step.text)}</p>
+    <p class="instructions">{t(step.text)}</p>
     <footer>
       <button class="link" onclick={onend}>{t("tour.skip")}</button>
       <span class="spacer"></span>
@@ -160,6 +160,8 @@
     position: fixed;
     z-index: 41;
     max-width: calc(100vw - 2rem);
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
@@ -169,6 +171,12 @@
 
   .tour p {
     margin: 0;
+  }
+
+  /* Translations can align shortcuts and actions with a tab. */
+  .instructions {
+    white-space: pre-wrap;
+    tab-size: 5.5em;
   }
 
   .count {

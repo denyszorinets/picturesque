@@ -2,10 +2,12 @@ import type { MessageKey } from "../i18n";
 
 type HelpKey = MessageKey & `help.${string}`;
 
-/** One keyboard shortcut: keys pressed together, and what they do. */
+/** One row of the shortcut guide. */
 export interface Shortcut {
   /** Key caps; "key" and "arrow" are placeholders shown translated. */
   keys: string[];
+  /** Each key works on its own, rather than as part of a chord. */
+  alternatives?: boolean;
   action: HelpKey;
 }
 
@@ -37,7 +39,11 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["P"], action: "help.culling.pick" },
       { keys: ["X"], action: "help.culling.reject" },
       { keys: ["U"], action: "help.culling.unflag" },
-      { keys: ["↑", "↓"], action: "help.culling.pickRejectLoupeAnd" },
+      {
+        keys: ["↑", "↓"],
+        alternatives: true,
+        action: "help.culling.pickRejectLoupeAnd",
+      },
       { keys: ["1–5"], action: "help.culling.rate1To5" },
       { keys: ["0"], action: "help.culling.clearTheRating" },
       { keys: ["Shift", "key"], action: "help.culling.decideThenGoTo" },
@@ -51,6 +57,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
     items: [
       {
         keys: ["←", "→", "↑", "↓"],
+        alternatives: true,
         action: "help.moving.moveThroughThePhotos",
       },
       { keys: ["Shift", "arrow"], action: "help.moving.extendTheSelection" },
@@ -77,7 +84,11 @@ export const SHORTCUTS: ShortcutGroup[] = [
     id: "Loupe",
     title: "help.group.loupe",
     items: [
-      { keys: ["←", "→"], action: "help.loupe.previousOrNextPhoto" },
+      {
+        keys: ["←", "→"],
+        alternatives: true,
+        action: "help.loupe.previousOrNextPhoto",
+      },
       { keys: ["Z"], action: "help.loupe.zoomTo100" },
       { keys: ["I"], action: "help.loupe.showOrHideThe" },
       { keys: ["R"], action: "help.loupe.switchBetweenTheRaw" },
@@ -88,12 +99,24 @@ export const SHORTCUTS: ShortcutGroup[] = [
     id: "Compare",
     title: "help.group.compare",
     items: [
-      { keys: ["←", "→"], action: "help.compare.previousOrNextPhoto" },
+      {
+        keys: ["←", "→"],
+        alternatives: true,
+        action: "help.compare.previousOrNextPhoto",
+      },
       { keys: ["L"], action: "help.compare.show2Or4" },
       { keys: ["Z"], action: "help.compare.zoomAllPhotosTogether" },
       { keys: ["Shift", "arrow"], action: "help.compare.panWhileZoomed" },
-      { keys: ["P", "X", "B"], action: "help.compare.pickRejectOrChoose" },
-      { keys: ["↑", "↓"], action: "help.compare.pickOrReject" },
+      {
+        keys: ["P", "X", "B"],
+        alternatives: true,
+        action: "help.compare.pickRejectOrChoose",
+      },
+      {
+        keys: ["↑", "↓"],
+        alternatives: true,
+        action: "help.compare.pickOrReject",
+      },
       { keys: ["Esc"], action: "help.compare.backToTheTimeline" },
     ],
   },

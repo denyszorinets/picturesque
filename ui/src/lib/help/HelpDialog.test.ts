@@ -59,6 +59,14 @@ describe("HelpDialog", () => {
     expect(within(culling).getByText("Pick")).toBeInTheDocument();
   });
 
+  it("distinguishes individual keys from combinations", () => {
+    render(HelpDialog, { onclose: vi.fn() });
+    expect(screen.getByTestId("shortcuts-Compare")).toHaveTextContent("P/X/B");
+    expect(screen.getByTestId("shortcuts-Culling")).toHaveTextContent(
+      "Ctrl+Shift+Z",
+    );
+  });
+
   it("opens the guides in the browser", async () => {
     render(HelpDialog, { onclose: vi.fn() });
 

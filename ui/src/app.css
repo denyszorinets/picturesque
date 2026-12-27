@@ -215,6 +215,12 @@ code {
   color: var(--muted);
 }
 
+/* Keep paragraph breaks in longer Chinese instructions. */
+p:lang(zh-Hans) {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+
 .error-text {
   color: var(--danger);
 }
