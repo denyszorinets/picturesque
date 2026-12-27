@@ -377,6 +377,11 @@
     font-size: 0.8rem;
   }
 
+  .keys:lang(zh-Hans) {
+    white-space: pre-wrap;
+    tab-size: 5em;
+  }
+
   @media (max-width: 900px) {
     .info {
       display: none;
