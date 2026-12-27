@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReanalyzeResult } from "../api";
 import Reanalyze from "./Reanalyze.svelte";
 import { waitingNote } from "./models";
+import { i18n } from "../i18n";
 
 afterEach(cleanup);
 
@@ -13,6 +14,24 @@ function setup(result: ReanalyzeResult) {
 }
 
 describe("waitingNote", () => {
+  it("translates the missing features and keeps unknown names", () => {
+    i18n.choose("zh-Hans");
+    try {
+      expect(
+        waitingNote([
+          "AI scores and similar photos",
+          "faces and closed eyes",
+          "people and poses",
+          "new feature",
+        ]),
+      ).toContain(
+        "美感评分与相似照片查找、人脸与闭眼检测、人物与姿势识别、new feature",
+      );
+    } finally {
+      i18n.choose(null);
+    }
+  });
+
   it("is empty when no analysis waits for a model", () => {
     expect(waitingNote([])).toBeNull();
   });

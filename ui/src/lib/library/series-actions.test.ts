@@ -82,6 +82,24 @@ function setup(photos = [photo(1), photo(2), photo(3)]) {
 }
 
 describe("SeriesActions", () => {
+  it("compares the time group when the current view contains only one shot", async () => {
+    const { api, actions, cursor } = setup();
+    api.photoSeries.mockResolvedValue(series([2], { photo_ids: [1, 2, 3] }));
+    cursor.open(1);
+    await actions.openCompare();
+    expect(actions.compare).toEqual({ ids: [1, 2, 3], activeId: 2 });
+    expect(cursor.loupe).toBeNull();
+  });
+
+  it("reports a stale group instead of silently ignoring compare", async () => {
+    const { api, actions, selection } = setup();
+    api.photoSeries.mockResolvedValue(series([1]));
+    selection.click(0);
+    await actions.openCompare();
+    expect(actions.error).toMatch(/series/i);
+    expect(actions.compare).toBeNull();
+  });
+
   it("compares the target photo's series, best first, closing the loupe", async () => {
     const { cursor, actions } = setup();
     cursor.open(0);

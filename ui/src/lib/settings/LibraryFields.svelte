@@ -2,6 +2,7 @@
   import { T, t } from "../i18n";
   import type { TemplatePresetView, TemplatePreview } from "../api";
   import PathInput from "../components/PathInput.svelte";
+  import { exampleLabel, presetLabel } from "./templates";
   import type { SettingsForm } from "./settings-form.svelte";
 
   interface Props {
@@ -43,7 +44,7 @@
     onchange={(e) => choosePreset(e.currentTarget.value)}
   >
     {#each presets as preset (preset.id)}
-      <option value={preset.id}>{preset.label}</option>
+      <option value={preset.id}>{presetLabel(preset)}</option>
     {/each}
     <option value="custom" disabled={presetId !== "custom"}
       >{t("settings.custom")}</option
@@ -65,7 +66,7 @@
     <ul class="examples" data-testid="template-preview">
       {#each preview.examples as example (example.description)}
         <li>
-          <span class="muted">{example.description}</span>
+          <span class="muted">{exampleLabel(example.description)}</span>
           {#each example.paths as path (path)}
             <code>{path}</code>
           {/each}
