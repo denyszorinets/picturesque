@@ -42,6 +42,22 @@ Downloaded with the face models (:ref:`features-ai-faces`); not bundled.
    pinned to commit ``3d708243``
 :Licence: `Apache-2.0 <https://github.com/opencv/opencv_zoo/blob/main/models/face_recognition_sface/LICENSE>`_
 
+OCEC eye-state classifier
+-------------------------
+
+Downloaded with the face models (:ref:`features-ai-faces`); not bundled.
+
+:Source: `OCEC <https://github.com/PINTO0309/OCEC>`_ by Katsuya Hyodo, large
+   variant (``ocec_l.onnx``, 6,372,200 bytes, SHA-256 ``de9b8031…53c7c7f9``),
+   from the repository's ``onnx`` release. Release assets cannot be pinned
+   to a commit; the checksum pins the file.
+:Licence: `MIT <https://github.com/PINTO0309/OCEC/blob/main/LICENSE>`_ (the
+   repository's licence; no separate licence is given for the weights)
+:Training data: `Open and Closed Eyes Dataset
+   <https://huggingface.co/datasets/MichalMlodawski/closed-open-eyes>`_ by
+   Michał Młodawski (2024), licensed
+   `ODC-By 1.0 <https://opendatacommons.org/licenses/by/1-0/>`_
+
 Heroicons
 ---------
 

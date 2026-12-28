@@ -5,6 +5,7 @@
 //!     PICTURESQUE_FACE_DETECTOR=/path/face_detection_yunet_2023mar.onnx \
 //!     PICTURESQUE_FACE_MESH=/path/mesh.onnx \
 //!     PICTURESQUE_FACE_ID=/path/face_recognition_sface_2021dec.onnx \
+//!     PICTURESQUE_EYE_STATE=/path/ocec_l.onnx \
 //!     cargo test -p picturesque-infra --test faces -- --ignored
 
 use std::path::{Path, PathBuf};
@@ -12,12 +13,16 @@ use std::sync::Arc;
 
 use picturesque_app::analysis::faces::{FaceAnalyzer, signatures};
 use picturesque_app::api::{Api, AppContext};
-use picturesque_app::models::{FACE_DETECTOR_FILE, FACE_ID_FILE, FACE_MESH_FILE, FACES};
+use picturesque_app::models::{
+    EYE_STATE_FILE, FACE_DETECTOR_FILE, FACE_ID_FILE, FACE_MESH_FILE, FACES,
+};
 use picturesque_app::ports::catalog::PhotoCatalog;
 use picturesque_app::ports::events::NoEvents;
+use picturesque_app::ports::inference::{InferenceEngine, ModelSource, ProviderChoice, Tensor};
 use picturesque_app::ports::models::{ModelFile, ModelSpec};
 use picturesque_app::ports::settings::SettingsStore;
 use picturesque_app::settings::Settings;
+use picturesque_core::eyes::{EYE_HEIGHT, EYE_WIDTH};
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::people::{Grade, People};
@@ -56,8 +61,33 @@ fn spec(models: &Path, files: &[(&str, PathBuf)]) -> ModelSpec {
     }
 }
 
+/// The eye classifier takes a batch of both eyes at the size `core::eyes`
+/// crops them, and answers one probability per eye. Guards the fallback to
+/// the eye aspect ratio from hiding a mismatch.
 #[test]
-#[ignore = "needs the face models (PICTURESQUE_FACE_DETECTOR, PICTURESQUE_FACE_MESH, PICTURESQUE_FACE_ID)"]
+#[ignore = "needs the eye classifier (PICTURESQUE_EYE_STATE)"]
+fn eye_classifier_takes_two_eye_crops() {
+    let path =
+        PathBuf::from(std::env::var_os("PICTURESQUE_EYE_STATE").expect("PICTURESQUE_EYE_STATE"));
+    let engine = picturesque_infra::inference::OrtEngine::new(1);
+    let model = engine
+        .load(ModelSource::File(&path), ProviderChoice::Cpu)
+        .unwrap();
+    let (h, w) = (EYE_HEIGHT as usize, EYE_WIDTH as usize);
+    let outputs = model
+        .run(vec![Tensor::f32(
+            "images",
+            &[2, 3, h, w],
+            vec![0.5; 2 * 3 * h * w],
+        )])
+        .unwrap();
+    let open = outputs[0].as_f32().unwrap();
+    assert_eq!(open.len(), 2, "{open:?}");
+    assert!(open.iter().all(|p| (0.0..=1.0).contains(p)), "{open:?}");
+}
+
+#[test]
+#[ignore = "needs the face models (PICTURESQUE_FACE_DETECTOR, PICTURESQUE_FACE_MESH, PICTURESQUE_FACE_ID, PICTURESQUE_EYE_STATE)"]
 fn closed_eye_fixtures_are_detected() {
     let var = |name: &str| PathBuf::from(std::env::var_os(name).expect(name));
     let dir = tempfile::tempdir().unwrap();
@@ -70,6 +100,7 @@ fn closed_eye_fixtures_are_detected() {
             (FACE_DETECTOR_FILE, var("PICTURESQUE_FACE_DETECTOR")),
             (FACE_MESH_FILE, var("PICTURESQUE_FACE_MESH")),
             (FACE_ID_FILE, var("PICTURESQUE_FACE_ID")),
+            (EYE_STATE_FILE, var("PICTURESQUE_EYE_STATE")),
         ],
     );
     let catalog = Arc::new(SqliteCatalog::open_in_memory().unwrap());

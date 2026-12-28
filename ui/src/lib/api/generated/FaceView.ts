@@ -13,7 +13,8 @@ x: number, y: number, width: number, height: number,
  */
 score: number, 
 /**
- * `true`/`false` when the eyes could be judged, else `null`.
+ * `true`/`false` when the eyes could be judged, else `null`: by the
+ * OCEC classifier, or by the eye aspect ratio for eyes too small for it.
  */
 eyes_closed: boolean | null, 
 /**

@@ -165,7 +165,10 @@ vocabulary is rebuilt from the merge list, as in OpenAI's reference code).
 233 KB) and the **MediaPipe Face Landmarker** mesh (Apache-2.0, converted to
 ONNX, 5 MB), from whose eyelid landmarks the eye aspect ratio tells open
 from closed eyes. Eye-state classifiers found on Hugging Face were licensed
-non-commercially (CC BY-NC-ND) and could not be used.
+non-commercially (CC BY-NC-ND) and could not be used. :issue:`351` added
+**OCEC** (MIT, 6.4 MB), an open/closed eye classifier run on eye crops
+placed by the face mesh, because the eye aspect ratio misjudged travel
+photos; the ratio remains the fallback for eyes too small to crop.
 
 Follow-up
 ~~~~~~~~~
