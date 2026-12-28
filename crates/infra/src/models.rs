@@ -3,6 +3,8 @@
 //! Files are downloaded over HTTPS to a temporary name next to their final
 //! place while being hashed, and renamed into place only when their size
 //! and SHA-256 match the manifest, so a stored file is always complete.
+//! A file that an earlier version of the model already has, with the same
+//! name, size and SHA-256, is copied from there instead of downloaded.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -41,6 +43,24 @@ impl HttpModelStore {
     }
 }
 
+/// The SHA-256 of what `reader` yields, in lowercase hex.
+fn sha256_hex(reader: &mut impl Read) -> std::io::Result<String> {
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 256 * 1024];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
 /// `name` as a relative path that stays inside the model's folder.
 fn relative(name: &str) -> Option<PathBuf> {
     let path = Path::new(name);
@@ -51,6 +71,39 @@ fn relative(name: &str) -> Option<PathBuf> {
 
 fn io(e: impl std::fmt::Display) -> FetchError {
     FetchError::Io(e.to_string())
+}
+
+impl HttpModelStore {
+    /// Copies `file` to `part` from another version of the model that has
+    /// it unchanged (same size and SHA-256); `false` when none has.
+    fn reuse(&self, model: &ModelSpec, file: &ModelFile, part: &Path) -> bool {
+        let Ok(versions) = fs::read_dir(self.root.join(&model.id)) else {
+            return false;
+        };
+        let current = self.version_dir(model);
+        for version in versions.flatten() {
+            let candidate = version.path().join(&file.name);
+            if version.path() == current
+                || !fs::metadata(&candidate).is_ok_and(|m| m.is_file() && m.len() == file.size)
+            {
+                continue;
+            }
+            let same = fs::File::open(&candidate)
+                .and_then(|mut f| sha256_hex(&mut f))
+                .is_ok_and(|d| d.eq_ignore_ascii_case(&file.sha256));
+            // Copied, then checked again: the copy is what is kept.
+            if same
+                && fs::copy(&candidate, part).is_ok()
+                && fs::File::open(part)
+                    .and_then(|mut f| sha256_hex(&mut f))
+                    .is_ok_and(|d| d.eq_ignore_ascii_case(&file.sha256))
+            {
+                return true;
+            }
+            let _ = fs::remove_file(part);
+        }
+        false
+    }
 }
 
 impl ModelStore for HttpModelStore {
@@ -82,6 +135,11 @@ impl ModelStore for HttpModelStore {
             ".{}.part",
             dest.file_name().expect("file name").to_string_lossy()
         ));
+
+        if self.reuse(model, file, &part) {
+            progress(file.size);
+            return fs::rename(&part, &dest).map_err(io);
+        }
 
         let result = (|| {
             let response = self
@@ -179,5 +237,74 @@ mod tests {
         let timeouts = store.agent.config().timeouts();
         assert_eq!(timeouts.recv_body, Some(Duration::from_secs(60 * 60)));
         assert_eq!(timeouts.connect, Some(Duration::from_secs(20)));
+    }
+
+    fn spec(version: u32, files: &[(&str, &[u8])]) -> ModelSpec {
+        ModelSpec {
+            id: "faces".into(),
+            name: "faces".into(),
+            purpose: String::new(),
+            version,
+            license: "MIT".into(),
+            license_url: String::new(),
+            homepage: String::new(),
+            files: files
+                .iter()
+                .map(|(name, bytes)| ModelFile {
+                    name: (*name).into(),
+                    // Nothing listens here: a download would fail.
+                    url: "http://127.0.0.1:9/unused".into(),
+                    sha256: sha256_hex(&mut &bytes[..]).unwrap(),
+                    size: bytes.len() as u64,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn a_new_version_reuses_unchanged_files_and_downloads_the_rest() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = HttpModelStore::new(dir.path().to_path_buf());
+        let old = spec(2, &[("mesh.onnx", b"mesh"), ("id.onnx", b"old id")]);
+        for f in &old.files {
+            let path = store.path(&old, f);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(
+                path,
+                if f.name == "mesh.onnx" {
+                    "mesh"
+                } else {
+                    "old id"
+                },
+            )
+            .unwrap();
+        }
+        // Same mesh; a changed file of the same name; a new file.
+        let new = spec(
+            3,
+            &[
+                ("mesh.onnx", b"mesh"),
+                ("id.onnx", b"new id"),
+                ("eyes.onnx", b"eyes"),
+            ],
+        );
+        let mut seen = 0;
+        store
+            .fetch(&new, &new.files[0], &mut |n| {
+                seen = n;
+                true
+            })
+            .unwrap();
+        assert_eq!(seen, 4);
+        assert!(store.has(&new, &new.files[0]));
+        assert_eq!(fs::read(store.path(&new, &new.files[0])).unwrap(), b"mesh");
+        // Not reused: its checksum differs, so it would be downloaded.
+        for f in &new.files[1..] {
+            let err = store.fetch(&new, f, &mut |_| true).unwrap_err();
+            assert!(matches!(err, FetchError::Network(_)), "{err:?}");
+            assert!(!store.has(&new, f));
+        }
+        // The old version is untouched until pruned.
+        assert!(store.has(&old, &old.files[0]));
     }
 }

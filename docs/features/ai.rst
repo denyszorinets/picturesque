@@ -591,8 +591,9 @@ every photo and judges each one:
   0.17 closed) decides instead. Eyes are judged only on faces at least 40
   pixels tall in the 1024-pixel analysis image, and only when the face mesh
   is confident it sees a face; otherwise they are left undecided rather
-  than guessed (:issue:`351`: analyzer ``faces`` version 5; the face models
-  are downloaded again once, and faces are re-analyzed once).
+  than guessed (:issue:`351`: analyzer ``faces`` version 5; only the new 6.4 MB
+  file is downloaded, unchanged face model files are reused, and faces are
+  re-analyzed once).
 - **Face sharpness.** The technical sharpness measure
   (:doc:`/reference/quality-scores`) applied to the face alone, so a photo
   whose background is sharp but whose face is soft is caught.
