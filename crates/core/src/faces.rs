@@ -13,7 +13,7 @@ pub const MIN_SCORE: f32 = 0.6;
 const NMS_IOU: f32 = 0.3;
 /// The face-mesh crop is this much larger than the detected box's longer
 /// side (1.25 gave the face mesh the most confidence on the fixtures).
-const CROP_SCALE: f32 = 1.25;
+pub(crate) const CROP_SCALE: f32 = 1.25;
 
 /// A face found by the detector, in pixels of the analyzed image.
 #[derive(Debug, Clone, Copy, PartialEq)]

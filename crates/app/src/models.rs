@@ -38,6 +38,8 @@ pub const FACE_DETECTOR_FILE: &str = "face_detection_yunet_2023mar.onnx";
 pub const FACE_MESH_FILE: &str = "face_mesh.onnx";
 /// SFace face recognition, to tell people apart in series.
 pub const FACE_ID_FILE: &str = "face_recognition_sface_2021dec.onnx";
+/// OCEC, which tells open from closed eyes in an eye crop.
+pub const EYE_STATE_FILE: &str = "ocec_l.onnx";
 
 /// RTMO-s body pose estimation (`analysis::pose`).
 pub const POSE: &str = "pose";
@@ -108,11 +110,11 @@ pub fn catalog() -> Vec<ModelSpec> {
         },
         ModelSpec {
             id: FACES.into(),
-            name: "YuNet face detector, MediaPipe face mesh and SFace".into(),
+            name: "YuNet face detector, MediaPipe face mesh, SFace and OCEC".into(),
             purpose: "Finds faces, checks whether eyes are closed and faces are sharp, and tells \
                       people apart so a series never mixes two people."
                 .into(),
-            version: 2,
+            version: 3,
             license: "MIT AND Apache-2.0".into(),
             license_url:
                 "https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE"
@@ -150,6 +152,17 @@ pub fn catalog() -> Vec<ModelSpec> {
                     sha256: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
                         .into(),
                     size: 38_696_353,
+                },
+                ModelFile {
+                    // OCEC-L open/closed eye classifier (MIT), trained on the
+                    // ODC-By "closed-open-eyes" dataset. Release assets cannot
+                    // be pinned to a commit; the checksum pins the file.
+                    name: EYE_STATE_FILE.into(),
+                    url: "https://github.com/PINTO0309/OCEC/releases/download/onnx/ocec_l.onnx"
+                        .into(),
+                    sha256: "de9b8031f8b521a862d8cff55ba88c2fccab6ac96484ba53154dd12c53c7c7f9"
+                        .into(),
+                    size: 6_372_200,
                 },
             ],
         },

@@ -1,12 +1,15 @@
 //! Faces, closed eyes and face sharpness (`docs/features/ai.rst`).
 //!
-//! YuNet finds faces; for each, the MediaPipe face mesh places landmarks,
-//! from which the eye aspect ratio tells open from closed eyes. Face
+//! YuNet finds faces; for each, the MediaPipe face mesh places landmarks.
+//! The OCEC classifier tells open from closed eyes on crops around the
+//! eyes; where an eye is too small for it, the eye aspect ratio of the
+//! landmarks decides. Face
 //! sharpness uses the technical sharpness measure on the face alone, so a
 //! photo with a sharp background but a soft face is caught.
 
 use std::sync::Arc;
 
+use picturesque_core::eyes::{EYE_HEIGHT, EYE_WIDTH, eye_boxes, eye_input, eyes_closed};
 use picturesque_core::face_id::{IDENTITY_SIZE, identity_input, signature};
 use picturesque_core::faces::{
     DETECTOR_SIZE, Detection, DetectorLevel, MESH_MIN_PRESENCE, MESH_SIZE, decode_detections,
@@ -21,13 +24,15 @@ use ts_rs::TS;
 
 use super::{AnalysisInput, Analyzer};
 use crate::models::{
-    FACE_DETECTOR_FILE, FACE_ID_FILE, FACE_MESH_FILE, FACES, LoadedModel, ModelService,
+    EYE_STATE_FILE, FACE_DETECTOR_FILE, FACE_ID_FILE, FACE_MESH_FILE, FACES, LoadedModel,
+    ModelService,
 };
 use crate::ports::catalog::AnalyzerId;
 use crate::ports::inference::{InferenceEngine, Tensor};
 use crate::ports::settings::SettingsStore;
 
-/// Eyes are closed when their mean aspect ratio is below this. On the
+/// Without the classifier, eyes are closed when their mean aspect ratio is
+/// below this. On the
 /// fixtures open eyes measured 0.21–0.36, closed ones 0.09–0.14.
 pub const CLOSED_EYES: f32 = 0.17;
 /// Faces smaller than this (pixels of the 1024-pixel analysis image) are
@@ -47,7 +52,8 @@ pub struct FaceView {
     pub height: f32,
     /// Detector confidence, 0–1.
     pub score: f32,
-    /// `true`/`false` when the eyes could be judged, else `null`.
+    /// `true`/`false` when the eyes could be judged, else `null`: by the
+    /// OCEC classifier, or by the eye aspect ratio for eyes too small for it.
     pub eyes_closed: Option<bool>,
     /// Mean eye aspect ratio (about 0.3 open, under 0.17 closed).
     pub eye_openness: Option<f32>,
@@ -104,12 +110,13 @@ pub struct FaceAnalyzer {
     detector: LoadedModel,
     mesh: LoadedModel,
     identity: LoadedModel,
+    eyes: LoadedModel,
 }
 
 impl FaceAnalyzer {
     pub const ID: AnalyzerId = AnalyzerId {
         name: "faces",
-        version: 4,
+        version: 5,
     };
 
     pub fn new(
@@ -132,7 +139,14 @@ impl FaceAnalyzer {
                 FACES,
                 FACE_MESH_FILE,
             ),
-            identity: LoadedModel::new(models, engine, settings, FACES, FACE_ID_FILE),
+            identity: LoadedModel::new(
+                Arc::clone(&models),
+                Arc::clone(&engine),
+                Arc::clone(&settings),
+                FACES,
+                FACE_ID_FILE,
+            ),
+            eyes: LoadedModel::new(models, engine, settings, FACES, EYE_STATE_FILE),
         }
     }
 
@@ -187,12 +201,38 @@ impl FaceAnalyzer {
         let Some(landmarks) = landmarks.filter(|_| presence >= MESH_MIN_PRESENCE) else {
             return Ok((presence, None));
         };
+        let eye_openness = eye_openness(landmarks).map(|(right, left)| (right + left) / 2.0);
         let read = MeshRead {
-            eye_openness: eye_openness(landmarks).map(|(right, left)| (right + left) / 2.0),
+            eyes_closed: self
+                .classify_eyes(image, face, landmarks)
+                .or(eye_openness.map(|e| e < CLOSED_EYES)),
+            eye_openness,
             yaw: head_yaw(landmarks),
             signature: self.signature(image, face, landmarks),
         };
         Ok((presence, Some(read)))
+    }
+
+    /// Whether the classifier finds the eyes closed; `None` when the eyes
+    /// are too small or the model fails, so the eye aspect ratio decides
+    /// instead.
+    fn classify_eyes(&self, image: &RgbImage, face: &Detection, landmarks: &[f32]) -> Option<bool> {
+        let boxes = eye_boxes(landmarks, face)?;
+        let [right, left] = &boxes;
+        let mut input = eye_input(image, right);
+        input.extend(eye_input(image, left));
+        let (h, w) = (EYE_HEIGHT as usize, EYE_WIDTH as usize);
+        let outputs = self
+            .eyes
+            .get()
+            .ok()?
+            .run(vec![Tensor::f32("images", &[2, 3, h, w], input)])
+            .ok()?;
+        let open = outputs.first().and_then(Tensor::as_f32)?;
+        match open {
+            [r, l] if r.is_finite() && l.is_finite() => Some(eyes_closed([*r, *l], &boxes)),
+            _ => None,
+        }
     }
 
     /// Who the face looks like, as a unit-length vector; `None` when the
@@ -213,6 +253,7 @@ impl FaceAnalyzer {
 
 /// What the face mesh says about one face.
 struct MeshRead {
+    eyes_closed: Option<bool>,
     eye_openness: Option<f32>,
     yaw: Option<f32>,
     signature: Option<Vec<f32>>,
@@ -273,7 +314,7 @@ impl Analyzer for FaceAnalyzer {
                 width: width / w,
                 height: height / h,
                 score: face.score,
-                eyes_closed: eye_openness.map(|e| e < CLOSED_EYES),
+                eyes_closed: read.as_ref().and_then(|r| r.eyes_closed),
                 eye_openness,
                 yaw: read.as_ref().and_then(|r| r.yaw),
                 sharpness: if crop.width() >= 8 && crop.height() >= 8 {

@@ -92,8 +92,8 @@ Available models:
      - 496 MB
      - Text search (with the image encoder)
    * - YuNet face detector (MIT), MediaPipe face mesh and SFace face
-       recognition (Apache-2.0)
-     - 44 MB
+       recognition (Apache-2.0), OCEC eye-state classifier (MIT)
+     - 50 MB
      - Faces, closed eyes, face sharpness, and telling people apart in
        series
    * - RTMO-s body7 pose model (OpenMMLab; Apache-2.0)
@@ -581,12 +581,19 @@ every photo and judges each one:
   real face the mesh cannot place (a strong profile, sunglasses, a mask) and
   that the detector is less sure of may be dropped too; the pose model
   still finds the person.
-- **Closed eyes.** The face mesh places landmarks on the eyelids; the
-  *eye aspect ratio* (the lids' opening relative to the eye's width) is
-  about 0.3 for open eyes and falls under 0.17 when they close. Eyes are
-  judged only on faces at least 40 pixels tall in the 1024-pixel analysis
-  image, and only when the face mesh is confident it sees a face; otherwise
-  they are left undecided rather than guessed.
+- **Closed eyes.** The face mesh places the corners of each eye; a crop
+  around each eye goes to `OCEC <https://github.com/PINTO0309/OCEC>`_, a
+  small classifier trained on eye crops, which tells how likely the eye is
+  open. Both eyes count, each by its width, so on a turned head the far,
+  foreshortened eye (often half hidden by the nose) weighs less; below an
+  average of 0.5 the eyes are closed. Where an eye is under 6 pixels wide,
+  the *eye aspect ratio* of the eyelid landmarks (about 0.3 open, under
+  0.17 closed) decides instead. Eyes are judged only on faces at least 40
+  pixels tall in the 1024-pixel analysis image, and only when the face mesh
+  is confident it sees a face; otherwise they are left undecided rather
+  than guessed (:issue:`351`: analyzer ``faces`` version 5; only the new 6.4 MB
+  file is downloaded, unchanged face model files are reused, and faces are
+  re-analyzed once).
 - **Face sharpness.** The technical sharpness measure
   (:doc:`/reference/quality-scores`) applied to the face alone, so a photo
   whose background is sharp but whose face is soft is caught.
@@ -596,7 +603,7 @@ every photo and judges each one:
   head yaw and drops animal faces; faces are re-analyzed once after the
   update, and people are regrouped as it goes, so they fill in again while
   the re-analysis runs, and the face models are one download
-  of 44 MB). Series use it to keep two people apart
+  of 50 MB). Series use it to keep two people apart
   (:ref:`features-series-hierarchy`). Signatures never leave the device
   and are not shown. Only faces at least 40 pixels tall get one.
 - **People.** After analysis, faces are also grouped into people across
