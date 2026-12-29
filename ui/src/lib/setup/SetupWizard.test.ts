@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImportSource, Settings } from "../api";
 import SetupWizard from "./SetupWizard.svelte";
+import { i18n } from "../i18n";
 
 const SETTINGS: Settings = {
   library_root: null,
@@ -52,6 +53,20 @@ vi.mock("../api", async (importOriginal) => {
     ...actual,
     getSettings: () => getSettings(),
     updateSettings: (u: Partial<Settings>) => updateSettings(u),
+    previewTemplate: async (template: string) => ({
+      error: null,
+      examples: [
+        {
+          description: "RAW+JPEG taken in Lisbon",
+          paths: ["CR3", "JPG"].map(
+            (ext) =>
+              (template.startsWith("{year}") ? "2026/2026-10-12/" : "") +
+              "IMG_0042." +
+              ext,
+          ),
+        },
+      ],
+    }),
     templatePresets: () =>
       Promise.resolve([
         {
@@ -109,12 +124,34 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  i18n.choose(null);
   vi.clearAllMocks();
 });
 
 const next = () => fireEvent.click(screen.getByTestId("setup-next"));
 
 describe("SetupWizard", () => {
+  it("shows example paths but saves the original template, even after switching language", async () => {
+    i18n.choose("zh-Hans");
+    render(SetupWizard, { onclose: vi.fn() });
+    expect(await screen.findByText("按日期")).toBeInTheDocument();
+    expect(
+      await screen.findByText("2026/2026-10-12/IMG_0042.JPG"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(SETTINGS.path_template)).toBeNull();
+    await fireEvent.input(screen.getByTestId("setup-library-root"), {
+      target: { value: "/library" },
+    });
+    await fireEvent.click(screen.getByLabelText(/One folder/));
+    i18n.choose("en");
+    expect(await screen.findByText("Year / date")).toBeInTheDocument();
+    await next();
+    expect(updateSettings).toHaveBeenCalledWith({
+      library_root: "/library",
+      path_template: "{name}.{ext}",
+    });
+  });
+
   it("sets the library folder, import folders and offers the models", async () => {
     const onclose = vi.fn();
     render(SetupWizard, { onclose });

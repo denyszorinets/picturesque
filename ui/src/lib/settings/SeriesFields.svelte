@@ -44,7 +44,7 @@
 
 <fieldset class="field series">
   <legend class="label">{t("settings.series.title")}</legend>
-  <label class="inline">
+  <label class="inline threshold">
     {t("settings.series.maxGap")}
     <input
       type="number"
@@ -55,7 +55,7 @@
     />
     {t("settings.series.seconds")}
   </label>
-  <label class="inline">
+  <label class="inline threshold">
     {t("settings.series.maxDistance")}
     <input
       type="number"
@@ -66,7 +66,7 @@
     />
     {t("settings.series.bits")}
   </label>
-  <label class="inline">
+  <label class="inline threshold">
     {t("settings.series.gpsJump")}
     <input
       type="number"
@@ -77,7 +77,7 @@
     />
     {t("settings.series.metres")}
   </label>
-  <label class="inline">
+  <label class="inline threshold">
     {t("settings.series.pose")}
     <input
       type="number"
@@ -88,7 +88,7 @@
     />
     {t("settings.series.poseUnit")}
   </label>
-  <label class="inline">
+  <label class="inline threshold">
     {t("settings.series.view")}
     <input
       type="number"
@@ -185,7 +185,16 @@
     font-size: 0.9rem;
   }
 
-  .inline input {
+  .threshold:lang(zh-Hans) {
+    display: grid;
+    grid-template-columns: 8em 5rem 1fr;
+  }
+
+  .series > span.label:lang(zh-Hans) {
+    margin-top: 0.6rem;
+  }
+
+  .inline input[type="number"] {
     width: 5rem;
   }
 

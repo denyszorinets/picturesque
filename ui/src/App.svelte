@@ -358,6 +358,35 @@
     font-size: 0.85rem;
   }
 
+  header:lang(zh-Hans) {
+    flex-wrap: wrap;
+  }
+
+  .status:lang(zh-Hans) {
+    min-width: auto;
+  }
+
+  @media (max-width: 1050px) {
+    header:lang(zh-Hans) {
+      gap: 0.5rem;
+      padding-inline: 0.6rem;
+    }
+
+    nav:lang(zh-Hans) button {
+      padding-inline: 0.45rem;
+    }
+
+    .status:lang(zh-Hans) {
+      gap: 0.4rem;
+    }
+  }
+
+  @media (max-width: 900px) {
+    nav:lang(zh-Hans) :global(.icon) {
+      display: none;
+    }
+  }
+
   .error {
     color: var(--danger);
   }

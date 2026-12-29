@@ -139,7 +139,17 @@ export class SeriesActions {
     }
     try {
       const series = await this.api.photoSeries(photo.id);
-      if (series.ranking.length < 2) return;
+      // A view can have just one shot even when its time group has several.
+      // Scores are only comparable within the same view.
+      if (series.ranking.length < 2) {
+        if (series.photo_ids.length < 2) {
+          this.error = t("library.compareNeeds");
+          return;
+        }
+        this.compare = { ids: series.photo_ids, activeId: photo.id };
+        this.cursor.loupe = null;
+        return;
+      }
       this.compare = {
         ids: series.ranking.map((r) => r.photo_id),
         activeId: photo.id,

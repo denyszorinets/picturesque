@@ -8,7 +8,7 @@ test("the interface follows the system language and can be set", async ({
     .getByRole("navigation")
     .getByRole("button", { name: "Settings" })
     .click();
-  // English is the default, and the only language so far.
+  // Follow the browser's language until the user chooses another one.
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   const language = page.getByTestId("language");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -17,14 +17,18 @@ test("the interface follows the system language and can be set", async ({
   );
 
   // A chosen language is kept on this computer, without saving settings.
-  await language.selectOption("en");
+  await language.selectOption({ label: "简体中文" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hans");
+  await expect(page.getByRole("heading", { name: "设置" })).toBeVisible();
   await page.reload();
   await page
     .getByRole("navigation")
-    .getByRole("button", { name: "Settings" })
+    .getByRole("button", { name: "设置" })
     .click();
-  await expect(page.getByTestId("language")).toHaveValue("en");
-  await page.getByTestId("language").selectOption("");
+  await expect(language).toHaveValue("zh-Hans");
+  await language.selectOption("");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   expect(
     await page.evaluate(() => localStorage.getItem("picturesque.language")),
   ).toBeNull();

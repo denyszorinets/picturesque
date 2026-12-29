@@ -1,8 +1,22 @@
 <script lang="ts">
-  import { t } from "../i18n";
+  import { i18n, t } from "../i18n";
   import * as api from "../api";
   import ExternalLink from "../components/ExternalLink.svelte";
   import { formatSize, Models } from "./models.svelte";
+
+  // Stable IDs from the built-in model manifest. Keep unknown models as supplied.
+  const labels = new Map(
+    Object.entries({
+      "clip-image": ["models.clip-image.name", "models.clip-image.purpose"],
+      "clip-text": ["models.clip-text.name", "models.clip-text.purpose"],
+      faces: ["models.faces.name", "models.faces.purpose"],
+      pose: ["models.pose.name", "models.pose.purpose"],
+      "critic-qwen3-vl": [
+        "models.critic-qwen3-vl.name",
+        "models.critic-qwen3-vl.purpose",
+      ],
+    } as const),
+  );
 
   const models = new Models(api);
 
@@ -17,10 +31,11 @@
     <p class="hint muted">{t("models.none")}</p>
   {/if}
   {#each models.list as model (model.id)}
+    {@const label = i18n.language === "en" ? undefined : labels.get(model.id)}
     <div class="model" data-testid="model" data-model-id={model.id}>
       <div class="about">
-        <strong>{model.name}</strong>
-        <span class="muted">{model.purpose}</span>
+        <strong>{label ? t(label[0]) : model.name}</strong>
+        <span class="muted">{label ? t(label[1]) : model.purpose}</span>
         <span class="meta muted">
           {formatSize(model.size)} ·
           <ExternalLink href={model.license_url}>{model.license}</ExternalLink>

@@ -159,6 +159,11 @@
     width: 4.5rem;
   }
 
+  .inline:lang(zh-Hans):has(input[type="number"]) {
+    display: grid;
+    grid-template-columns: 10em 4.5rem 1fr;
+  }
+
   .hint {
     margin: 0;
     font-size: 0.85rem;

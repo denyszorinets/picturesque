@@ -10,6 +10,7 @@
   } from "../api";
   import ModelList from "../ai/ModelList.svelte";
   import PathInput from "../components/PathInput.svelte";
+  import { presetLabel } from "../settings/templates";
   import ImmediateDeleteConfirm from "../activity/ImmediateDeleteConfirm.svelte";
 
   interface Props {
@@ -53,6 +54,7 @@
 
   let saved = $state<Settings | null>(null);
   let presets = $state<TemplatePresetView[]>([]);
+  let examples = $state<Record<string, string>>({});
   let libraryRoot = $state("");
   let template = $state("");
   let sources = $state<ImportSource[]>([]);
@@ -71,6 +73,19 @@
       .then(([settings, list]) => {
         saved = settings;
         presets = list;
+        // Use the same sample photo and renderer as the template editor.
+        for (const preset of list) {
+          void api
+            .previewTemplate(preset.template)
+            .then((preview) => {
+              const paths = preview.examples[0]?.paths;
+              const path = paths?.find((p) => p.endsWith(".JPG")) ?? paths?.[0];
+              if (path) examples[preset.id] = path;
+            })
+            .catch(() => {
+              // A preview failure should not block choosing a folder.
+            });
+        }
         libraryRoot = settings.library_root ?? "";
         template = settings.path_template;
       })
@@ -229,8 +244,10 @@
                 bind:group={template}
               />
               <span class="preset-text">
-                <span>{preset.label}</span>
-                <code>{preset.template}</code>
+                <span>{presetLabel(preset)}</span>
+                {#if examples[preset.id]}
+                  <code>{examples[preset.id]}</code>
+                {/if}
               </span>
             </label>
           {/each}
@@ -449,13 +466,17 @@
   }
 
   .preset-text {
+    min-width: 0;
     display: flex;
     flex-direction: column;
   }
 
   .preset code {
+    overflow-wrap: anywhere;
     color: var(--muted);
-    font-size: 0.8rem;
+    font-family: inherit;
+    font-size: 0.88rem;
+    line-height: 1.45;
   }
 
   .sources {

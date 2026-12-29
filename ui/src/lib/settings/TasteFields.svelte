@@ -59,3 +59,16 @@
     {/if}
   </p>
 {/if}
+
+<style>
+  .inline:lang(zh-Hans) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .label:lang(zh-Hans) {
+    font-weight: 600;
+  }
+</style>

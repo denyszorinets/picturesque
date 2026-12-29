@@ -767,6 +767,26 @@ export const en = {
   "setup.inPlaceHint":
     "Nothing is copied; ratings go to XMP sidecars next to the photos (for example a darktable folder or a memory card).",
   "setup.sortInto": "Sort photos into",
+  "template.date": "By date",
+  "template.datePlace": "By date and place",
+  "template.month": "By month",
+  "template.countryDate": "By country, then date",
+  "template.camera": "By date and camera",
+  "template.renamed": "Renamed by capture time",
+  "template.pair": "RAW+JPEG taken in Lisbon",
+  "template.phone": "Phone photo without location",
+  "template.scan": "Scan with no date",
+  "analysis.scores": "AI scores and similar photos",
+  "analysis.faces": "faces and closed eyes",
+  "analysis.pose": "people and poses",
+  "analysis.separator": "; ",
+  "log.imported": "imported to {path}",
+  "log.inPlace": "catalogued in place",
+  "log.added": "Added import folder {path}",
+  "log.removed": "Removed import folder {path}",
+  "log.found": "Found {total} new photos in {path}",
+  "log.duplicate": "skipped, {file} is already in the library",
+  "path.placeholder": "Enter a folder path",
   "setup.photosTitle": "Where are your photos now?",
   "setup.photosHint":
     "Add the folders to import from, such as a memory card or an old photo folder, outside the output folder. Their photos are <strong>copied</strong> into the output folder, and new photos in them are copied automatically.",
@@ -901,6 +921,21 @@ export const en = {
   "background.done": "Done: nothing left to critique.",
   "background.paused": "Paused: {reason}",
   "background.running": "Critiquing now…",
+  "models.clip-image.name": "CLIP ViT-L/14 image encoder (OpenAI)",
+  "models.clip-image.purpose":
+    "Understands what photos show: scores how good they look and finds similar photos.",
+  "models.clip-text.name": "CLIP ViT-L/14 text encoder (OpenAI)",
+  "models.clip-text.purpose":
+    'Finds photos by describing them, for example "dog on a beach". Needs the image encoder.',
+  "models.faces.name": "YuNet face detector, MediaPipe face mesh and SFace",
+  "models.faces.purpose":
+    "Finds faces, checks whether eyes are closed and faces are sharp, and tells people apart so a series never mixes two people.",
+  "models.pose.name": "RTMO-s body pose",
+  "models.pose.purpose":
+    "Finds people and their body pose, to split a shoot into poses.",
+  "models.critic-qwen3-vl.name": "Qwen3-VL 4B (built-in critic)",
+  "models.critic-qwen3-vl.purpose":
+    "Writes critiques of photos: what works and what does not. Runs on this computer, on the GPU when it can.",
   "models.none": "No models are available yet.",
   "models.source": "Source",
   "models.downloaded": "Downloaded",

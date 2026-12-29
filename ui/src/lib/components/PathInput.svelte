@@ -17,7 +17,7 @@
   let {
     label,
     value = $bindable(""),
-    placeholder = "/path/to/folder",
+    placeholder,
     multiple = false,
     onpick,
     onsubmit,
@@ -44,7 +44,7 @@
   <input
     type="text"
     aria-label={label}
-    {placeholder}
+    placeholder={placeholder ?? t("path.placeholder")}
     bind:value
     {onkeydown}
     spellcheck="false"
